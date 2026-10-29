@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="378.38mm" height="66.97mm" viewBox="1.02 1.02 378.38 66.97">
+<title>ELZ_1 platform overlay</title>
+<g id="print" inkscape:groupmode="layer" inkscape:label="print">
+<rect x="1.02" y="1.02" width="378.38" height="66.97" fill="#283041"/>
+<text x="25.92" y="14.97" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.6" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">SOURCE</text>
+<text x="28.51" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T1 · MUTE</text>
+<text x="28.51" y="31.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#8fd88a" text-anchor="middle" letter-spacing="0.25">SONG</text>
+<text x="55.82" y="14.97" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.6" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">MIDI FX</text>
+<text x="58.4" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T2 · MUTE</text>
+<text x="58.4" y="31.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#8fd88a" text-anchor="middle" letter-spacing="0.25">SEND A</text>
+<text x="85.39" y="14.97" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.6" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">VOICE</text>
+<text x="87.98" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T3 · MUTE</text>
+<text x="87.98" y="31.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#8fd88a" text-anchor="middle" letter-spacing="0.25">SEND B</text>
+<text x="115.11" y="14.97" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.6" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">INSERT</text>
+<text x="117.7" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T4 · MUTE</text>
+<text x="117.7" y="31.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#8fd88a" text-anchor="middle" letter-spacing="0.25">INSERT: MASTER</text>
+<text x="144.97" y="14.97" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.6" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">MIX</text>
+<text x="147.56" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T5 · MUTE</text>
+<text x="147.56" y="31.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#8fd88a" text-anchor="middle" letter-spacing="0.25">MIX: LIST</text>
+<text x="27.97" y="54.23" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.9" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">TYPE</text>
+<text x="27.97" y="57.43" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T1 LEVEL</text>
+<text x="57.69" y="54.15" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.2" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">1</text>
+<text x="57.69" y="57.35" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T2 LEVEL</text>
+<text x="87.16" y="54.24" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.2" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">2</text>
+<text x="87.16" y="57.44" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T3 LEVEL</text>
+<text x="117.52" y="54.07" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.2" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">3</text>
+<text x="117.52" y="57.27" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T4 LEVEL</text>
+<text x="147.4" y="54.13" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.2" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">4</text>
+<text x="147.4" y="57.33" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">T5 LEVEL</text>
+<text x="232.43" y="16.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">UP</text>
+<text x="232.43" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">TRANSPOSE +</text>
+<text x="253.88" y="16.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">KEEP</text>
+<text x="253.88" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">TAP: SAVE SONG</text>
+<text x="275.34" y="16.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">NO</text>
+<text x="275.34" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">BACK</text>
+<text x="296.88" y="28.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#f3c34a" text-anchor="middle" letter-spacing="0.25">KEEP LAST</text>
+<text x="294.41" y="14.76" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3.2" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">REC</text>
+<text x="253.88" y="31.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#f3c34a" text-anchor="middle" letter-spacing="0.25">HOLD + KEY: STORE</text>
+<text x="275.34" y="31.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">HOLD + OK: ALL OFF</text>
+<text x="251.61" y="36.97" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">SET</text>
+<text x="283.77" y="36.96" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#ecebe5" text-anchor="start" letter-spacing="0.25">WAITS</text>
+<text x="232.39" y="51.41" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">DOWN</text>
+<text x="232.39" y="54.61" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">TRANSPOSE −</text>
+<text x="253.83" y="51.41" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">TRACKS</text>
+<text x="253.83" y="54.61" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">TAP: FACE</text>
+<text x="275.22" y="51.41" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">OK</text>
+<text x="275.22" y="54.61" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">YES · NOW · LATCH</text>
+<text x="296.83" y="51.41" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">PLAY</text>
+<text x="296.83" y="54.61" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">▶ / ■</text>
+<text x="296.83" y="57.41" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">HOLD + TURN: TEMPO</text>
+<text x="343.7" y="7.28" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">SOURCE → MIDI FX → VOICE → INSERT → MIX</text>
+<text x="343.7" y="10.92" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#ecebe5" text-anchor="middle" letter-spacing="0.25">CREAM: ALONE</text>
+<text x="343.7" y="13.8" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">CYAN: TRACKS HELD, OR THE SET FACE</text>
+<text x="343.7" y="16.68" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2" font-weight="600" fill="#f3c34a" text-anchor="middle" letter-spacing="0.25">AMBER: KEEP HELD · KEEP + BLACK KEY: STORE</text>
+<text x="343.7" y="19.56" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#8fd88a" text-anchor="middle" letter-spacing="0.25">GREEN: THE SET (TRACKS + THE FOCUSED TRACK'S KEY)</text>
+<text x="20.26" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M1</text>
+<text x="37.24" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M2</text>
+<text x="71.09" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M3</text>
+<text x="88.36" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M4</text>
+<text x="105.03" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M5</text>
+<text x="139.12" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 1</text>
+<text x="156.09" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 2</text>
+<text x="189.92" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 3</text>
+<text x="206.91" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 4</text>
+<text x="223.99" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 5</text>
+<text x="257.92" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 1</text>
+<text x="274.93" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 2</text>
+<text x="308.8" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 3</text>
+<text x="325.71" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 4</text>
+<text x="342.77" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 5</text>
+</g>
+<g id="cut" inkscape:groupmode="layer" inkscape:label="cut">
+<rect x="1.02" y="1.02" width="378.38" height="66.97" rx="2" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="19.51" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="49.4" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="78.98" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="108.7" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="138.56" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="223.43" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="244.88" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="266.34" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="287.88" y="17.76" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="223.39" y="39.81" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="244.83" y="39.81" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="266.22" y="39.81" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="287.83" y="39.81" width="18" height="8" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="27.97" cy="44.03" r="7" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="57.69" cy="43.95" r="7" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="87.16" cy="44.04" r="7" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="117.52" cy="43.87" r="7" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="147.4" cy="43.93" r="7" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="22.92" cy="13.72" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="52.82" cy="13.72" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="82.39" cy="13.72" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="112.11" cy="13.72" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="141.97" cy="13.72" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="291.61" cy="13.56" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="248.81" cy="35.87" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<circle cx="280.97" cy="35.86" r="1.75" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="169.63" y="4.38" width="41.78" height="54.22" rx="3" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="321.2" y="21.01" width="45.01" height="9.7" rx="4.85" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="321.2" y="33.54" width="45.01" height="9.7" rx="4.85" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+<rect x="321.2" y="46.07" width="45.01" height="9.7" rx="4.85" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+</g>
+<g id="guide" inkscape:groupmode="layer" inkscape:label="guide (not printed)" opacity="0.8">
+<rect x="20.89" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="50.78" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="80.36" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="110.08" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="139.94" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="224.81" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="246.26" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="267.72" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="289.26" y="18.58" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="224.77" y="40.64" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="246.21" y="40.64" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="267.6" y="40.64" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<rect x="289.21" y="40.64" width="15.24" height="6.35" rx="3" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<circle cx="27.97" cy="44.03" r="4.45" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<circle cx="57.69" cy="43.95" r="4.45" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<circle cx="87.16" cy="44.04" r="4.45" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<circle cx="117.52" cy="43.87" r="4.45" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+<circle cx="147.4" cy="43.93" r="4.45" fill="none" stroke="#9aa6bd" stroke-width="0.15" stroke-dasharray="0.6 0.6"/>
+</g>
+</svg>

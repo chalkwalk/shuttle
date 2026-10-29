@@ -1,0 +1,3 @@
+[submodule "hako"]
+	path = hako
+	url = https://github.com/chalkwalk/hako.git
