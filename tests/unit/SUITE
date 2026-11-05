@@ -1,0 +1,30 @@
+# The unit suite: `make unit-test` runs these under `hako test` with Shuttle running on the unit.
+# Each is pass/fail. perf_check.py runs after them, alone: it runs user_set.py and page_lates.py
+# as their own processes, and only one process may hold the unit's port. Left out on purpose:
+# sync_out.py (it switches SYNC OUT, the headphones' jack: only with the owner's OK and no
+# headphones on), and the measurements (README.md's table).
+# Cabling: the interface's outputs 1-2 into AUX IN (looper_aux, sync_in, stereo); the unit's line
+# outs into inputs 1-2 (everything that listens). Never the mics on inputs 3-4.
+grammar.py
+undo_load.py
+rec_gesture.py
+step_entry.py
+midi_out.py
+held_gestures.py
+over_budget.py
+looper_unit.py
+looper_aux.py
+looper_from.py
+sync_in.py
+stereo.py
+set_face.py
+keys_lists.py
+lone_presses.py
+controller.py
+keep_gap.py
+scene_keep.py
+lanes_beat.py
+sampler_unit.py
+sympathy.py
+acoustic_wt.py
+crash_back.py
