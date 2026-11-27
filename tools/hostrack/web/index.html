@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shuttle in the browser</title>
+<style>
+  :root { --bg: #11141b; --ink: #e9edf3; --muted: #8b96ab; --body: #1b2029; --edge: #2c3442;
+          --cream: #e8e1cf; --amber: #f3c34a; --cyan: #63d0e6; --red: #ff3b30; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 0 0 8px; color: var(--muted); }
+  .panelwrap { position: relative; width: 100%; }
+  svg#panel { width: 100%; height: auto; display: block; touch-action: none; user-select: none; }
+  canvas#lcd { position: absolute; image-rendering: pixelated; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; align-items: flex-start; }
+  canvas#big { width: 360px; height: 480px; image-rendering: pixelated; background: #000; border-radius: 8px; max-width: 100%; }
+  pre#text { margin: 0; padding: 8px 10px; background: #0b0d12; border-radius: 8px; font: 12px/1.35 ui-monospace, monospace;
+             color: #c9d3e3; min-width: 280px; white-space: pre; overflow-x: auto; max-width: 100%; }
+  .side { flex: 1; min-width: 260px; }
+  button.tool { background: var(--edge); color: var(--ink); border: 0; border-radius: 6px; padding: 6px 10px; margin: 0 6px 6px 0; font: inherit; cursor: pointer; }
+  button.tool:hover { background: #3a4558; }
+  table.keys { border-collapse: collapse; font-size: 13px; }
+  table.keys td { padding: 2px 10px 2px 0; vertical-align: top; }
+  table.keys td:first-child { color: var(--amber); font-family: ui-monospace, monospace; white-space: nowrap; }
+  #start { position: fixed; inset: 0; background: rgba(10,12,16,.85); display: flex; align-items: center; justify-content: center; z-index: 5; }
+  #start button { font-size: 18px; padding: 14px 28px; border-radius: 10px; border: 0; background: var(--amber); color: #111; cursor: pointer; }
+  .ctl { cursor: pointer; }
+  .ctl.down rect.cap, .ctl.down circle.cap { filter: brightness(.75); }
+  #status { color: var(--cyan); }
+  ol.try { margin: 4px 0 12px; padding-left: 20px; color: var(--ink); max-width: 560px; }
+  ol.try li { margin-bottom: 4px; }
+  ol.try b { color: var(--amber); font-family: ui-monospace, monospace; font-weight: 500; }
+</style>
+</head>
+<body>
+<div id="start"><button id="power">Power on (starts the audio)</button></div>
+<main>
+  <h1>Shuttle, in the browser</h1>
+  <p>Shuttle is a five-track groovebox for the ELZ_1, running on Hako. This is its own code
+     (app/main.c) and modules, compiled to WebAssembly: what it does on the unit, it does here. Songs you KEEP (and the
+     MIX settings) are kept in this browser; “Download disk” gives the whole disk image. <span id="status"></span></p>
+  <div class="panelwrap"><svg id="panel" viewBox="20 20 1220 405"></svg><canvas id="lcd" width="240" height="320"></canvas></div>
+  <div class="row">
+    <canvas id="big" width="240" height="320"></canvas>
+    <pre id="text"></pre>
+    <div class="side">
+      <button class="tool" id="dl">Download disk</button>
+      <button class="tool" id="reset">Forget saved patches</button>
+      <button class="tool" id="midi">Web MIDI in</button>
+      <ol class="try">
+        <li><b>Space</b>: play <i>Faded Wire</i> (Space again: stop). The labels on the panel are the computer's keys.</li>
+        <li><b>1 – 5</b> and <b>8 9 0 - =</b> / <b>i o p [ ]</b>: a track's stages and its four knobs; <b>z</b> … <b>m</b>: play along.</li>
+        <li>The other songs: hold <b>Shift</b> (TRACKS) and tap <b>1</b> (track 1, the one in focus): the set; <b>1</b>: SONG; <b>8</b> / <b>i</b>
+            to <i>Static Basin</i> or <i>Mellow Quartz</i>; <b>Enter</b> loads it behind the one playing; <b>Enter</b> again: the cut, on the bar.</li>
+        <li>Back and forth: <b>Shift</b> held + <b>Enter</b>. <b>Esc</b> calls a cut off.</li>
+        <li>The scenes: hold <b>Shift</b> and tap <b>q</b>, <b>w</b> or <b>e</b>: each comes in on the bar.</li>
+        <li>Track 5 is left for you in <i>Faded Wire</i> and <i>Static Basin</i>: <b>Shift</b> + <b>5</b> picks it, <b>3</b> its VOICE, <b>8</b> / <b>i</b>
+            a sound, <b>Enter</b> loads it; then play along on <b>z</b> … <b>m</b>.</li>
+      </ol>
+      <table class="keys">
+        <tr><td>z x c v b n m</td><td>the lowest octave's white keys, C to B; s d · g h j its black ones (TRACKS held: mute tracks 1-5)</td></tr>
+        <tr><td>q w e r t</td><td>the five high black keys (TRACKS held: the scenes; KEEP held: store one)</td></tr>
+        <tr><td>, / .</td><td>octave − / + (DOWN / UP)</td></tr>
+        <tr><td>1 – 5</td><td>the stage buttons (the SET face: mute the tracks; TRACKS held: pick a track), held while the key is</td></tr>
+        <tr><td>8 9 0 - =</td><td>the encoders TYPE, 1, 2, 3, 4: a turn up (held: it repeats)</td></tr>
+        <tr><td>i o p [ ]</td><td>the same encoders: a turn down</td></tr>
+        <tr><td>Shift</td><td>TRACKS (held: the buttons pick tracks, the black keys targets; tapped: the faces)</td></tr>
+        <tr><td>Enter</td><td>OK</td></tr>
+        <tr><td>Esc</td><td>NO (with TRACKS: BACK)</td></tr>
+        <tr><td>\</td><td>KEEP (tapped: save; held: store a state or scene on a black key)</td></tr>
+        <tr><td>Tab</td><td>REC</td></tr>
+        <tr><td>Space</td><td>PLAY</td></tr>
+        <tr><td>wheel, drag</td><td>on an encoder: turn it (the mouse works on every control)</td></tr>
+      </table>
+    </div>
+  </div>
+</main>
+<script src="shuttle.js"></script>
+<script>
+"use strict";
+const EV_KEY_DOWN = 1, EV_KEY_UP = 2, EV_BTN_DOWN = 3, EV_BTN_UP = 4, EV_ENC = 5;
+const BTN = { s0: 0, s1: 4, s2: 8, s3: 12, s4: 1, plus: 2, menu: 3, minus: 6, down: 7, save: 10, up: 11, tap: 14, ok: 15 };
+let R = null;                               // the wasm module
+const svg = document.getElementById("panel"), NS = "http://www.w3.org/2000/svg";
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(x, y, s, size, fill, anchor) {
+  const t = el("text", { x, y, "font-size": size, fill, "text-anchor": anchor || "middle", "font-family": "system-ui, sans-serif",
+                         "pointer-events": "none" }, svg);
+  t.textContent = s;
+}
+
+/* --- the panel (docs/ux/panel.html's drawing, the overlay's legends) --- */
+el("rect", { x: 30, y: 26, width: 1200, height: 394, rx: 18, fill: "#1b2029", stroke: "#2c3442", "stroke-width": 6 }, svg);
+const stageX = [120, 215, 308, 401, 497], ledEl = {};
+function led(id, x, y) { ledEl[id] = el("circle", { cx: x, cy: y, r: 5.5, fill: "#3a2020" }, svg); }
+function button(id, x, y) {
+  const g = el("g", { "class": "ctl" }, svg);
+  el("rect", { x: x - 32, y: y - 16, width: 64, height: 32, rx: 16, fill: "transparent" }, g);
+  el("rect", { "class": "cap", x: x - 26, y: y - 10, width: 52, height: 20, rx: 10, fill: "#e8e1cf" }, g);
+  hold(g, () => send(EV_BTN_DOWN, BTN[id]), () => send(EV_BTN_UP, BTN[id]));
+  btnEl[id] = g;
+}
+const btnEl = {};
+function hold(g, down, up) {
+  let on = false;
+  g.addEventListener("pointerdown", e => { e.preventDefault(); g.setPointerCapture(e.pointerId); on = true; g.classList.add("down"); down(); });
+  const end = () => { if (on) { on = false; g.classList.remove("down"); up(); } };
+  g.addEventListener("pointerup", end);
+  g.addEventListener("pointercancel", end);
+}
+const names = ["SOURCE", "VOICE", "FX A", "FX B", "MIX"];
+for (let i = 0; i < 5; i++) {
+  button("s" + i, stageX[i], 101);
+  led("s" + i, stageX[i] - 19, 77);
+  txt(stageX[i] - 11, 83, names[i], 16, "#f3c34a", "start");
+  txt(stageX[i], 132, i < 4 ? "BYPASS" : "MUTE", 12, "#63d0e6");
+}
+// encoders: wheel, or drag up / down
+const encLabels = ["TYPE", "1", "2", "3", "4"], encLine = [], encTurn = [];
+for (let i = 0; i < 5; i++) {
+  const g = el("g", { "class": "ctl" }, svg);
+  el("circle", { cx: stageX[i], cy: 170, r: 28, fill: "transparent" }, g);
+  el("circle", { "class": "cap", cx: stageX[i], cy: 170, r: 19, fill: "#262d3b", stroke: "#36425a", "stroke-width": 3 }, g);
+  encLine[i] = el("line", { x1: stageX[i], y1: 170, x2: stageX[i], y2: 154, stroke: "#9fb0cf", "stroke-width": 2.5, "stroke-linecap": "round" }, g);
+  txt(stageX[i], 210, encLabels[i], 15, "#f3c34a");
+  txt(stageX[i], 226, i ? "FINE" : "LEVEL", 12, "#63d0e6");
+  let angle = 0, dragY = null, acc = 0;
+  const turn = d => { send(EV_ENC, i, d); angle += d * 18; encLine[i].setAttribute("transform", `rotate(${angle} ${stageX[i]} 170)`); };
+  encTurn[i] = turn;
+  g.addEventListener("wheel", e => { e.preventDefault(); acc += e.deltaY; while (Math.abs(acc) >= 50) { turn(acc < 0 ? 1 : -1); acc -= Math.sign(acc) * 50; } }, { passive: false });
+  g.addEventListener("pointerdown", e => { e.preventDefault(); g.setPointerCapture(e.pointerId); dragY = e.clientY; });
+  g.addEventListener("pointermove", e => { if (dragY === null) return; while (dragY - e.clientY >= 8) { turn(1); dragY -= 8; } while (e.clientY - dragY >= 8) { turn(-1); dragY += 8; } });
+  g.addEventListener("pointerup", () => dragY = null);
+}
+// the screen's place
+el("rect", { x: 556, y: 44, width: 150, height: 174, rx: 10, fill: "#05070a" }, svg);
+// memory row, TAP
+el("rect", { x: 730, y: 58, width: 186, height: 66, rx: 6, fill: "none", stroke: "#8b96ab", "stroke-width": 1.5 }, svg);
+el("rect", { x: 790, y: 50, width: 66, height: 16, fill: "#1b2029" }, svg);
+txt(823, 63, "SHUTTLE", 15, "#f3c34a");
+// Shuttle's names for them (docs/ux/PLAN.md 2.1, msdk/ui.h), by the button each id is
+[["minus", 763, "UP", "OCT +"], ["plus", 830, "KEEP", "SAVE"], ["save", 897, "NO", "+TRACKS: BACK"]].forEach(b => {
+  button(b[0], b[1], 101); txt(b[1], 85, b[2], 14, "#f3c34a"); txt(b[1], 136, b[3], 12, "#63d0e6");
+});
+button("tap", 966, 101); led("tap", 945, 77);
+txt(955, 82, "REC", 14, "#f3c34a", "start"); txt(966, 136, "RECORD", 12, "#63d0e6");
+[["menu", 764, "DOWN", "OCT −"], ["down", 831, "TRACKS", "FACE ●"], ["up", 898, "OK", "YES · NOW"], ["ok", 966, "PLAY", "PLAY / STOP"]].forEach(b => {
+  button(b[0], b[1], 171); txt(b[1], 202, b[2], 13, "#f3c34a"); txt(b[1], 218, b[3], 12, "#63d0e6");
+});
+led("octdn", 814, 146); led("octup", 916, 146);
+txt(865, 151, "", 13, "#f3c34a");
+txt(1130, 70, "Shuttle", 24, "#d8dde6");
+txt(1130, 96, "on Hako", 15, "#8b96ab");
+
+// keys: the 40 ids of controls.h, placed by their semitone (msdk/ui.h's ui_key_semitone)
+function keySemitone(k) {
+  const wsemi = [0, 2, 4, 5, 7, 9, 11], bsemi = [1, 3, 6, 8, 10], r = Math.floor(k / 8), c = k % 8;
+  if (c < 5) { const i = 5 * c + r; return { semi: 12 * Math.floor(i / 7) + wsemi[i % 7], white: i }; }
+  const j = 5 * (c - 5) + r; return { semi: 12 * Math.floor(j / 5) + bsemi[j % 5], white: -1 };
+}
+const keyOfSemi = {}, blackX = [103, 147, 255, 307, 361, 469, 521, 630, 682, 736, 845, 897, 1006, 1059, 1112];
+const blacks = [];
+for (let k = 0; k < 40; k++) { const s = keySemitone(k); if (s.semi <= 36 && !(s.semi in keyOfSemi)) { keyOfSemi[s.semi] = k; if (s.white < 0) blacks.push(s.semi); } }
+blacks.sort((a, b) => a - b);
+const keyEl = {};
+for (let semi = 0; semi <= 36; semi++) {
+  const k = keyOfSemi[semi], s = keySemitone(k), g = el("g", { "class": "ctl" }, svg);
+  if (s.white >= 0) el("rect", { "class": "cap", x: 75 + s.white * 53.5 - 16, y: 300, width: 32, height: 110, rx: 16, fill: "#f2efe6" }, g);
+  else el("circle", { "class": "cap", cx: blackX[blacks.indexOf(semi)], cy: 270, r: 21, fill: "#2a2f39", stroke: "#4a5263" }, g);
+  hold(g, () => send(EV_KEY_DOWN, k), () => send(EV_KEY_UP, k));
+  keyEl[k] = g;
+}
+
+/* --- the computer's keys: one table for the handler and the labels on the panel (by KeyboardEvent.code,
+ * so Shift, which is TRACKS, leaves them as they are) --- */
+/* the lowest octave (its black keys mute the tracks with TRACKS held) and the five high black keys (the
+ * scenes'), as semitones of the 37 */
+const pianoCodes = { KeyZ: 0, KeyS: 1, KeyX: 2, KeyD: 3, KeyC: 4, KeyV: 5, KeyG: 6, KeyB: 7, KeyH: 8, KeyN: 9, KeyJ: 10, KeyM: 11,
+                     KeyQ: 25, KeyW: 27, KeyE: 30, KeyR: 32, KeyT: 34 };
+const encCodes = { Digit8: [0, 1], Digit9: [1, 1], Digit0: [2, 1], Minus: [3, 1], Equal: [4, 1],
+                   KeyI: [0, -1], KeyO: [1, -1], KeyP: [2, -1], BracketLeft: [3, -1], BracketRight: [4, -1] };
+const btnCodes = { Digit1: "s0", Digit2: "s1", Digit3: "s2", Digit4: "s3", Digit5: "s4", ShiftLeft: "down", ShiftRight: "down",
+                   Enter: "up", Escape: "save", Backslash: "plus", Tab: "tap", Space: "ok", Comma: "menu", Period: "minus" };
+const btnHint = { s0: "1", s1: "2", s2: "3", s3: "4", s4: "5", down: "Shift", up: "Enter", save: "Esc", plus: "\\", tap: "Tab",
+                  ok: "Space", menu: ",", minus: "." };
+const btnAt = { s0: [stageX[0], 101], s1: [stageX[1], 101], s2: [stageX[2], 101], s3: [stageX[3], 101], s4: [stageX[4], 101],
+                minus: [763, 101], plus: [830, 101], save: [897, 101], tap: [966, 101],
+                menu: [764, 171], down: [831, 171], up: [898, 171], ok: [966, 171] };
+function hint(x, y, s, fill) {
+  const t = el("text", { x, y, "font-size": 11, fill, "text-anchor": "middle", "font-family": "ui-monospace, monospace",
+                         "pointer-events": "none", "class": "hint" }, svg);
+  t.textContent = s;
+}
+for (const id in btnHint) hint(btnAt[id][0], btnAt[id][1] + 4, btnHint[id], "#6b604a");
+for (let i = 0; i < 5; i++) hint(stageX[i], 244, ["8", "9", "0", "-", "="][i] + " ▲  " + ["i", "o", "p", "[", "]"][i] + " ▼", "#9fb0cf");
+for (const code in pianoCodes) {
+  const semi = pianoCodes[code], k = keyOfSemi[semi], ks = keySemitone(k), c = code.slice(3).toLowerCase();
+  if (ks.white >= 0) hint(75 + ks.white * 53.5, 398, c, "#6b604a");
+  else hint(blackX[blacks.indexOf(semi)], 274, c, "#c9d3e3");
+}
+for (let i = 0; i < 22; i++) txt(75 + i * 53.5, 362, String(i + 1), 13, "#11768b");
+
+/* --- the screen over the panel's, and big below --- */
+const lcd = document.getElementById("lcd"), big = document.getElementById("big"), wrap = document.querySelector(".panelwrap");
+const lctx = lcd.getContext("2d"), bctx = big.getContext("2d"), img = lctx.createImageData(240, 320);
+function placeLcd() {
+  const s = wrap.clientWidth / 1220;
+  Object.assign(lcd.style, { left: (571 - 20) * s + "px", top: (52 - 20) * s + "px", width: 120 * s + "px", height: 160 * s + "px" });
+}
+addEventListener("resize", placeLcd); placeLcd();
+let lastWrites = -1, lastLeds = -1;
+function frame() {
+  if (R) {
+    const w = R._web_lcd_writes();
+    if (w !== lastWrites) {
+      lastWrites = w;
+      const px = R.HEAPU16.subarray(R._web_lcd() >> 1, (R._web_lcd() >> 1) + 240 * 320), d = img.data;
+      for (let i = 0; i < px.length; i++) {
+        const v = px[i]; d[4 * i] = (v & 31) * 255 / 31; d[4 * i + 1] = (v >> 5 & 63) * 255 / 63; d[4 * i + 2] = (v >> 11) * 255 / 31; d[4 * i + 3] = 255;
+      }
+      lctx.putImageData(img, 0, 0); bctx.putImageData(img, 0, 0);
+    }
+    const l = R._web_leds();
+    if (l !== lastLeds) {
+      lastLeds = l;
+      ["s0", "s1", "s2", "s3", "s4", "tap", "octdn", "octup"].forEach((id, b) => ledEl[id].setAttribute("fill", l >> b & 1 ? "#ff5040" : "#3a2020"));
+    }
+    let t = "";
+    for (let r = 0; r < 15; r++) if (r !== 13) t += R.UTF8ToString(R._web_text(r)).replace(/\s+$/, "") + "\n";
+    document.getElementById("text").textContent = t;
+  }
+  requestAnimationFrame(frame);
+}
+
+/* --- input to Shuttle --- */
+function send(type, id, delta) { if (R) R._web_event(type, id, delta || 0); }
+const keyHeld = {};
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest("input, textarea, select")) return;
+  const enc = encCodes[e.code];
+  if (enc) {                                // (an encoder: held, the key's repeat turns it on)
+    e.preventDefault();
+    if (encTurn[enc[0]]) encTurn[enc[0]](enc[1]);
+    return;
+  }
+  if (e.repeat) { if (e.code in pianoCodes || e.code in btnCodes) e.preventDefault(); return; }
+  let map = null;
+  if (e.code in pianoCodes) map = ["key", keyOfSemi[pianoCodes[e.code]]];
+  else if (e.code in btnCodes) map = ["btn", BTN[btnCodes[e.code]]];
+  if (!map || map[1] === undefined) return;
+  e.preventDefault();
+  keyHeld[e.code] = map;
+  const g = map[0] === "key" ? keyEl[map[1]] : btnEl[btnCodes[e.code]];
+  if (g) g.classList.add("down");
+  send(map[0] === "key" ? EV_KEY_DOWN : EV_BTN_DOWN, map[1]);
+});
+addEventListener("keyup", e => {
+  const map = keyHeld[e.code];
+  if (!map) return;
+  delete keyHeld[e.code];
+  const g = map[0] === "key" ? keyEl[map[1]] : btnEl[btnCodes[e.code]];
+  if (g) g.classList.remove("down");
+  send(map[0] === "key" ? EV_KEY_UP : EV_BTN_UP, map[1]);
+});
+addEventListener("blur", () => { document.querySelectorAll(".ctl.down").forEach(g => g.classList.remove("down")); for (const c in keyHeld) { const m = keyHeld[c]; send(m[0] === "key" ? EV_KEY_UP : EV_BTN_UP, m[1]); delete keyHeld[c]; } });
+
+document.getElementById("midi").onclick = async () => {
+  try {
+    const acc = await navigator.requestMIDIAccess();
+    let n = 0;
+    acc.inputs.forEach(inp => { n++; inp.onmidimessage = m => { const d = m.data; if (d[0] < 0xF0 || d[0] >= 0xF8) R._web_midi(d[0], d[1] || 0, d[2] || 0); }; });
+    status(`Web MIDI: ${n} input${n === 1 ? "" : "s"}`);
+  } catch (err) { status("Web MIDI: " + err.message); }
+};
+function status(s) { document.getElementById("status").textContent = s; }
+
+/* --- the disk --- */
+/* Shuttle's files (SHUTTLE/DATA/: patches, SHUTTLE.CFG, SET.CFG) kept in localStorage: written a second
+ * after Shuttle last wrote its disk, put back on a fresh disk at the start */
+const FILES_KEY = "shuttle-files";
+function store(get) { try { return get(); } catch (e) { return null; } }
+function bootWith(bytes, demo) {
+  const p = R._web_disk_buf(bytes.length);
+  R.HEAPU8.set(bytes, p);
+  const saved = store(() => localStorage.getItem(FILES_KEY)) || demo;   // (none kept: the demo songs)
+  if (saved) {
+    const n = R.lengthBytesUTF8(saved) + 1, q = R._malloc(n);
+    R.stringToUTF8(saved, q, n);
+    const count = R._web_put_files(q);
+    R._free(q);
+    status(saved === demo ? "the demo songs: Space plays Faded Wire" : `${count} saved file${count === 1 ? "" : "s"} back on the disk`);
+  }
+  R._web_boot();
+  let writes = R._web_disk_writes(), due = 0;
+  setInterval(() => {
+    const w = R._web_disk_writes();
+    if (w !== writes) { writes = w; due = performance.now() + 1000; }
+    if (due && performance.now() > due) {
+      due = 0;
+      const text = R.UTF8ToString(R._web_files());
+      store(() => localStorage.setItem(FILES_KEY, text));
+    }
+  }, 250);
+}
+document.getElementById("reset").onclick = () => {
+  if (confirm("Forget the patches saved in this browser and start again from a fresh disk?")) {
+    store(() => localStorage.removeItem(FILES_KEY));
+    location.reload();
+  }
+};
+document.getElementById("dl").onclick = () => {
+  const n = R._web_disk_blocks() * 512, p = R._web_disk();
+  const blob = new Blob([R.HEAPU8.slice(p, p + n)], { type: "application/octet-stream" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "shuttle-disk.img"; a.click();
+};
+
+/* --- start: the module, the disk, the audio (48 kHz, 16 blocks a callback) --- */
+let ctx = null, lastAudio = 0;
+async function start() {
+  document.getElementById("start").style.display = "none";
+  if (!R) {
+    R = await Shuttle();
+    const bytes = new Uint8Array(await (await fetch("disk.img")).arrayBuffer());
+    let demo = null;
+    try { const r = await fetch("demo.txt"); if (r.ok) demo = await r.text(); } catch (e) { /* (no demo: a new song) */ }
+    bootWith(bytes, demo);
+    const out = R._malloc(16 * 128 * 4);
+    ctx = new AudioContext({ sampleRate: 48000 });
+    const node = ctx.createScriptProcessor(1024, 0, 2);
+    node.onaudioprocess = e => {
+      lastAudio = performance.now();
+      R._web_render(out, 16);
+      const f = R.HEAPF32.subarray(out >> 2, (out >> 2) + 2048), L = e.outputBuffer.getChannelData(0), Rt = e.outputBuffer.getChannelData(1);
+      for (let i = 0; i < 1024; i++) { L[i] = f[2 * i]; Rt[i] = f[2 * i + 1]; }
+    };
+    node.connect(ctx.destination);
+    /* no audio running (suspended, no device): Shuttle keeps time on a timer, unheard */
+    let quiet = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      if (now - lastAudio > 250) R._web_render(out, Math.min(16, Math.round((now - quiet) * 48 / 64)));
+      quiet = now;
+    }, 20);
+    requestAnimationFrame(frame);
+  }
+  if (ctx.state !== "running") ctx.resume();
+}
+document.getElementById("power").onclick = start;
+if (new URLSearchParams(location.search).has("autostart")) start();   // (headless tests: --autoplay-policy=no-user-gesture-required)
+</script>
+</body>
+</html>

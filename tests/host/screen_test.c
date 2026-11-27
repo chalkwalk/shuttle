@@ -1,0 +1,848 @@
+/* Host test of sdk/fb.h and Shuttle's screen (app/screen.h): draw each stage's view,
+ * flush with a small budget per call as on the unit, and check that the panel (followed
+ * through its DCS commands by lcd_shadow.h) ends equal to the framebuffer, and that a
+ * redraw with nothing changed sends nothing.
+ *   screen_test [DIR]    also writes DIR/screen-<view>.ppm to look at */
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+#include "module.h"
+
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL: screen: " __VA_ARGS__); puts(""); exit(1); } } while (0)
+
+#define W 240
+#define H 320
+#define BGR565(r, g, b) ((uint16_t)(((b) >> 3) << 11 | ((g) >> 2) << 5 | (r) >> 3))
+static uint32_t fake_reg, writes;
+static uint32_t *reg32(int a) { writes += a == 2; return &fake_reg; }  /* counts the data writes */
+#define REG32(a) (*reg32(a))
+#define LIDD_CS0_ADDR 1
+#define LIDD_CS0_DATA 2
+#include "lcd_shadow.h"
+static void lcd_window(unsigned x0, unsigned y0, unsigned w, unsigned h)
+{
+    dcs_cmd(0x2A); dcs_data(x0 >> 8); dcs_data(x0 & 0xFF); dcs_data((x0 + w - 1) >> 8); dcs_data((x0 + w - 1) & 0xFF);
+    dcs_cmd(0x2B); dcs_data(y0 >> 8); dcs_data(y0 & 0xFF); dcs_data((y0 + h - 1) >> 8); dcs_data((y0 + h - 1) & 0xFF);
+    dcs_cmd(0x2C);
+}
+/* the cycle counter: each write to the panel costs the unit about 0.5 µs = 186 cycles */
+#define FB_CYCLES() ((uint32_t)(writes * 186u))
+#ifdef FB_DMA                               /* (built both ways by run.sh) the DMA as writes, done at once */
+static unsigned lcd_dma_busy(void) { return 0; }
+static void lcd_dma(const uint16_t *px, unsigned x, unsigned y, unsigned w, unsigned h)
+{
+    unsigned i;
+    lcd_window(x, y, w, h);
+    for (i = 0; i < w * h; i++)
+        dcs_data(px[i]);
+}
+#endif
+#include "font15.h"
+#include "fb.h"
+#include "screen.h"
+
+static unsigned flush_all(void)
+{
+    unsigned calls = 0;
+    while (!fb_flush(372000u * 4 / 10)) {  /* 0.4 ms a block */
+        calls++;
+        CHECK(calls < 2000, "flush never finished");
+    }
+    return calls;
+}
+
+static void ppm(const char *dir, const char *name)
+{
+    char path[512];
+    FILE *f;
+    unsigned i;
+    if (!dir)
+        return;
+    snprintf(path, sizeof path, "%s/screen-%s.ppm", dir, name);
+    f = fopen(path, "wb");
+    fprintf(f, "P6 %d %d 255\n", W, H);
+    for (i = 0; i < W * H; i++) {
+        uint16_t v = lcd_shadow[i];
+        unsigned b = v >> 11, g = v >> 5 & 63, r = v & 31;
+        fputc(r * 255 / 31, f), fputc(g * 255 / 63, f), fputc(b * 255 / 31, f);
+    }
+    fclose(f);
+}
+
+static const struct mod_param euclid_p[] = {
+    { "mode", "", 0, 9, 1, MOD_INT }, { "octaves", "", 1, 4, 1, MOD_INT },
+    { "pat steps", "", 1, 32, 8, MOD_INT }, { "pat beats", "", 0, 32, 8, MOD_INT },
+    { "pat offset", "", 0, 31, 0, MOD_INT }, { "rhy steps", "", 1, 32, 8, MOD_INT },
+    { "rhy beats", "", 0, 32, 5, MOD_INT }, { "rhy offset", "", 0, 31, 0, MOD_INT },
+    { "tempo", "BPM", 40, 240, 120, MOD_INT }, { "rate", "/bt", 1, 8, 4, MOD_INT },
+    { "gate", "%", 5, 100, 80, MOD_LIN },
+};
+static const float euclid_v[] = { 1, 1, 4, 3, 0, 8, 5, 0, 122, 4, 80 };
+static const struct mod_param saw_p[] = {
+    { "wave", "", 0, 3, 0, MOD_INT }, { "width", "%", 0, 100, 50, MOD_LIN },
+    { "cutoff", "Hz", 20, 20000, 2000, MOD_EXP }, { "reso", "%", 0, 100, 20, MOD_LIN },
+};
+static const float saw_v[] = { 1, 50, 1200, 35 };
+
+/* the status line is two pieces now (the bar and the left, then the right): all of it */
+static int status_all(const struct shuttle_view *t)
+{
+    int n = 0;
+    while (sc_status(t))
+        n++;
+    return n;
+}
+
+static const char *test_label(unsigned i, float x) { (void)i, (void)x; return "C4+"; }
+
+int main(int argc, char **argv)
+{
+    const char *dir = argc > 1 ? argv[1] : 0;
+    static uint8_t notes[128];
+    struct shuttle_view v;
+    unsigned i, calls;
+    uint32_t before;
+    {                                       /* fb_line ends at its end, every slope (it once ran on
+                                             * forever from 190,165 to 194,167: the EQ's curve) */
+        int x0, y0, dx, dy;
+        alarm(10);
+        for (x0 = 181; x0 < 200; x0 += 3)
+            for (y0 = 150; y0 < 170; y0 += 3)
+                for (dx = -9; dx <= 9; dx++)
+                    for (dy = -9; dy <= 9; dy++) {
+                        fb_pixel(x0 + dx, y0 + dy, 0);
+                        fb_line(x0, y0, x0 + dx, y0 + dy, 0x1234);
+                        CHECK(fb[(y0 + dy) * W + x0 + dx] == 0x1234, "fb_line %d,%d to %d,%d: no end", x0, y0, x0 + dx, y0 + dy);
+                    }
+        alarm(0);
+    }
+
+    memset(&v, 0, sizeof v);
+    v.patch = v.patch_shown = 7, snprintf(v.song, sizeof v.song, "FaWi");   /* (a song by its short form: names.h) */
+    v.bpm10 = 1220, v.running = 1, v.bar = 12, v.beat = 3, v.cpu = 38, v.clock = "INT";
+    v.stage_mod[0] = "euclid", v.stage_mod[1] = "polysaw", v.stage_mod[2] = "delay";
+    v.stage_mod[3] = "reverb", v.stage_mod[4] = "mix";
+    v.bypass = 1u << 2;
+    v.levels[0] = 100, v.levels[1] = 90, v.levels[2] = 60, v.levels[3] = 35, v.levels[4] = 80;
+    v.peak = 0.55f, v.voices = 4, v.notes = notes;
+    notes[60] = notes[64] = notes[67] = 1;
+
+    fb_invalidate();                        /* the panel at power-on: unknown */
+    screen_reset();
+    /* SOURCE: euclid */
+    v.focus = 0, v.mod_name = "euclid", v.licence = "MIT", v.params = euclid_p, v.values = euclid_v;
+    v.nparams = 11, v.page = 1, v.view = VIEW_EUCLID;
+    for (i = 0; i < 7; i++)
+        v.euclid[i] = i == 0 ? 1 : euclid_v[i == 0 ? 0 : (i <= 3 ? 4 + i : i - 2)];
+    v.euclid[1] = 8, v.euclid[2] = 5, v.euclid[3] = 0, v.euclid[4] = 4, v.euclid[5] = 3, v.euclid[6] = 0;
+    screen_draw_all(&v);
+    calls = flush_all();
+    CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "the panel differs from the framebuffer after a full flush");
+    printf("screen: the first full screen took %u blocks at 0.4 ms (%u px written)\n", calls + 1, writes);
+#ifdef FB_DMA
+    /* 0.4 ms holds a few rows of a band at this test's 186 cycles a pixel: the bands must go in
+     * parts (a whole band whatever the budget made late blocks on the unit, 2026-11-15), and the
+     * panel still ends as the framebuffer (checked above) */
+    CHECK(fb_dma_split > 0, "no band was sent in parts: a band went whole past its budget");
+    CHECK(fb_px16 > 16u * 150 && fb_px16 < 16u * 220, "the learned cost a pixel is %u/16 cycles, not ~186", fb_px16);
+#endif
+    ppm(dir, "source");
+
+    before = writes;
+    screen_draw_all(&v);
+    CHECK(fb_flush(1000000) && writes == before, "a redraw with nothing changed wrote %u px", writes - before);
+
+    {   /* the page popover: UP or DOWN pages while it shows, and the dots under it follow (the
+         * user, 2026-11-14: they stayed on the page the popover opened at) */
+        const int x0 = W / 2 - 6 * (3 - 1), y = 229;
+        v.pop = 1, v.pop_n = 3, v.pop_page = v.page = 2;
+        v.pop_names[0] = "pat", v.pop_names[1] = "rhythm", v.pop_names[2] = "clock";
+        screen_draw_all(&v);
+        CHECK(fb[y * W + x0 + 12 * 2] == S_TEXT && fb[y * W + x0 + 12 * 1] == S_DIM,
+              "popover on page 3: its dot not lit (%04x), page 2's still (%04x)", fb[y * W + x0 + 24], fb[y * W + x0 + 12]);
+        v.pop = 0, v.page = 1;
+        screen_draw_all(&v);
+        flush_all();
+    }
+
+    /* VOICE: polysaw, notes sounding */
+    v.focus = 1, v.mod_name = "polysaw", v.params = saw_p, v.values = saw_v, v.nparams = 4, v.page = 0;
+    v.view = VIEW_KEYS, v.message = "OK loads it, NO cancels";
+    before = writes;
+    screen_draw_all(&v);
+    flush_all();
+    CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "VOICE");
+    printf("screen: SOURCE -> VOICE: %u px written\n", writes - before);
+    ppm(dir, "voice");
+
+    {   /* SOURCE: lanes, rows of dots (the user, 2026-11-20: five rings would not sit), the step
+         * each lane is on marked, and only the marks drawn as it plays */
+        static const struct mod_param lane_p[4] = {
+            { "rhythm of", "", 0, 5, 0, MOD_INT }, { "1 steps", "", 1, 32, 16, MOD_INT },
+            { "1 beats", "", 0, 32, 4, MOD_INT }, { "1 offset", "", 0, 31, 0, MOD_INT },
+        };
+        static const float lane_v[4] = { 2, 16, 4, 0 };
+        static const float kit[5][4] = { { 16, 4, 0, 36 }, { 16, 2, 4, 38 }, { 12, 5, 0, 42 }, { 7, 3, 1, 39 }, { 32, 9, 2, 46 } };
+        struct shuttle_view lv = v;
+        unsigned l, guard = 0;
+        lv.focus = 0, lv.mod_name = "lanes", lv.params = lane_p, lv.values = lane_v, lv.nparams = 4, lv.page = 0;
+        lv.view = VIEW_LANES, lv.message = 0, lv.lanes_lit = 2;
+        memcpy(lv.lanes, kit, sizeof kit);
+        for (l = 0; l < 5; l++)
+            lv.lanes_pos[l] = -1;
+        while (screen_draw(&lv) && guard++ < 400)
+            flush_all();
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "lanes");
+        CHECK(fb[LANE_Y(0) * W + LANE_X(0)] == S_AMBER && fb[LANE_Y(0) * W + LANE_X(4)] == S_CYAN
+              && fb[LANE_Y(0) * W + LANE_X(5)] == S_DIM, "lane 1: its first beat amber, a beat, a rest");
+        CHECK(fb[LANE_Y(2) * W + LANE_X(1)] != S_BG && fb[LANE_Y(2) * W + LANE_X(12)] == S_BG,
+              "lane 3: 12 steps drawn, none past them");
+        CHECK(fb[LANE_Y(4) * W + LANE_X(31)] != S_BG, "lane 5: all 32 steps");
+        for (l = 0; l < 5; l++)
+            lv.lanes_pos[l] = 3;
+        before = writes;
+        while (screen_draw(&lv) && guard++ < 800)
+            flush_all();
+        flush_all();
+        CHECK(fb[(LANE_Y(1) + 4) * W + LANE_X(3)] == S_AMBER, "the step playing marked");
+        CHECK(writes - before < 400, "a step on: only the marks (%u px)", writes - before);
+        ppm(dir, "lanes");
+        lv.lanes_pos[1] = 4;
+        while (screen_draw(&lv) && guard++ < 1200)
+            flush_all();
+        flush_all();
+        CHECK(fb[(LANE_Y(1) + 4) * W + LANE_X(3)] == S_BG && fb[(LANE_Y(1) + 4) * W + LANE_X(4)] == S_AMBER,
+              "the mark moved on");
+        printf("screen: lanes drawn and played\n");
+    }
+
+    {                                       /* turning: only the value's part redraws, and ends as a fresh cell would */
+        static uint16_t turned[W * H];
+        static float tv[4];
+        static const struct mod_param pan_p[4] = {
+            { "wave", "", 0, 3, 0, MOD_INT }, { "pan", "", -100, 100, 0, MOD_LIN },
+            { "cutoff", "Hz", 20, 20000, 2000, MOD_EXP }, { "reso", "%", 0, 100, 20, MOD_LIN },
+        };
+        struct shuttle_view tv_ = v;
+        unsigned step, k, px = 0, five;
+        for (five = 0; five < 2; five++) {  /* four cells, then five narrow ones (TYPE a knob) */
+        memcpy(tv, saw_v, sizeof tv);
+        tv_.message = 0, tv_.values = tv, tv_.params = pan_p, tv_.type_param = five;
+        screen_draw_all(&tv_);
+        flush_all();
+        for (step = 0; step < 60; step++) {
+            tv[1] = -100 + 200.0f * ((step * 37) % 61) / 60;    /* across zero, both ways */
+            tv[2] = 20 + 19980.0f * (step % 11) / 10;
+            tv[3] = (float)(step * 7 % 101);
+            notes[36 + (step * 13) % 60] ^= 1;  /* keys come and go: white and black */
+            notes[36 + (step * 29) % 60] ^= 1;
+            before = writes;
+            for (k = 0; screen_draw(&tv_); k++)
+                ;
+            flush_all();
+            CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "turn %u: the panel differs", step);
+            px += writes - before;
+        }
+        {                                   /* seq's mode alone, then a message come and gone */
+            static const char *const modes[3] = { "run", "rec", "dub" };
+            unsigned m;
+            for (m = 0; m < 3; m++) {
+                tv_.status = modes[m];
+                before = writes, k = 0;
+                while (screen_draw(&tv_))
+                    k++;
+                flush_all();
+                CHECK(k == 1 && writes - before < 2000, "mode %s: %u pieces, %u px", modes[m], k, writes - before);
+            }
+            tv_.message = "late: T4 lost a voice";
+            screen_draw_all(&tv_);
+            tv_.message = 0;
+            screen_draw_all(&tv_);
+            flush_all();
+        }
+        memcpy(turned, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&tv_);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += turned[i] != fb[i];
+        CHECK(k == 0, "60 turns (%s) left %u px unlike a fresh screen", five ? "five" : "four", k);
+        printf("screen: 60 turns of three knobs (%s cells): %u px a turn\n", five ? "five" : "four", px / 60);
+        flush_all();
+        px = 0;
+        }
+    }
+
+    v.message = 0;
+    v.focus = 2, v.mod_name = "delay", v.view = VIEW_FX, v.pending = "reverb";
+    screen_draw_all(&v);
+    flush_all();
+    CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "FX A");
+    ppm(dir, "fxa");
+
+    {                                       /* the sampler's slice under its knobs (Task 9): columns
+                                             * from a source whose loudness grows, their heights
+                                             * following it; the start and end marks where asked; a
+                                             * redraw in pieces as a fresh one */
+        static int16_t src[2][4096];
+        static const int16_t *const chunk[2] = { src[0], src[1] };
+        static int8_t lo[SC_WAVE_N], hi[SC_WAVE_N];
+        static uint16_t inc[W * H];
+        struct shuttle_view wv = v;
+        unsigned c, k, h0, h1, rises = 0, prev = 0;
+        for (k = 0; k < 8192; k++)          /* a 4 kHz sine, louder along the source (a column: cycles) */
+            src[k / 4096][k % 4096] = (int16_t)(30000.0 * k / 8192 * sin(k * 2 * 3.14159265 * 4000 / 48000 + 0.3));
+        sc_wave_cols(chunk, 4096, 0, 1, 1.0f, 0, 8192, lo, hi, SC_WAVE_N);
+        for (c = 0; c < SC_WAVE_N; c += 20) {
+            unsigned hh = (unsigned)(hi[c] - lo[c]);
+            rises += hh >= prev, prev = hh;
+        }
+        h0 = (unsigned)(hi[2] - lo[2]), h1 = (unsigned)(hi[SC_WAVE_N - 3] - lo[SC_WAVE_N - 3]);
+        CHECK(h0 < 6 && h1 > 30 && rises >= 11, "wave: columns %u .. %u high, rising %u of 12", h0, h1, rises);
+        wv.view = VIEW_KEYS, wv.pending = 0, wv.mod_name = "sampler", wv.params = saw_p, wv.values = saw_v, wv.nparams = 4;
+        wv.wave_lo = lo, wv.wave_hi = hi, wv.nwave = SC_WAVE_N, wv.wave_mark[0] = 40, wv.wave_mark[1] = 200;
+        screen_draw_all(&wv);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "wave");
+        ppm(dir, "wave");
+        CHECK(fb[130 * W + 40] == S_AMBER && fb[150 * W + 200] == S_AMBER && fb[130 * W + 120] != S_AMBER,
+              "wave: the marks not at 40 and 200");
+        for (c = 0, h0 = h1 = 0; c < 20; c++)   /* lit at the loud end more than the quiet */
+            for (k = 122; k < 162; k++)
+                h0 += fb[k * W + SC_WAVE_X + 5 + c] == S_TEXT, h1 += fb[k * W + SC_WAVE_X + SC_WAVE_N - 25 + c] == S_TEXT;
+        CHECK(h1 > 4 * h0 + 20, "wave: %u px lit at the loud end, %u at the quiet", h1, h0);
+        wv.wave_mark[0] = 60;               /* a mark moved: in pieces, as fresh */
+        sc_wave_cols(chunk, 4096, 0, 1, 1.0f, 2000, 6000, lo, hi, SC_WAVE_N);
+        for (k = 0; screen_draw(&wv) && k < 50; k++)
+            ;
+        flush_all();
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&wv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        CHECK(k == 0, "wave: a mark moved left %u px unlike a fresh screen", k);
+        wv.nwave = 0;                       /* gone: the set's columns again, as fresh */
+        for (k = 0; screen_draw(&wv) && k < 50; k++)
+            ;
+        flush_all();
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&wv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        CHECK(k == 0, "wave: gone left %u px unlike a fresh screen", k);
+        flush_all();
+        for (c = 0; c < 2; c++) {           /* back and gone again, the columns drawn between */
+            wv.nwave = c ? 0 : SC_WAVE_N;
+            for (k = 0; screen_draw(&wv) && k < 50; k++)
+                ;
+            flush_all();
+        }
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&wv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        CHECK(k == 0, "wave: gone again left %u px unlike a fresh screen", k);
+        flush_all();
+    }
+
+    {                                       /* a sample module's SOURCE page (app/source.h): the
+                                             * lines drawn; a line moved and a word changed, drawn in
+                                             * pieces, end as a fresh screen would */
+        static char rows[20][2][SC_ROW];
+        static uint16_t inc[W * H];
+        struct shuttle_view sv = v;
+        unsigned r, k, lit = 0;
+        for (r = 0; r < 20; r++)
+            snprintf(rows[r][0], SC_ROW, "src %u", r + 1), snprintf(rows[r][1], SC_ROW, r ? "-" : "A.WAV 90.0");
+        sv.view = VIEW_SOURCE, sv.mod_name = "sampler", sv.pending = 0, sv.src_rows = (const char (*)[2][SC_ROW])rows;
+        sv.nlist = 20, sv.list_pos = 0, sv.params = saw_p, sv.values = saw_v, sv.nparams = 4, sv.map = 0;
+        screen_draw_all(&sv);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "source");
+        for (i = 112 * W; i < 126 * W; i++)
+            lit += fb[i] == S_TEXT;
+        CHECK(lit > 20, "source: the first line not drawn lit (%u px)", lit);
+        ppm(dir, "source");
+        sv.list_pos = 3, snprintf(rows[3][1], SC_ROW, "> B.WAV");
+        for (k = 0; screen_draw(&sv) && k < 50; k++)
+            ;
+        flush_all();
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&sv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        CHECK(k == 0, "source: a line moved and a word changed left %u px unlike a fresh screen", k);
+        flush_all();
+        snprintf(rows[3][1], SC_ROW, "> C.WAV");    /* a word alone (encoder 1 on a line) */
+        for (k = 0; screen_draw(&sv) && k < 50; k++)
+            ;
+        flush_all();
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&sv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        CHECK(k == 0, "source: a word changed left %u px unlike a fresh screen", k);
+        flush_all();
+    }
+
+    {                                       /* seq's grid: a row a call, the playing step moving */
+        static float st[64];
+        struct shuttle_view sv = v;
+        unsigned c, n = 0;
+        for (c = 0; c < 64; c++)
+            st[c] = c % 2 ? 60 + 128 + 2048 : 60 + 2048 + (c % 4 ? 512 : 0);
+        sv.view = VIEW_SEQ, sv.mod_name = "seq", sv.seq = st, sv.seq_len = 32, sv.seq_cur = 3, sv.seq_edit = 1, sv.seq_pos = 1;
+        sv.seq_label = test_label, sv.params = saw_p, sv.values = saw_v, sv.nparams = 4, sv.page = 0, sv.label = 0, sv.focus = 0, sv.pending = 0;
+        screen_draw_all(&sv);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "grid");
+        ppm(dir, "seq");
+        n = 0;
+        for (c = 0; c < 56; c++)
+            n += fb[112 * W + 2 + 59 * 3 + c] == S_CYAN;
+        CHECK(n == 56, "the edited step has no frame: %u", n);
+        sv.seq_pos = 2;
+        before = writes, calls = 0;
+        while (screen_draw(&sv))
+            calls++;
+        flush_all();
+        CHECK(calls == 1 && writes - before < 240 * 24, "a step played: %u calls, %u px", calls, writes - before);
+        {   /* the playhead into the next row at the unit's rates: both rows drawn (review 2026-11-22) */
+            unsigned k, lit = 0;
+            writes += 400000u, sc_rate_host = 1;    /* (long past any earlier draw) */
+            sv.seq_pos = 4;
+            for (k = 0; k < 20 && screen_draw(&sv); k++) {}
+            flush_all();
+            for (k = 0; k < 56; k++)
+                lit += fb[(112 + 23 + 10) * W + 2 + k] == S_LINE;
+            sc_rate_host = 0;
+            CHECK(lit > 20, "the playhead left row 1 and is not in row 2 (%u px lit)", lit);
+            sv.seq_pos = 2;
+            screen_draw_all(&sv);
+        }
+        sv.seq_pos = 16;                    /* off this page: no row marked */
+        screen_draw_all(&sv);
+        sv.seq_cur = 18;
+        screen_draw_all(&sv);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "grid, page 2");
+        screen_draw_all(&v);
+        flush_all();
+    }
+
+    {                                       /* a pick page (abi 2.1): fm's matrix, then its operators */
+        static struct mod_param pp[33];
+        static float pv[33];
+        static uint8_t pmap[8], cmap[60], omap[12];
+        static const char *const rows[5] = { "into 1", "into 2", "into 3", "into 4", "out" };
+        static const char *const cols[4] = { "op 1", "op 2", "op 3", "op 4" };
+        static const char *const names[5] = { "matrix", "ops" };
+        static struct mod_pick pk[2];
+        struct shuttle_view pv_ = v;
+        unsigned c, n, lit, other;
+        for (c = 0; c < 20; c++) {          /* 0-19 the amounts, 20 the chooser, 21-32 ratio, fine, detune */
+            snprintf(pp[c].name, sizeof pp[c].name, "%u>%u", c % 4 + 1, c / 4 + 1);
+            pp[c].min = -100, pp[c].max = 100, pp[c].curve = MOD_LIN;
+            pv[c] = c == 1 ? 50 : c == 11 ? 30 : c == 16 ? 100 : 0;
+            cmap[3 * c] = (uint8_t)c, cmap[3 * c + 1] = cmap[3 * c + 2] = VIEW_NONE;
+        }
+        strcpy(pp[20].name, "cell"), pp[20].max = 19, pp[20].curve = MOD_INT;
+        for (c = 0; c < 12; c++) {
+            snprintf(pp[21 + c].name, sizeof pp[21 + c].name, "%s %u", c < 4 ? "ratio" : c < 8 ? "fine" : "detune", c % 4 + 1);
+            pp[21 + c].min = c < 4 ? 0 : -50, pp[21 + c].max = 50, pp[21 + c].curve = MOD_INT;
+            pv[21 + c] = (float)(c % 4 + 1);
+            omap[3 * (c % 4) + c / 4] = (uint8_t)(21 + c);
+        }
+        pmap[0] = 20, pmap[1] = 0, pmap[2] = pmap[3] = VIEW_NONE;
+        pmap[4] = 20, pmap[5] = 21, pmap[6] = 25, pmap[7] = 29;
+        pk[0].page = 0, pk[0].param = 20, pk[0].n = 20, pk[0].cols = 4, pk[0].map = cmap;
+        pk[0].row_names = rows, pk[0].col_names = cols;
+        pk[1].page = 1, pk[1].param = 20, pk[1].n = 4, pk[1].cols = 1, pk[1].map = omap;
+        pv[20] = 6;
+        pv_.view = VIEW_GRID, pv_.mod_name = "fm", pv_.params = pp, pv_.values = pv, pv_.nparams = 33;
+        pv_.map = pmap, pv_.npages = 2, pv_.page_names = names, pv_.page = 0, pv_.page_title = "matrix";
+        pv_.grid_rows = 0, pv_.pick = &pk[0], pv_.pick_c = 6, pv_.label = 0, pv_.pending = 0, pv_.message = 0;
+        pmap[1] = 6;
+        screen_draw_all(&pv_);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "pick page");
+        ppm(dir, "pick-matrix");
+        for (c = 0, lit = other = 0; c < 40; c++)  /* cell 6 (into 2, op 3) lit; cell 5 beside it not */
+            lit += fb[(112 + 16 + 20 + 8) * W + 52 + 2 * 46 + 1 + c] == S_LINE
+                   || fb[(112 + 16 + 20 - 2) * W + 52 + 2 * 46 + c] == S_AMBER,
+            other += fb[(112 + 16 + 20 + 8) * W + 52 + 46 + 1 + c] == S_LINE;
+        CHECK(lit > 20 && !other, "the cell chosen lit: %u, its neighbour %u", lit, other);
+        pv_.pick_c = 7, pmap[1] = 7;        /* the next cell: its row again, and the cells */
+        before = writes, calls = 0;
+        while (screen_draw(&pv_))
+            calls++;
+        flush_all();
+        CHECK(calls >= 1 && calls <= 4 && writes - before < 240 * 60, "a cell on: %u calls, %u px", calls, writes - before);
+        pv_.page = 1, pv_.page_title = "ops", pv_.pick = &pk[1], pv_.pick_c = 2;
+        screen_draw_all(&pv_);
+        flush_all();
+        ppm(dir, "pick-ops");
+        for (c = 0, n = 0; c < 40; c++)     /* op 3's row: a bar under its values */
+            n += fb[(112 + 16 + 40 + 1) * W + 52 + 46 + c] == S_LINE, n += 1000 * (fb[(112 + 16 + 20 + 1) * W + 52 + 46 + c] == S_LINE);
+        CHECK(n > 20 && n < 1000, "the operator chosen: %u", n);
+        screen_draw_all(&v);
+        flush_all();
+    }
+
+    {                                       /* a module's grid (abi 13): five rows of four, one lit */
+        static struct mod_param gp[20];
+        static float gv[20];
+        static uint8_t gmap[24];
+        static const char *const rows[6] = { "into 1", "into 2", "into 3", "into 4", "out", "ratios" };
+        static const char *const cols[4] = { "op 1", "op 2", "op 3", "op 4" };
+        struct shuttle_view gv_ = v;
+        unsigned c, n;
+        for (c = 0; c < 20; c++) {
+            snprintf(gp[c].name, sizeof gp[c].name, "%u>%u", c % 4 + 1, c / 4 + 1);
+            gp[c].min = -100, gp[c].max = 100, gp[c].curve = MOD_LIN;
+            gv[c] = c % 3 ? 0 : c % 2 ? -35 : 70;
+            gmap[c] = (uint8_t)c;
+        }
+        gmap[20] = gmap[21] = gmap[22] = gmap[23] = VIEW_NONE;
+        gv_.view = VIEW_GRID, gv_.mod_name = "fm4", gv_.params = gp, gv_.values = gv, gv_.nparams = 20;
+        gv_.map = gmap, gv_.npages = 6, gv_.page_names = rows, gv_.page = 1, gv_.page_title = "into 2";
+        gv_.grid_first = 0, gv_.grid_rows = 5, gv_.grid_cols = cols, gv_.label = 0, gv_.pending = 0, gv_.message = 0;
+        screen_draw_all(&gv_);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "module grid");
+        ppm(dir, "mgrid");
+        for (c = 0, n = 0; c < 40; c++)     /* row 2 (into 2) lit, row 1 not */
+            n += fb[(112 + 16 + 20 + 8) * W + 54 + c] == S_LINE, n += 1000 * (fb[(112 + 16 + 8) * W + 54 + c] == S_LINE);
+        CHECK(n > 0 && n < 1000, "the lit row: %u", n);
+        gv[5] = 100;                        /* a value turned: only its row again */
+        before = writes, calls = 0;
+        while (screen_draw(&gv_))
+            calls++;
+        flush_all();
+        CHECK(calls == 3 && /* its ring, its value, the row */ writes - before < 240 * 20, "a cell turned: %u calls, %u px", calls, writes - before);
+        screen_draw_all(&v);
+        flush_all();
+    }
+
+    {                                       /* track scope: five columns over the stage, and back */
+        static uint16_t was[320 * 240];
+        struct shuttle_view tv = v;
+        unsigned c, px = 0;
+        memcpy(was, fb, sizeof was);
+        tv.tscope = 1, tv.track = 2, tv.message = "T2 cutoff 40";
+        for (c = 0; c < 5; c++)
+            tv.col[c] = (struct track_col){ "-", 0, 4, 100, 1, 0, 0, 0, 0, 0, 0, 0 };
+        tv.col[0] = (struct track_col){ "wavetable", 3, 4, 80, 2, 1, 0, 0, 1, 1034, 0, 0 };
+        tv.col[1] = (struct track_col){ "polysaw", 4, 4, 100, 1, 0, 1, 1, 0, 96, "on", 3 };
+        tv.col[3] = (struct track_col){ "midi", 0, 4, 100, 8, 0, 0, 0, 0, 0, "state", 4 };
+        {                                   /* the state's marks: + picked by hand, * changed since kept */
+            struct track_col m = tv.col[0];
+            char t[8];
+            m.state = 2, m.deviated = 1, m.changed = 1, sc_state_text(t, sizeof t, "S", &m);
+            CHECK(!strcmp(t, "S2+*"), "marks: %s, not S2+*", t);
+            m.deviated = 0, sc_state_text(t, sizeof t, "S", &m);
+            CHECK(!strcmp(t, "S2*"), "marks: %s, not S2*", t);
+            m.deviated = 1, m.changed = 0, sc_state_text(t, sizeof t, "St", &m);
+            CHECK(!strcmp(t, "St2+"), "marks: %s, not St2+", t);
+            m.state = 0, m.deviated = 1, m.changed = 1, sc_state_text(t, sizeof t, "St", &m);
+            CHECK(!strcmp(t, "St-"), "marks (no state): %s, not St-", t);
+            CHECK(sc_rate_ms(0, 41, 331) == 41 && sc_rate_ms(40, 41, 331) == 186
+                  && sc_rate_ms(80, 41, 331) == 331 && sc_rate_ms(95, 41, 331) == 331,
+                  "rate_ms: %u %u %u %u", sc_rate_ms(0, 41, 331), sc_rate_ms(40, 41, 331),
+                  sc_rate_ms(80, 41, 331), sc_rate_ms(95, 41, 331));
+        }
+        calls = 0;
+        while (screen_draw(&tv) && calls < 40)
+            calls++;
+        CHECK(calls < 40, "the scope never settled");
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "scope");
+        ppm(dir, "tracks");
+        for (i = 0; i < W; i++)
+            CHECK(fb[202 * W + i] == S_BG && fb[203 * W + i] == S_BG, "the stage left under the columns");
+        for (i = 0; i < 46; i++)
+            px += fb[60 * 240 + 48 + i] == S_AMBER;
+        CHECK(px > 30, "the focused track's head isn't amber: %u", px);
+        {                                   /* the keystrip (always shown on SET, separate from status) */
+            int x0 = W - 2 - 3 * 5 * 9 - 2 * 6 - 8 - 16 - 16;    /* (as sc_keystrip) */
+            tv.message = "T2 cutoff 40", tv.keystrip = 1, tv.keystrip_label = "C major", tv.scene_no = 3;
+            tv.trk_used = 0x0B, tv.st_used = 0x05, tv.sc_used = 0x01;
+            tv.track = 2, tv.trk_on = 0x09; /* T1 and T4 sound; T2, focused, is muted */
+            while (screen_draw(&tv))
+                ;
+            flush_all();
+            ppm(dir, "keystrip");
+            /* the first five are the mutes, as the SET face's LEDs: lit when the track sounds;
+             * the focused one underlined, so the states beside it read as its (the user, 2026-11-26) */
+            CHECK(fb[222 * W + x0 + 8] == S_AMBER && fb[222 * W + x0 + 8 + 9 * 3] == S_AMBER
+                  && fb[222 * W + x0 + 8 + 9 * 1] == S_BG, "the strip: T1 and T4 not lit as sounding, or muted T2 lit");
+            for (px = 0, i = 0; i < 8; i++)
+                px += fb[234 * W + x0 + 8 + 9 * 1 + i] == S_TEXT;
+            CHECK(px == 8 && fb[234 * W + x0 + 8] != S_TEXT, "the strip: the focused T2 not underlined (%u), or T1 is", px);
+            CHECK(fb[222 * W + x0 + 8 + 45 + 6 + 16 + 9 * 2] == S_GREEN, "the strip: state 3's key not lit");
+            for (px = 0, i = 0; i < 40 * 8; i++)
+                px += fb[(223 + i / 40) * W + 4 + i % 40] == S_MUTED;
+            CHECK(px > 20, "the strip: no key name (%u)", px);
+            for (px = 0, i = 0; i < 60 * 10; i++)   /* status line at y=204..219 stays visible alongside keystrip */
+                px += fb[(206 + i / 60) * W + 4 + i % 60] == S_CYAN;
+            CHECK(px > 20, "the scope status line not shown above keystrip (%u)", px);
+            tv.message = "T2 cutoff 40", tv.keystrip = 0, tv.keystrip_label = 0, tv.scene_no = 0;
+            while (screen_draw(&tv))
+                ;
+            flush_all();
+        }
+        tv.col[0].held = 3;              /* the latch, on a column */
+        CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "the latch: one column");
+        flush_all();
+        for (px = 0, i = 0; i < 48 * 14; i++)
+            px += fb[(159 + i / 48) * W + i % 48] == S_CYAN;
+        CHECK(px > 10, "no LAT on the column: %u", px);
+        tv.col[1].wait = 2;
+        before = writes;
+        CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "a countdown: one column");
+        flush_all();
+        CHECK(writes - before < 48 * 160, "a countdown wrote %u px", writes - before);
+        screen_draw_all(&v);
+        flush_all();
+        CHECK(!memcmp(was, fb, sizeof was), "out of the scope: the stage isn't back");
+    }
+
+    v.pending = 0, v.focus = 4, v.mod_name = "mix", v.licence = 0, v.view = VIEW_MIX, v.params = saw_p;
+    v.latch_on = 1, v.octave = 1, v.transpose = -2, v.patch_shown = 8;
+    screen_draw_all(&v);
+    flush_all();
+    CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "MIX");
+    ppm(dir, "mix");
+
+    {                                       /* names.h: six letters a word at most (a value cell, SONG's
+                                             * name page, shows it whole) */
+        unsigned sd, r, wide = 0;
+        for (sd = 0; sd < 2; sd++)
+            for (r = 0; r < NAME_WORDS; r++)
+                wide |= strlen(name_words[sd][r]) > 6;
+        CHECK(!wide, "a word of names.h past six letters");
+    }
+
+    /* a parameter turned: only its cell is sent */
+    {
+        float vals[4] = { 1, 50, 1300, 35 };
+        v.values = vals;
+        before = writes;
+        screen_draw_all(&v);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "after a turn");
+        CHECK(writes - before < 2000, "a turn sent %u px", writes - before);
+        printf("screen: one parameter turned: %u px written\n", writes - before);
+    }
+
+    /* choosing the MIDI effect: SOURCE's box split, the TYPE hint, what the module does */
+    v.latch_on = 0, v.octave = 0, v.transpose = 0;
+    v.focus = 1, v.pending = "scale", v.stage_label = "MIDI FX";
+    v.mod_name = "-", v.view = VIEW_EMPTY, v.params = saw_p, v.nparams = 4;
+    v.info = "Scale quantiser: moves notes into a key (or drops the others), then shifts by degrees.";
+    v.message = "OK loads it, NO cancels";
+    screen_draw_all(&v);
+    flush_all();
+    CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "MIDI FX");
+    ppm(dir, "mfx");
+    {                                       /* with TYPE the cells end at the screen's edge, and its ring is theirs */
+        int dx = 17, dy = 10;               /* a point of a ring 20 out, under the text */
+        CHECK(fb[239 + 240 * W] == S_CELL && fb[240 * W] == S_CELL, "TYPE: the row of cells");
+        CHECK(fb[-2 + dx + (281 + dy) * W] == S_CYAN, "TYPE: its ring isn't where the others' would be");
+    }
+    v.pending = 0, v.stage_label = 0, v.info = 0, v.message = 0;
+    {                                       /* rings and arcs: the pixels of their definition (edges in 1/65536ths) */
+        static uint16_t want[W * H];
+        int r, ri, k, x, y;
+        for (r = 1; r <= 60; r += 3)
+            for (ri = 0; ri <= r; ri += 1 + r / 5)
+                for (k = 0; k < 14; k++) {
+                    float a0 = k * 0.9f - 3.0f, span = k == 13 ? 6.3f : k * 0.5f;
+                    int32_t ux = (int32_t)(65536.0f * sinf(a0)), uy = (int32_t)(-65536.0f * cosf(a0));
+                    int32_t vx = (int32_t)(65536.0f * sinf(a0 + span)), vy = (int32_t)(-65536.0f * cosf(a0 + span));
+                    int big = span > 3.14159265f, cx = 120 + k * 3 - 20, cy = k & 1 ? 20 : 160;
+                    fb_rect(0, 0, W, H, 0);
+                    memset(want, 0, sizeof want);
+                    for (y = -r; y <= r; y++)
+                        for (x = -r; x <= r; x++) {
+                            int d = x * x + y * y, in;
+                            int32_t s0 = ux * y - uy * x, s1 = vx * y - vy * x;
+                            if (d > r * r + r || d < ri * ri - ri)
+                                continue;
+                            in = span >= 6.2831853f || (big ? (s0 >= 0 || s1 <= 0) : (s0 >= 0 && s1 <= 0));
+                            if (in && (unsigned)(cx + x) < W && (unsigned)(cy + y) < H)
+                                want[(cy + y) * W + cx + x] = 0x1234;
+                        }
+                    fb_arc(cx, cy, r, ri, a0, span, 0x1234);
+                    CHECK(span <= 0 || !memcmp(fb, want, sizeof want), "arc r %d r_in %d a0 %.1f span %.1f", r, ri, a0, span);
+                }
+    }
+    {                                       /* text on screen (written directly) as text clipped */
+        static uint16_t want[W * H];
+        int sc, bgk, x0 = 30, y0 = 40;
+        for (sc = 1; sc <= 2; sc++)
+            for (bgk = 0; bgk < 2; bgk++) {
+                uint16_t bg = bgk ? 0x0F0F : FB_CLEAR;
+                fb_rect(0, 0, W, H, 0);
+                fb_text(x0 - W, y0, "Ag1 {x}~", 0xFFF0, bg, sc);      /* off the left: the slow path */
+                memset(want, 0, sizeof want);
+                {
+                    int x, y;                   /* nothing on screen from that one */
+                    for (y = 0; y < H; y++)
+                        for (x = 0; x < W; x++)
+                            CHECK(!fb[y * W + x], "text off screen drew at %d,%d", x, y);
+                }
+                fb_text(x0, y0, "Ag1 {x}~", 0xFFF0, bg, sc);
+                memcpy(want, fb, sizeof want);
+                fb_rect(0, 0, W, H, 0);
+                {                               /* the slow path by hand: per pixel as before */
+                    const char *t = "Ag1 {x}~";
+                    int x = x0;
+                    for (; *t; t++) {
+                        unsigned ch = (unsigned char)*t - 0x20, w = FONT15_W[ch], col, r;
+                        for (col = 0; col <= w; col++)
+                            for (r = 0; r < FONT15_H; r++) {
+                                int on = col < w && FONT15_COLS[ch][col] >> r & 1;
+                                if (on || bg != FB_CLEAR)
+                                    fb_rect(x + sc * col, y0 + sc * r, sc, sc, on ? 0xFFF0 : bg);
+                            }
+                        x += sc * (w + 1);
+                    }
+                }
+                CHECK(!memcmp(fb, want, sizeof want), "text scale %d bg %d differs", sc, bgk);
+            }
+    }
+    {                                       /* sc_fixed: as %.Nf */
+        static const float xs[] = { 0, 0.004f, 0.05f, 1, 9.996f, 12.34f, 100, 1234.4f, 12000, -0.3f, -7.26f, -120 };
+        char a[32], b[32];
+        unsigned k;
+        int d;
+        for (k = 0; k < sizeof xs / sizeof xs[0]; k++)
+            for (d = 0; d <= 2; d++) {
+                (snprintf)(b, sizeof b, "%.*f", d, xs[k]);
+                if (!strcmp(b, "-0") || !strcmp(b, "-0.0") || !strcmp(b, "-0.00"))
+                    memmove(b, b + 1, strlen(b));
+                CHECK(!strcmp(sc_fixed(a, xs[k], d), b), "sc_fixed(%g, %d): %s, %%f %s", xs[k], d, a, b);
+            }
+    }
+    {                                       /* sdk/fmt.h against the C library */
+        static const char *const fi[] = { "%d", "%u", "%x", "%X", "%5d", "%-5d|", "%05d", "%+d", "% d", "%02u",
+                                          "%.3d", "%3.2u", "%c%c", "%%%d" };
+        static const int vi[] = { 0, 1, -1, 7, 42, -42, 255, 65535, 1000000, -2147483647 - 1, 2147483647 };
+        static const char *const ff[] = { "%.0f", "%.1f", "%.2f", "%.3f", "%.4f", "%8.2f", "%-8.1f|", "%+.1f",
+                                          "%08.2f", "%g", "%.3g", "%e" };
+        static const double vf[] = { 0, 0.51, 1.26, 2.51, 9.996, 12.34, -0.3, -7.26, 99.94, 1234.4, 120000, 0.001 };
+        static const char *const fs[] = { "%s", "%5s|", "%-5s|", "%.2s", "%-6.3s|", "%*s", "%-*s|", "%.*s" };
+        static const char *const vs[] = { "", "a", "abc", "abcdefgh" };
+        char a[64], b[64];
+        unsigned i, k;
+        for (i = 0; i < sizeof fi / sizeof fi[0]; i++)
+            for (k = 0; k < sizeof vi / sizeof vi[0]; k++) {
+                int na = fmt_snprintf(a, sizeof a, fi[i], vi[k], vi[k] & 0x7F ? vi[k] & 0x7F : 'z');
+                int nb = (snprintf)(b, sizeof b, fi[i], vi[k], vi[k] & 0x7F ? vi[k] & 0x7F : 'z');
+                if (!strcmp(fi[i], "%c%c") && ((vi[k] & 0x7F) < 32 || (vi[k] & 0x7F) == 127))
+                    continue;
+                CHECK(na == nb && !strcmp(a, b), "fmt %s of %d: '%s', libc '%s'", fi[i], vi[k], a, b);
+            }
+        for (i = 0; i < sizeof ff / sizeof ff[0]; i++)
+            for (k = 0; k < sizeof vf / sizeof vf[0]; k++) {
+                float x = (float)vf[k];     /* as Shuttle passes them: floats */
+                int na = fmt_snprintf(a, sizeof a, ff[i], x), nb = (snprintf)(b, sizeof b, ff[i], x);
+                CHECK(na == nb && !strcmp(a, b), "fmt %s of %g: '%s', libc '%s'", ff[i], vf[k], a, b);
+            }
+        for (i = 0; i < sizeof fs / sizeof fs[0]; i++)
+            for (k = 0; k < sizeof vs / sizeof vs[0]; k++) {
+                int na = strchr(fs[i], '*') ? fmt_snprintf(a, sizeof a, fs[i], 4, vs[k]) : fmt_snprintf(a, sizeof a, fs[i], vs[k]);
+                int nb = strchr(fs[i], '*') ? (snprintf)(b, sizeof b, fs[i], 4, vs[k]) : (snprintf)(b, sizeof b, fs[i], vs[k]);
+                CHECK(na == nb && !strcmp(a, b), "fmt %s of '%s': '%s', libc '%s'", fs[i], vs[k], a, b);
+            }
+        CHECK(fmt_snprintf(a, 4, "%s|%u", "abcdef", 12u) == 9 && !strcmp(a, "abc"), "fmt truncation: '%s'", a);
+        CHECK(fmt_snprintf(a, sizeof a, "P%02u %u.%u %s cpu %u%% late %u", 3u, 120u, 5u, "INT", 49u, 812u) > 0
+              && !strcmp(a, "P03 120.5 INT cpu 49% late 812"), "fmt status: '%s'", a);
+    }
+    {                                       /* the title: the load's colour, what plays, room */
+        const struct { unsigned est; uint16_t col; } band[] = {   /* (not static: the palette is a variable) */
+            { 500, S_BAR_OK }, { 749, S_BAR_OK }, { 750, S_BAR_NEAR }, { 1000, S_BAR_NEAR }, { 1001, S_BAR_OVER },
+        };
+        struct shuttle_view t;
+        unsigned b;
+        memset(&t, 0, sizeof t);
+        t.track = 1, t.patch = t.patch_shown = 2, snprintf(t.song, sizeof t.song, "MiFo"), t.scene_no = 2, t.bpm10 = 1200, t.clock = "INT";
+        t.running = 1, t.bar = 1, t.beat = 1, t.cpu = 50, t.tcpu = 30;
+        for (b = 0; b < 5; b++) {
+            t.estimate = band[b].est, t.beat = b + 1;
+            CHECK(status_all(&t), "title not drawn");
+            CHECK(fb[120 + 1 * W] == band[b].col, "estimate %u: bar %04x, not %04x", band[b].est, fb[120 + 1 * W], band[b].col);
+        }
+        {                                   /* what really runs counts too */
+            const struct { unsigned est, cpu; uint16_t col; } real[] = {   /* (not static: the palette is a variable) */
+                { 500, 59, S_BAR_OK }, { 500, 60, S_BAR_NEAR }, { 500, 74, S_BAR_NEAR }, { 500, 75, S_BAR_OVER },
+                { 0, 30, S_BAR }, { 0, 60, S_BAR_NEAR }, { 0, 80, S_BAR_OVER },
+            };
+            for (b = 0; b < sizeof real / sizeof real[0]; b++) {
+                t.estimate = real[b].est, t.cpu = real[b].cpu, t.beat = b + 1;
+                CHECK(status_all(&t), "title not drawn");
+                CHECK(fb[120 + 1 * W] == real[b].col, "cpu %u est %u: bar %04x, not %04x", real[b].cpu, real[b].est, fb[120 + 1 * W], real[b].col);
+            }
+            t.cpu = 50;
+        }
+        t.estimate = 500, t.beat = 1, status_all(&t);
+        CHECK(fb[W / 4 + 20 * W] == S_TEXT && fb[W * 3 / 4 + 20 * W] == S_BAR_OK, "the peak's line, at 50 %%");
+        CHECK(fb[W / 2 - 1 + 18 * W] == S_AMBER, "the estimate's tick");
+        {                                   /* a track, a change, LATCH: the tempo and the transport */
+            unsigned x, amber = W;              /* still show (blank fields kept their width until */
+            struct shuttle_view u = t;             /* 2026-11-08: the right went empty and covered LATCH) */
+            u.dirty = 1, u.latch_on = 1, u.bpm10 = 704;
+            status_all(&u);
+            for (x = 0; x < W && amber == W; x++) {
+                unsigned y;
+                for (y = 3; y < 17; y++)
+                    if (fb[x + y * W] == S_AMBER)
+                        amber = x;
+            }
+            CHECK(amber > 4 + SC_LB + (unsigned)fb_text_width("T1 MiFo*", 1) && amber < W - 4 - fb_text_width("9/99%", 1) - 50,
+                  "title with a latch: the right begins at %u", amber);
+            /* the latch block (the user, 2026-11-18): LATCH white for the focused track's, then 1-5
+             * black, or white on black for each track holding one (here T1 and T3) */
+            u.latch_mask = 5;
+            status_all(&u);
+            CHECK(fb[2 + 2 * W] == S_TEXT, "the block's LATCH, the focused track latched: %04x", fb[2 + 2 * W]);
+            CHECK(fb[1 + 9 * W] == S_BG && fb[2 + 11 * W] == S_BG && fb[3 + 11 * W] == S_TEXT,
+                  "T1 latched: its 1 white on black (%04x %04x %04x)", fb[1 + 9 * W], fb[2 + 11 * W], fb[3 + 11 * W]);
+            CHECK(fb[6 + 11 * W] == S_BG && fb[5 + 9 * W] != S_BG, "T2 not: its 2 black on the bar (%04x %04x)",
+                  fb[6 + 11 * W], fb[5 + 9 * W]);
+            CHECK(fb[10 + 11 * W] == S_TEXT, "T3 latched: its 3 white (%04x)", fb[10 + 11 * W]);
+            u.latch_on = 0, u.latch_mask = 4;
+            status_all(&u);
+            CHECK(fb[2 + 2 * W] == S_BG && fb[10 + 11 * W] == S_TEXT, "the focused track not latched, T3 still: %04x %04x",
+                  fb[2 + 2 * W], fb[10 + 11 * W]);
+        }
+        /* the longest left side with the longest right: they must not meet */
+        t.tscope = 1, t.latch_on = 1, t.octave = -2, t.transpose = -12, t.bar = 9999, t.beat = 4, t.cpu = 99, t.tcpu = 99;
+        {
+            char l[] = "[T1] MiFo -2/-12";
+            unsigned x, gap = 0;
+            status_all(&t);
+            for (x = 4 + SC_LB + (unsigned)fb_text_width(l, 1); x < W; x++) {
+                unsigned y, ink = 0;
+                for (y = 3; y < 17; y++)
+                    ink |= fb[x + y * W] != S_BAR_OVER;
+                if (ink)
+                    break;
+                gap++;
+            }
+            CHECK(gap >= 4, "title: left and right %u px apart", gap);
+        }
+    }
+    puts("PASS: screen: fb flushes to an equal panel within a 0.4 ms budget a block; views drawn; unchanged = nothing sent; "
+         "rings and arcs as defined, text, fmt as the C library");
+    return 0;
+}
