@@ -1,0 +1,10 @@
+# Docusaurus
+/node_modules/
+/build/
+/.docusaurus/
+# made by tools/sitedocs.py from the repository's documents
+/docs/manual.md
+/docs/tutorial.md
+/docs/songs.md
+/docs/gm-font.md
+/docs/modules.md

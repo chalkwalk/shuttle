@@ -1,0 +1,226 @@
+# Shuttle
+
+**Shuttle** is a five-track instrument for the **Sonicware ELZ_1** (the original, not the ELZ_1
+*play*), an app for [Hako](https://hako.chalkwalkmusic.com), the open firmware platform for that
+synth. It is made for improvised sets that start from nothing. You record phrases live and set
+generators going, play them against each other, and build and change a piece on the bar, with no
+laptop and mostly without looking at the screen. It also sequences external synths and keeps a
+rig's clock. Each track is a chain of loadable modules: sequencers and generators, synth engines,
+effects. You can swap them, save them and play them live.
+
+It is opinionated. There is one way to do each thing, the gestures combine, and learning them
+pays off. The ideas behind it are in [PRINCIPLES.md](PRINCIPLES.md).
+
+**Try it in a browser** first, with no unit: [shuttle.chalkwalkmusic.com/try](https://shuttle.chalkwalkmusic.com/try).
+
+This README is for **players**. Developers: see [Other parts](#other-parts-for-developers)
+below and [AGENTS.md](AGENTS.md).
+
+> Unofficial: not by, affiliated with or supported by Sonicware. Shuttle runs on Hako, which
+> means flashing Hako's loader once with the unit's own SYSTEM UPDATE; the boot menu, and with it
+> the way back to Sonicware's firmware, is never touched.
+
+## What it does
+
+## What it does
+
+- **Five tracks**, each a chain of five stages: SOURCE (a sequencer or generator: `seq`, `euclid`, `lanes` (drum lanes),
+  `turing`, `melody`, `arp`... or the keys) -> MIDI FX (`scale`, `chord`, `metric`...; up to three in a chain) -> VOICE (an
+  engine: `wavetable`, `fm`, `acid`, `pluck`, `mallet`, `drums`, `gm`, `aux` (the audio input),
+  `looper` (an audio track), and drones that sound with no notes: `drone`, `organism`, `weather`)
+  -> INSERT (an effect) -> MIX (level, two sends, pan; then a list of what is set once). The module
+  list: [docs/CATALOGUE.md](docs/CATALOGUE.md).
+- **The set**, a sixth chain: SONG (the song list, tempo, key, scale, grid; 22 song lists, a white
+  key each, to sort songs into and play as sets), SEND A and SEND B
+  (the effects the tracks share: `reverb`, `delay`, `chorus`, `tape`, `drive`, `grains`), INSERT
+  (the master: the EQ, then the dynamics with the master level) and MIX (the unit's list).
+- **One record act**: REC records what the focused track takes, notes (`seq`) or audio (`looper`,
+  from AUX IN, another track or the set). KEEP + REC keeps what you just played without having
+  armed. TRACKS + NO is BACK: the one thing just destroyed, put back.
+- **States and scenes**: each track keeps five states, the set five scenes; they launch on the
+  **grid** (the next bar by default; a double tap: now). Storing a scene keeps what you hear: the
+  tracks you played with get states of their own, and it asks before changing another scene. A track can be bounced to audio in place.
+- **Songs** (by name, up to 1007, on the disk) keep every track, its states and the scenes; a USB stick keeps their
+  audio. (Program Change selects no song, in or out: songs have names, not numbers.)
+- **Clock**: internal, USB MIDI clock, or SYNC IN; MIDI clock out. **External MIDI**: track n plays
+  channel n; pitch bend, wheel, poly aftertouch, MPE and release velocity reach the engines.
+- **Knows its limits**: every module's cost was measured on the unit; a line under the title shows
+  what the song could take, and if the DSP ever runs late Shuttle drops one voice rather than clicking.
+
+## Getting it onto a unit
+
+1. **Install Hako** ([its guide](https://hako.chalkwalkmusic.com/docs/owners)). You can keep
+   Sonicware's instrument in Hako's menu beside Shuttle.
+2. **Install Shuttle**, in any of three ways:
+   - **From the browser:** Hako's [Apps page](https://hako.chalkwalkmusic.com/apps/), in Chrome or
+     Edge, with the unit on USB showing the launcher's menu. **Try it** runs Shuttle without
+     installing the app. Shuttle loads its modules from the disk, so Try it puts those on the
+     disk first and says so. **Install** puts the whole of `SHUTTLE/` on the unit's disk.
+   - **By hand:** a release zip holds the `SHUTTLE/` folder. While the launcher's menu shows, the
+     unit is a USB disk: copy the folder to its root and eject. `INSTALL.TXT` in the zip says how
+     much room it takes.
+   - **From a checkout:** `make install` (it uses `hako install`; see [Building](#building)).
+3. Pick **SHUTTLE** in the menu. It comes with three demo songs (the set's SONG, TYPE to one, OK).
+
+Shuttle keeps everything in its own folder: the app, `MODULES/`, `GM.FNT` (the General MIDI
+sounds) and `DATA/` (your songs and settings). Songs made with the app before it was called
+Shuttle (the elz_1 project's "rack") can be brought across once: see [songs/README.md](songs/README.md).
+Better General MIDI sounds, from a soundfont you choose: [docs/GMFONT.md](docs/GMFONT.md).
+
+## Panel names
+
+The five stage buttons sit over the five encoders (TYPE, 1-4), a column each. Right of them, a
+block of eight, as the overlay prints them ([docs/ux/overlay.svg](docs/ux/overlay.svg),
+`tools/overlay.py`); Sonicware's names in brackets:
+
+```
+  UP [MEMORY -]    KEEP [MEMORY +]    NO [SAVE]    REC [TAP] *
+  DOWN [MENU]      TRACKS [DOWN] *    OK [UP] *    PLAY [OK]
+```
+
+| Button | Job | LED |
+|---|---|---|
+| **TRACKS** | the one shift: tapped, flips the face; held, gives the other face and makes the black keys targets | lit: the SET face |
+| **OK** | yes; now; latch | blinks: something waits, or a question is asked |
+| **REC** | record on the focused track | the beat while playing; quick blinks armed; lit recording |
+| **PLAY** | play / stop (stop goes back to bar 1). Held + turn, or + REC tapped: the tempo | |
+| **NO** | calls off what is asked or waits. Held + a thing: not that one. With TRACKS: BACK | |
+| **KEEP** | tapped: save the song. Held + a target: keep it there | |
+| **UP / DOWN** | octave (TRACKS held: transpose) | |
+
+What each control means, complete (docs/ux/PLAN.md 2.7):
+
+| Control | Alone | A thing held | TRACKS held | KEEP held |
+|---|---|---|---|---|
+| stage buttons | SOUND: the stage, again its next page. SET: mute (double tap: now) | | tap: focus that track (the focused one again: the set); hold one, tap others: a key group | |
+| TYPE | SOUND: the stage's module (OK loads it). SET: track 1's level | a stage: its pages, both ways | the other face | on the song list: move the song within the list shown |
+| 1-4 | SOUND: the page. SET: levels of tracks 2-5 | a stage: peek. A track: its sound (VOICE page 1). A scene key: morph. PLAY: tempo | the other face | |
+| black keys | notes | | low five: that track's mute, on the grid (double tap: now); middle: its states; high: scenes | store a state or a scene; a track: bounce it in place |
+| white keys | notes | NO, on the song list: the song out of that key's list | on the song list: show only that key's list (again: all) | the song into that key's list (A-V) |
+| OK | yes; else now; else let the latch go | switch it (a stage: bypass; a track: solo; keys: latch) | cut to the song behind (cued: now) | update the current scene |
+| NO | call off all that waits | recording: wipe (+ a key: that note) | BACK; + a waiting target: that one off | |
+| REC | record | a track: there. PLAY: tap the tempo. NO: clear the track's sequence | | keep the last bars |
+| PLAY | play / stop | a track: relaunch | the song behind's view (again: out) | |
+| KEEP | save the song (on SONG's `a new song`: a copy) | NO: the song the list shows, to the trash | | |
+| UP / DOWN | octave | | transpose | |
+
+No control means more than four things. Panic is NO held + OK.
+
+## How it thinks
+
+- **Two faces.** SOUND is the focused chain: the buttons are its five stages, the encoders its page.
+  SET is all the tracks: the buttons are tracks 1-5 (a tap mutes), the encoders their levels. A tap
+  of TRACKS flips the face; TRACKS held borrows the other face while held. The face never changes
+  the keys: they are notes unless a shift is held.
+- **Record it, or set it going.** A track's material is a phrase you record (REC: `seq` for notes,
+  `looper` for audio) or a generator (`melody`, `turing`, `euclid`...). Most sets mix the two.
+- **What is played is played; BACK is one step.** Shuttle keeps one copy of what the last
+  destructive act replaced (a take, a wipe, a module swapped, a song loaded, a state or scene
+  overwritten). TRACKS + NO puts it back; again, forward. States, scenes and KEEP are for coming
+  back on purpose.
+- **Never lose the sound.** Nothing you edit cuts a note: a held chord moves to the new engine,
+  and saving and loading happen while it plays.
+- **Changes land on the grid.** While it plays, anything that changes *what* plays (a mute, a
+  state, a scene, a song) waits for the grid and blinks. A double tap on it: that one now. OK: all
+  that waits, now. Stopped, everything is immediate. Sound edits are always immediate.
+- **OK is yes, NO is no, and a NO never destroys anything.** NO calls off what waits or is asked;
+  held while recording it wipes what passes, and a tap gives it back.
+- **Each setting has one home.** A track's: its stages and its MIX (one knob page, then a list).
+  The set's: the sixth chain (TRACKS held + the focused track's key). The unit's: the set's MIX list.
+- **The screen says what will happen.** The status line names what waits and what the next press
+  does; the title bar names the focused track, the stage name the face (`SET` on the set).
+
+## The grammar: seven rules
+
+1. **Tap a thing: go to it, or toggle it.** A stage: focus it (again: its next page). A track: mute
+   (an empty track has nothing to mute: the status says how to work on it). A state or scene:
+   launch. A muted track still plays what you play on its keys: the mute silences what it plays
+   by itself (its source, a take, a latch).
+2. **Hold a thing and turn: its knobs.** A stage: its page from anywhere (the peek). A track: its
+   sound. A scene key: morph toward it. PLAY: the tempo.
+3. **Hold a thing and press OK: switch it.** A stage: bypass. A track: solo. Keys: latch them.
+4. **Hold a track and press REC or PLAY: that button, for that track.**
+5. **Hold KEEP and press a target: keep it there.** A state, a scene; a track: kept as audio (the
+   bounce in place). KEEP + REC: keep what was just played.
+6. **What changes the music lands on the grid.** Double tap a target: that one now. OK: all now.
+7. **OK is yes. NO is no.** NO held + a thing: not that one. TRACKS + NO is BACK.
+
+One timing window, with one meaning: a double tap (0.4 s) means "now", only on a thing that waits
+for the grid. There is no long press.
+
+## Playing: the short version
+
+| | |
+|---|---|
+| a stage button (SOUND) | focus SOURCE, MIDI FX, VOICE, INSERT, MIX of the focused track; again: its next page |
+| TYPE, then OK | choose the stage's module (on the set's SONG: the song) |
+| encoders 1-4 | the page's parameters (slowly fine, fast coarse) |
+| a stage held + TYPE / + 1-4 | its pages both ways / its knobs from anywhere (the peek) |
+| MIX | page 1: level, send A, send B, pan; then the list: TYPE moves the line, encoder 1 sets it, 2-4 the three below (voices, bend, swing, fade, stage levels, the LFO, MIDI, wheel and pressure) |
+| keys, UP/DOWN | play the focused track (or the key group); octave |
+| REC | record on the focused track: stopped, armed (PLAY or the first key starts it); playing, from the next grid line (OK: now); again: the end on the grid (a looper dubs on from there; REC again plays). A track with material: overdub (seq: REC again replaces as it passes; again: the end; a double tap ends a dub now). seq's first take dubs on, like the looper (a double tap: no dub). Knobs turned while seq records are kept as moves and played with the loop (four a track; NO held + turn clears one). On seq's step page with REC lit, the keys write steps |
+| NO held while recording | wipe what passes (a tap: nothing wiped) |
+| NO held + REC | clear the focused track's sequence (not while a take is on it; BACK undoes) |
+| KEEP + REC | keep the last bars just played (notes, or audio on a looper) |
+| TRACKS + NO | BACK: the last take, wipe, swap, load or store undone; again: forward |
+| TRACKS held + a stage button | focus that track (the focused one again: the set); hold one, tap others: a key group |
+| TRACKS (tap) | the SET face: tracks 1-5 on the buttons (tap: mute on the grid), levels on the encoders |
+| TRACKS held + black keys | low five: that track's mute, on the grid (double tap: now); middle: the focused track's states; high: scenes |
+| KEEP + a black key | store a state or a scene; a track: bounce it to audio in place |
+| a track held + 1-4 (SET) | its VOICE's page 1: the module's four most playable knobs |
+| OK | yes; all that waits, now; keys held + OK: latch |
+| PLAY | play / stop; held + turn: tempo; held + REC taps: tap tempo |
+| KEEP | save the song (a new one is named: two words, renamed on the set's SONG) |
+| NO held + OK | panic: every note off, the drones quiet |
+
+**Samples** (with an OTG adapter and a USB stick): put WAVs in the stick's `SHUTTLE/DATA/SAMPLES/` (16 or 24
+bit, 44.1 or 48 kHz; RAM for a 5-bar loop is always kept free, so a WAV that would take it is
+refused as "no room in RAM"). VOICE `sampler`; its last page, SOURCE: TYPE moves the line, encoder 1
+chooses, OK does it. `src 1`-`16` take a WAV (or a bounce) each, a slice on the next key from C3 (the lowest key at
+octave 0; each line shows its keys: `KICK C3`, `BREAK100 C#3-G#3`; a key played says its slice,
+`C#3 SNARE 0.00-0.35 s` for two seconds, or `no slice` and where the slices are);
+`chop` plays a source and each key you tap cuts a slice there (OK keeps them, NO calls it off,
+BACK takes them back); `tempo` (PLAY held + REC taps it), `fit to song` and `follow` keep a
+source in time; `save instr` keeps it all on the stick as `SHUTTLE/DATA/INSTR/I001`..., `load instr` brings it
+back. VOICE leaves SOURCE for page 1, where TYPE chooses another module. The slice's own pages:
+start and end (its waveform under the knobs), envelope, reverse, choke, loop, gate, root and fine
+(`mode` chromatic plays the chosen slice on every key). A key you press puts its slice on the knobs
+(notes from a generator don't); the `slice` knob turned below C3 is `all`: a value turned then is
+set on every slice (a chop's choke off for polyphony, one decay for all).
+
+The full manual, by task, is [docs/MANUAL.md](docs/MANUAL.md);
+the design behind it is [docs/PERFORM.md](docs/PERFORM.md) and [docs/ux/PLAN.md](docs/ux/PLAN.md).
+New here? [docs/TUTORIAL.md](docs/TUTORIAL.md) builds a track from nothing, step by step.
+
+## Other parts (for developers)
+
+- **The module SDK**: write an engine, effect or sequencer for Shuttle. Start with
+  [modules/README.md](modules/README.md), then [docs/MODULES.md](docs/MODULES.md).
+- **The app** ([app/](app/README.md)): how Shuttle works inside, on Hako's SDK.
+- **Testing**: the host tests (`make test`, the last line `ALL PASS`), the unit suite
+  ([tests/unit/README.md](tests/unit/README.md)), Shuttle on the computer, and the web build: [docs/TESTING.md](docs/TESTING.md).
+- **Songs**: the demos and the converter, [songs/README.md](songs/README.md).
+
+Project documents: [GOALS.md](GOALS.md), [PRINCIPLES.md](PRINCIPLES.md),
+[DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md), [JOURNAL.md](JOURNAL.md), [HANDOFF.md](HANDOFF.md),
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Building
+
+Linux (x86-64), Python 3 with numpy, `mtools` and `dosfstools`, and Hako's C6000 compiler:
+
+    git clone --recurse-submodules https://github.com/chalkwalk/shuttle
+    cd shuttle
+    hako/toolchain/build-gcc-tic6x.sh          # once: Hako's compiler, into hako/third_party/
+    make                                       # the app and the modules
+    make test                                  # the host tests: the last line ALL PASS
+    make run                                   # run it on the unit from RAM (the launcher's menu showing)
+    make install                               # or install it on the unit's disk
+    make web                                   # Shuttle in a browser (needs Emscripten)
+    make release                               # work/release/shuttle-VERSION.zip
+
+## Licence
+
+Shuttle's code is MIT ([LICENSE](LICENSE)). The code it uses from others keeps its own licence:
+[THIRDPARTY.md](THIRDPARTY.md). Not by, affiliated with or supported by Sonicware; ELZ_1 is
+Sonicware's trademark.

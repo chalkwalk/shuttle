@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MIT
+# The site on GitHub Pages: the manual, Shuttle in the browser at /try, and at /run the files
+# Hako's Apps page installs from (catalogue.json and the SHUTTLE folder it names).
+name: Deploy the site
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: The compiler, from the cache
+        id: gcc
+        uses: actions/cache@v4
+        with:
+          path: hako/third_party/tic6x
+          key: tic6x-${{ hashFiles('hako/toolchain/*') }}
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libgmp-dev libmpfr-dev libmpc-dev texinfo python3-numpy mtools dosfstools fdisk flac emscripten
+      - name: Build the compiler
+        if: steps.gcc.outputs.cache-hit != 'true'
+        run: JOBS=4 hako/toolchain/build-gcc-tic6x.sh
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: The browser's Shuttle and the Apps page's files
+        run: make -j4 web site-files
+      - name: The site
+        run: make site
+      - name: Put them together
+        run: |
+          cp -r work/web website/build/try
+          cp -r work/site/run website/build/run
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./website/build
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

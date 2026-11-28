@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MIT
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Tests, the web build and a release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0              # (git describe names the release)
+      # Hako's compiler takes about an hour to build: kept between runs, keyed on Hako's
+      # toolchain script and patch, so it is rebuilt only when either changes.
+      - name: The compiler, from the cache
+        id: gcc
+        uses: actions/cache@v4
+        with:
+          path: hako/third_party/tic6x
+          key: tic6x-${{ hashFiles('hako/toolchain/*') }}
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libgmp-dev libmpfr-dev libmpc-dev texinfo python3-numpy mtools dosfstools fdisk flac emscripten
+      - name: Build the compiler
+        if: steps.gcc.outputs.cache-hit != 'true'
+        run: JOBS=4 hako/toolchain/build-gcc-tic6x.sh
+        working-directory: .
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: make test check web release
+        run: make -j4 app modules && make test check web release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shuttle-${{ github.sha }}
+          path: work/release/
+
+  website:
+    name: The site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: python3 tools/sitedocs.py
+      - run: npm ci
+        working-directory: website
+      # onBrokenLinks is 'throw': a stale link between pages fails here.
+      - run: npm run build
+        working-directory: website
