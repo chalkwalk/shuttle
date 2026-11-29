@@ -198,6 +198,14 @@ work/host/shuttle_test: $(HOSTRACK_DEPS)
 	gcc -O1 -g -Wall -Wno-unused-function $(HOSTRACK_INC) -DHOSTRACK_MODS='"deskrack_mods.h"' -c tests/host/shuttle_test.c -o work/host/hostrack.d/shuttle_test.o
 	g++ -o $@ work/host/hostrack.d/*.o $(filter-out %/deskrack.o,$(wildcard work/host/deskrack.d/*.o)) -lm
 
+# The computer's renders (tools/hostrack): song_render plays a song file's scenes or an arrangement
+# as the unit mixes them; bounce_render a set with a bounce and without (docs/BOUNCE.md).
+work/host/song_render work/host/bounce_render: work/host/%: tools/hostrack/%.c work/host/shuttle_test
+	@mkdir -p work/host/$*.d
+	gcc -O1 -g -Wall -Wno-unused-function $(HOSTRACK_INC) -DHOSTRACK_MODS='"deskrack_mods.h"' -c $< -o work/host/$*.d/$*.o
+	g++ -o $@ work/host/$*.d/$*.o work/host/hostrack.d/ff.o work/host/hostrack.d/ffunicode.o \
+	    $(filter-out %/deskrack.o,$(wildcard work/host/deskrack.d/*.o)) -lm
+
 # Shuttle in the browser (tools/hostrack/web.c, web/index.html): the same app and modules built by
 # emcc, with a disk image of the modules and the font; the demo songs (songs/demo) put on the disk
 # by the page on a first visit. Serve work/web/ (python3 -m http.server -d work/web).

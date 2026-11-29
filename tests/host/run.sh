@@ -14,7 +14,7 @@ PATH=$PATH:/usr/sbin:/sbin                  # sfdisk, mkfs.fat, fsck.fat (cron h
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 SDK="-I$root/hako/sdk -I$root/msdk"           # Hako's SDK and the module SDK
-expect=71                                   # PASS lines of a full run: never lower it to get a pass
+expect=72                                   # PASS lines of a full run: never lower it to get a pass
 
 skipping() { case " ${HOST_TEST_SKIP:-} " in *" $1 "*) return 0;; esac; return 1; }
 
@@ -25,7 +25,7 @@ if [ -z "${RUN_SH_INNER:-}" ]; then
     mkdir -p "$top"
     trap 'rm -rf "$top"' EXIT
     targets=
-    skipping shuttle || targets="$targets app modules work/host/shuttle_test work/host/modcheck"
+    skipping shuttle || targets="$targets app modules work/host/shuttle_test work/host/modcheck work/host/song_render work/host/bounce_render"
     skipping web || targets="$targets web"
     skipping release || targets="$targets release-inputs"
     if ! make -C "$root" -j4 $targets > "$top/make.log" 2>&1; then
@@ -292,6 +292,7 @@ if [ -x "$rt" ] && ls "$here/../../work/modules/"*.MOD >/dev/null 2>&1 && ! skip
     MTOOLS_SKIP_CHECK=1 mmd -i "$out/empty.img" ::SHUTTLE ::SHUTTLE/MODULES
     last 1 "$rt" --empty "$out/empty.img"
     python3 -I "$here/demos.py" "$rt"       # songs/demo: load, sound, scenes; a module not there
+    python3 -I "$here/renders.py" "$out/shuttle.img" || exit 1   # song_render, bounce_render
 else
     missing shuttle "make work/host/shuttle_test gmods"
 fi
