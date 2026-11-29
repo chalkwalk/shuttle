@@ -43,7 +43,7 @@ jobs:
         run: JOBS=4 hako/toolchain/build-gcc-tic6x.sh
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: website/package-lock.json
       - name: The browser's Shuttle and the Apps page's files

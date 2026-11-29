@@ -40,7 +40,7 @@ jobs:
         working-directory: .
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
       - name: make test check web release
         run: make -j4 app modules && make test check web release
       - uses: actions/upload-artifact@v4
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: website/package-lock.json
       - run: python3 tools/sitedocs.py
