@@ -21,6 +21,7 @@ concurrency:
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
+    if: ${{ !github.event.repository.private }}   # (a Pages site and a wiki are public: only once the repository is)
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

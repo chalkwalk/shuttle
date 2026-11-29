@@ -23,6 +23,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    if: ${{ !github.event.repository.private }}   # (a Pages site and a wiki are public: only once the repository is)
     steps:
       - name: Checkout
         uses: actions/checkout@v7
