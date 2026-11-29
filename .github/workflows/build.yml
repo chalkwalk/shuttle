@@ -17,6 +17,8 @@ jobs:
   build:
     name: Tests, the web build and a release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write                 # (a tag's GitHub release)
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,6 +47,13 @@ jobs:
         with:
           name: shuttle-${{ github.sha }}
           path: work/release/
+      - name: A tag (v*) becomes a GitHub release, with the zip
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" work/release/shuttle-*.zip --title "Shuttle $GITHUB_REF_NAME" \
+            --notes "Install from Hako's Apps page (https://hako.chalkwalkmusic.com/apps/), or copy the zip's SHUTTLE folder to the unit's disk at the launcher's menu: INSTALL.TXT in the zip says how and how much room it takes. The demo songs need Hako's launcher 8 or later."
 
   website:
     name: The site
