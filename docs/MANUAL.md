@@ -408,6 +408,14 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 
 ## Cost
 
+Shuttle is designed to run the DSP near its ceiling without dropping audio: the most it can
+play, at the price of letting you ask for more than fits. The sound comes first and the panel
+and screen get what is left, so near the ceiling **the panel slows down by design** while the
+audio carries on. A track that only sends MIDI to an external synth costs almost nothing:
+three sound tracks and two MIDI tracks stay fluid almost always, while four or five sound
+tracks with heavy engines can reach the ceiling. The bounce (KEEP + a track's black key) turns
+a track into audio in place, freeing what its engine and effects took.
+
 - **The cost line** under the title is what every track would take at its voice limit
   (tools/bench.py's measurements), as a share of the audio block: green below 75 %, amber to 100 %,
   red over. Choosing a VOICE says `room for N voices`.

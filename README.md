@@ -45,6 +45,27 @@ below and [AGENTS.md](AGENTS.md).
 - **Knows its limits**: every module's cost was measured on the unit; a line under the title shows
   what the song could take, and if the DSP ever runs late Shuttle drops one voice rather than clicking.
 
+## How hard it works
+
+Shuttle is built to run the ELZ_1's DSP close to its ceiling without the sound ever breaking up.
+That was a choice: more voices and heavier engines than a cautious design would allow, at the
+cost of being able to ask for more than the unit can give. Sound always comes first. When the
+DSP is near full, the screen and the panel get what is left, so **the panel slows down on
+purpose** (a knob answers later, a page draws slower) while the audio carries on; if a block
+would still be late, one voice ends quietly rather than a click.
+
+What that means when you plan a set:
+
+- **A track that only plays an external synth over MIDI costs next to nothing.** Three tracks of
+  sound and two of MIDI out stay fluid almost always.
+- **Four or five sound tracks can reach the ceiling**, with heavy engines (pads at full
+  polyphony, physical models, the drones) sooner. The cost line under the title shows it before
+  you play: green has room, amber is close, red is over.
+- **Bounce a track to free the DSP**: KEEP + the track's black key turns it into audio in place
+  (playing audio back costs far less than most engines and effects); BACK brings the original
+  back. The manual's [Cost](docs/MANUAL.md#cost) and [the bounce](docs/MANUAL.md#audio-the-looper-and-the-bounce)
+  say more.
+
 ## Getting it onto a unit
 
 1. **Install Hako** ([its guide](https://hako.chalkwalkmusic.com/docs/owners)). You can keep
@@ -67,9 +88,23 @@ Better General MIDI sounds, from a soundfont you choose: [docs/GMFONT.md](docs/G
 
 ## Panel names
 
+Shuttle gives almost every control a new job, so **a printed overlay helps a lot**, the block of
+eight most of all. Two ways to print one at 1:1, both from `tools/overlay.py` and measured from
+the unit:
+
+- [docs/ux/overlay-pieces.pdf](docs/ux/overlay-pieces.pdf): **five pieces on one Letter page**:
+  the stage buttons and encoders, the block of eight, and a strip behind each group of five
+  black keys. Each sits on its own controls; the cut lines are `overlay-pieces-cut.svg` and
+  `overlay-pieces.dxf`, for a vinyl cutter or a print shop.
+- [docs/ux/overlay-letter.pdf](docs/ux/overlay-letter.pdf) (or
+  [overlay-a4.pdf](docs/ux/overlay-a4.pdf)): the whole sheet over two pages, to tape together,
+  and a reference card of what the sheet has no room for. Cut lines: `overlay-cut.svg`, `overlay.dxf`.
+
+Print at 100 % (actual size) and measure the 100 mm bar before cutting.
+
 The five stage buttons sit over the five encoders (TYPE, 1-4), a column each. Right of them, a
-block of eight, as the overlay prints them ([docs/ux/overlay.svg](docs/ux/overlay.svg),
-`tools/overlay.py`); Sonicware's names in brackets:
+block of eight, as the overlay prints them ([docs/ux/overlay.svg](docs/ux/overlay.svg)); Sonicware's
+names in brackets:
 
 ```
   UP [MEMORY -]    KEEP [MEMORY +]    NO [SAVE]    REC [TAP] *

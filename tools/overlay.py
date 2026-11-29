@@ -3,9 +3,15 @@
 the top panel above the black keys, with cut-outs for the controls and the legends printed.
 
     tools/overlay.py [docs/ux/overlay.svg]     also writes the cut layer alone beside it, as
-                                               -cut.svg and .dxf, and -a4.pdf: the
-                                               overlay at 1:1 over two A4 pages, to print,
-                                               and a reference card
+                                               -cut.svg and .dxf; -letter.pdf and -a4.pdf: the
+                                               overlay at 1:1 over two pages, to print, and a
+                                               reference card; and the pieces (below)
+
+The pieces: the sheet cut into five overlays that each sit on their own controls, all on one
+Letter page at 1:1 (-pieces.svg, .pdf, and its cut lines as -pieces-cut.svg and .dxf): the
+stage buttons and the encoders, the block of eight (the buttons most renamed), and a strip
+above each group of five black keys (their meanings with TRACKS held). Smaller than the sheet,
+cheaper to have printed, and each lies flat on its own.
 
 The cut-only files are for vinyl cutters, which would cut every legend and fill in the full
 SVG too. The DXF is for cutters whose free software reads DXF but not SVG (Silhouette Studio's basic
@@ -51,6 +57,7 @@ LED_D = 3.5
 SCREEN_PAD = 1.5             # the window as scanned is blurred
 SLOT_PAD = 1
 
+KEY_LEGEND = 2.6                              # the black keys' legends, mm (a strip each group)
 CREAM, CYAN, AMBER, GREEN, PANEL, CUT = "#ecebe5", "#63d0e6", "#f3c34a", "#8fd88a", "#283041", "#ff0000"
 
 # The black keys with TRACKS held, left to right (docs/ux/PLAN.md 2.7; alone every key plays a
@@ -67,6 +74,10 @@ FONT = "Barlow Condensed, Arial Narrow, sans-serif"
 def mx(px): return (px - PX0) / MM_X
 def my(py): return (py - PY0) / MM_Y
 def f(v): return ("%.2f" % v).rstrip("0").rstrip(".")
+
+
+LEGENDS = []                                # every legend drawn: (x, y, text, size, anchor), mm
+PAPER = {"letter": (279.4, 215.9), "a4": (297.0, 210.0)}   # landscape, mm
 
 
 class Svg:
@@ -89,6 +100,7 @@ class Svg:
         self.add('<circle cx="%s" cy="%s" r="%s" %s/>' % (f(x), f(y), f(d / 2), attrs(a)))
 
     def text(self, x, y, s, size, fill=CREAM, anchor="middle", weight=600):
+        LEGENDS.append((x, y, s, size, anchor))
         s = s.replace("&", "&amp;").replace("<", "&lt;")
         self.add('<text x="%s" y="%s" font-family="%s" font-size="%s" font-weight="%d" fill="%s" '
                  'text-anchor="%s" letter-spacing="0.25">%s</text>' % (f(x), f(y), FONT, f(size), weight,
@@ -100,6 +112,7 @@ def attrs(a):
 
 
 def build():
+    del LEGENDS[:]
     s = Svg()
     x0, y0, x1, y1 = mx(SHEET[0]), my(SHEET[1]), mx(SHEET[2]), my(SHEET[3])
     sw, sh = x1 - x0, y1 - y0
@@ -171,7 +184,7 @@ def build():
     # the black keys, with TRACKS held, above them where they sit; the white keys are notes
     for i, x in enumerate(black_keys()):
         if BLACK_TRACKS[i]:
-            s.text(mx(x), y1 - 4.6, BLACK_TRACKS[i], 1.9, CYAN)
+            s.text(mx(x), y1 - 4.6, BLACK_TRACKS[i], KEY_LEGEND, CYAN)
     s.add("</g>")
 
     # --- cut ---
@@ -296,11 +309,14 @@ CARD = [  # the reference card: what the sheet has no room for (README "The gram
 ]
 
 
-def a4_card():
+def card(paper="a4"):
     """A third page: the gestures the sheet has no room for, black on white."""
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">',
-           '<rect width="297" height="210" fill="#ffffff"/>',
-           '<text x="12" y="16" font-family="%s" font-size="6" font-weight="700" fill="#000">ELZ_1 rack: '
+    W, H = PAPER[paper]
+    col_w = (W - 24) / 2
+    fs = 3.3 * col_w / 136.5                # (A4's columns; narrower on Letter)
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%smm" height="%smm" viewBox="0 0 %s %s">' % (f(W), f(H), f(W), f(H)),
+           '<rect width="%s" height="%s" fill="#ffffff"/>' % (f(W), f(H)),
+           '<text x="12" y="16" font-family="%s" font-size="6" font-weight="700" fill="#000">Shuttle: '
            'the reference card</text>' % FONT,
            '<text x="12" y="23" font-family="%s" font-size="3.4" fill="#444">the overlay names each control '
            'alone (cream), with TRACKS held (cyan), with KEEP held (amber) and in the set (green); the README has the rest</text>' % FONT]
@@ -309,24 +325,24 @@ def a4_card():
         if v is None:
             if k == "Not on the sheet":
                 y, col = 34.0, 1
-            x = 12 + col * 143
+            x = 12 + col * col_w
             out.append('<text x="%s" y="%s" font-family="%s" font-size="4.6" font-weight="700" fill="#000">%s</text>'
                        % (f(x), f(y), FONT, k))
             y += 7
             continue
-        x = 12 + col * 143
+        x = 12 + col * col_w
         esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;")
-        out.append('<text x="%s" y="%s" font-family="%s" font-size="3.3" font-weight="700" fill="#000">%s</text>'
-                   % (f(x), f(y), FONT, esc(k)))
-        out.append('<text x="%s" y="%s" font-family="%s" font-size="3.3" fill="#222">%s</text>'
-                   % (f(x + 44), f(y), FONT, esc(v)))
+        out.append('<text x="%s" y="%s" font-family="%s" font-size="%s" font-weight="700" fill="#000">%s</text>'
+                   % (f(x), f(y), FONT, f(fs), esc(k)))
+        out.append('<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#222">%s</text>'
+                   % (f(x + 44 * fs / 3.3), f(y), FONT, f(fs), esc(v)))
         y += 6.1
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
 
-def a4_tiles(svg, size):
-    """The overlay at 1:1 over two A4 landscape pages, for printing at "actual size": each
+def tiles(svg, size, paper="a4"):
+    """The overlay at 1:1 over two landscape pages, for printing at "actual size": each
     page has a 100 mm bar to check the printer didn't scale it, and the overlap between the
     halves is marked so they can be taped edge to edge."""
     w, h = size
@@ -337,9 +353,10 @@ def a4_tiles(svg, size):
     pages = []
     for n, (a, b) in enumerate([(0, half + lap), (half - lap, w)]):
         tw, left = b - a, 12.0
+        W, H = PAPER[paper]
         out = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
-               'width="297mm" height="210mm" viewBox="0 0 297 210">',
-               '<rect width="297" height="210" fill="#ffffff"/>']
+               'width="%smm" height="%smm" viewBox="0 0 %s %s">' % (f(W), f(H), f(W), f(H)),
+               '<rect width="%s" height="%s" fill="#ffffff"/>' % (f(W), f(H))]
         out.append('<text x="12" y="14" font-family="%s" font-size="4" fill="#000">ELZ_1 overlay, %s half '
                    '(print at 100 %%, actual size)</text>' % (FONT, ["left", "right"][n]))
         top = 30.0
@@ -357,10 +374,7 @@ def a4_tiles(svg, size):
                                   else "the left half's edge"))
         # the scale check
         by = top + h + 20
-        out.append('<rect x="12" y="%s" width="100" height="4" fill="none" stroke="#000" stroke-width="0.2"/>' % f(by))
-        for k in range(11):
-            out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#000" stroke-width="0.2"/>' % (
-                f(12 + 10 * k), f(by), f(12 + 10 * k), f(by + (4 if k % 5 else 6))))
+        out.append(scale_bar(12, by))
         out.append('<text x="12" y="%s" font-family="%s" font-size="3.5" fill="#000">this bar is 100 mm: '
                    'measure it before cutting. The sheet is %.1f × %.1f mm; red: cut; dashed grey: '
                    'the controls as scanned.</text>' % (
@@ -375,8 +389,126 @@ def a4_tiles(svg, size):
     return pages
 
 
-def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else "docs/ux/overlay.svg"
+def scale_bar(x, y):
+    """A 100 mm bar, to check a print wasn't scaled."""
+    out = ['<rect x="%s" y="%s" width="100" height="4" fill="none" stroke="#000" stroke-width="0.2"/>' % (f(x), f(y))]
+    for k in range(11):
+        out.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#000" stroke-width="0.2"/>' % (
+            f(x + 10 * k), f(y), f(x + 10 * k), f(y + (4 if k % 5 else 6))))
+    return "\n".join(out)
+
+
+def _box(c):
+    """A cut shape's bounds, mm."""
+    if c[0] == "circle":
+        return c[1] - c[3] / 2, c[2] - c[3] / 2, c[1] + c[3] / 2, c[2] + c[3] / 2
+    return c[1] - c[3] / 2, c[2] - c[4] / 2, c[1] + c[3] / 2, c[2] + c[4] / 2
+
+
+PIECE_PAD = 2.5                             # the edge beyond a piece's holes and legends, mm
+
+
+def pieces():
+    """The five pieces as (name, x0, y0, x1, y1) on the sheet, mm: each the bounds of its own
+    holes and legends and a margin. The controls end at the screen, the block at the speaker;
+    the strips run along the black keys' top edge, a group of five each. Call after build()."""
+    _, _, _, cuts, _ = build()
+    keys_y = my(SHEET[3]) - 8               # below this: the black keys' legends
+    screen_l, speaker_l = mx(SCREEN[0]), mx(SPEAKER[0][0])
+    groups = {"controls": [], "block": []}
+    for c in cuts:
+        x0, y0, x1, y1 = _box(c)
+        if x1 - x0 > 30 or y1 - y0 > 30 or x0 > speaker_l - 2:
+            continue                        # the sheet, the screen, the speaker: in no piece
+        groups["controls" if x1 < screen_l else "block"].append((x0, y0, x1, y1))
+    for x, y, t, size, anchor in LEGENDS:
+        w = (0.5 * size + 0.25) * len(t)     # (a condensed face, and the 0.25 letter spacing)
+        x0 = x - w / 2 if anchor == "middle" else x
+        if y > keys_y or x > speaker_l - 2:  # (the colour key, centred over the speaker: on the page)
+            continue
+        groups["controls" if x0 < screen_l else "block"].append((x0, y - size, x0 + w, y + 0.3 * size))
+    out = []
+    bottom = my(SHEET[3])
+    top = bottom - 4.6 - KEY_LEGEND - 0.8   # the strips: the legends at bottom - 4.6
+    for name in ("controls", "block"):
+        b = groups[name]
+        out.append((name, min(v[0] for v in b) - PIECE_PAD, min(v[1] for v in b) - PIECE_PAD,
+                    max(v[2] for v in b) + PIECE_PAD, min(max(v[3] for v in b) + PIECE_PAD, top - 0.5)))
+    keys = black_keys()
+    for g in range(3):
+        xs = [mx(k) for k in keys[5 * g:5 * g + 5]]
+        out.append(("keys %d" % (g + 1), xs[0] - 8, top, xs[-1] + 8, bottom))
+    return out
+
+
+def _body(svg):
+    """The overlay's content without its <svg> and without the guide layer."""
+    body = svg.split("\n", 1)[1].rsplit("</svg>", 1)[0]
+    i = body.index('<g id="guide"')
+    return body[:i] + body[body.index("</g>", i) + 4:]
+
+
+def pieces_page(svg, paper="letter"):
+    """The five pieces at 1:1 on one landscape page: each the overlay's own drawing clipped to
+    it, its outline red (cut), its name under it; a title, the colour key and the 100 mm bar.
+    Returns (svg, [(name, x, y, w, h)]) in page mm."""
+    W, H = PAPER[paper]
+    body = _body(svg)
+    vb = svg.split('viewBox="', 1)[1].split('"', 1)[0].split()
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+           'width="%smm" height="%smm" viewBox="0 0 %s %s">' % (f(W), f(H), f(W), f(H)),
+           '<rect width="%s" height="%s" fill="#ffffff"/>' % (f(W), f(H)),
+           '<text x="12" y="16" font-family="%s" font-size="4.4" font-weight="700" fill="#000">Shuttle: the panel '
+           'overlay in five pieces (print at 100 %%, actual size; red: cut)</text>' % FONT,
+           '<text x="12" y="22" font-family="%s" font-size="3" fill="#000">The two larger pieces sit on their '
+           'controls, the buttons and knobs through the holes; each strip lies just behind its five black keys.</text>' % FONT]
+    placed, x, y, row_h = [], 12.0, 28.0, 0.0
+    for name, x0, y0, x1, y1 in pieces():
+        w, h = x1 - x0, y1 - y0
+        if x + w > W - 12:                  # the next row
+            x, y, row_h = 12.0, y + row_h + 9, 0.0
+        out.append('<svg x="%s" y="%s" width="%s" height="%s" viewBox="%s %s %s %s">' % (
+            f(x), f(y), f(w), f(h), f(x0), f(y0), f(w), f(h)))
+        out.append(body)
+        out.append("</svg>")
+        out.append('<rect x="%s" y="%s" width="%s" height="%s" rx="2" fill="none" stroke="%s" stroke-width="0.1"/>' % (
+            f(x), f(y), f(w), f(h), CUT))
+        out.append('<text x="%s" y="%s" font-family="%s" font-size="2.8" fill="#444">%s</text>' % (
+            f(x), f(y + h + 4), FONT, {"controls": "the stage buttons and the encoders", "block": "the block of eight",
+                                       }.get(name, "the black keys, group %s (TRACKS held)" % name[-1])))
+        placed.append((name, x, y, w, h))
+        x, row_h = x + w + 6, max(row_h, h)
+    ky = y + row_h + 14
+    for i, (t, c) in enumerate([("SOURCE → MIDI FX → VOICE → INSERT → MIX: a track's chain, the stage buttons", "#000"),
+                                ("CREAM: alone", "#555"), ("CYAN: TRACKS held, or the SET face", "#1b8aa3"),
+                                ("AMBER: KEEP held; KEEP + a black key: store", "#b07d00"),
+                                ("GREEN: the set (TRACKS + the focused track's key)", "#3c8a37")]):
+        out.append('<text x="12" y="%s" font-family="%s" font-size="3.2" fill="%s">%s</text>' % (f(ky + 5 * i), FONT, c, t))
+    out.append(scale_bar(12, ky + 29))
+    out.append('<text x="12" y="%s" font-family="%s" font-size="3.2" fill="#000">this bar is 100 mm: measure it '
+               'before cutting.</text>' % (f(ky + 41), FONT))
+    out.append("</svg>")
+    return "\n".join(out) + "\n", placed
+
+
+def pieces_cuts(placed):
+    """The pieces' cut lines on the page: each outline and the holes inside it, page mm."""
+    _, _, _, cuts, _ = build()
+    boxes = {p[0]: p for p in pieces()}
+    out = []
+    for name, x, y, w, h in placed:
+        _, x0, y0, x1, y1 = boxes[name]
+        out.append(("rrect", x + w / 2, y + h / 2, w, h, 2))
+        for c in cuts:
+            b = _box(c)
+            if x0 <= b[0] and b[2] <= x1 and y0 <= b[1] and b[3] <= y1 and b[2] - b[0] <= 30 and b[3] - b[1] <= 30:
+                out.append((c[0], c[1] - x0 + x, c[2] - y0 + y) + tuple(c[3:]))
+    return out
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    path = argv[0] if argv else "docs/ux/overlay.svg"
     svg, (w, h), holes, cuts, origin = build()
     with open(path, "w") as fh:
         fh.write(svg)
@@ -391,19 +523,33 @@ def main():
     print("%s: %d closed cut paths" % (dpath, len(cuts)))
     # the print tiles, and a PDF of them when rsvg-convert is there
     import os, shutil, subprocess, tempfile
-    tiles = []
-    tmp = tempfile.mkdtemp()
-    for i, page in enumerate(a4_tiles(svg, (w, h)) + [a4_card()]):
-        tiles.append(os.path.join(tmp, "a4-%d.svg" % i))
-        with open(tiles[-1], "w") as fh:
-            fh.write(page)
-    ppath = path.rsplit(".", 1)[0] + "-a4.pdf"
+    base = path.rsplit(".", 1)[0]
+    page, placed = pieces_page(svg, "letter")
+    with open(base + "-pieces.svg", "w") as fh:
+        fh.write(page)
+    W, H = PAPER["letter"]
+    pc = pieces_cuts(placed)
+    with open(base + "-pieces-cut.svg", "w") as fh:
+        fh.write(cut_svg(pc, (0, 0), (W, H)))
+    with open(base + "-pieces.dxf", "w") as fh:
+        fh.write(dxf(pc, (0, 0), H))
+    print("%s-pieces.svg, -pieces-cut.svg, .dxf: five pieces on one Letter page, %d cut paths" % (base, len(pc)))
+    tmp = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+    jobs = [(base + "-%s.pdf" % paper, tiles(svg, (w, h), paper) + [card(paper)]) for paper in ("letter", "a4")]
+    jobs.append((base + "-pieces.pdf", [page]))
+    for ppath, pages in jobs:
+        files = []
+        for i, pg in enumerate(pages):
+            files.append(os.path.join(tmp, "%s-%d.svg" % (os.path.basename(ppath), i)))
+            with open(files[-1], "w") as fh:
+                fh.write(pg)
+        if shutil.which("rsvg-convert"):
+            subprocess.run(["rsvg-convert", "-f", "pdf", "-o", ppath] + files, check=True)
+            print("%s: %d page%s" % (ppath, len(files), "s" if len(files) > 1 else ""))
+        else:
+            print("no rsvg-convert: the pages are in %s" % tmp)
     if shutil.which("rsvg-convert"):
-        subprocess.run(["rsvg-convert", "-f", "pdf", "-o", ppath] + tiles, check=True)
-        print("%s: two A4 pages at 1:1 and the reference card" % ppath)
         shutil.rmtree(tmp)
-    else:
-        print("no rsvg-convert: the A4 tiles are in %s" % tmp)
 
 
 if __name__ == "__main__":

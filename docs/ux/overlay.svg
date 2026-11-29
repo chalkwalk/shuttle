@@ -53,21 +53,21 @@
 <text x="343.7" y="13.8" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.3" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">CYAN: TRACKS HELD, OR THE SET FACE</text>
 <text x="343.7" y="16.68" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2" font-weight="600" fill="#f3c34a" text-anchor="middle" letter-spacing="0.25">AMBER: KEEP HELD · KEEP + BLACK KEY: STORE</text>
 <text x="343.7" y="19.56" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#8fd88a" text-anchor="middle" letter-spacing="0.25">GREEN: THE SET (TRACKS + THE FOCUSED TRACK'S KEY)</text>
-<text x="20.26" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M1</text>
-<text x="37.24" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M2</text>
-<text x="71.09" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M3</text>
-<text x="88.36" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M4</text>
-<text x="105.03" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M5</text>
-<text x="139.12" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 1</text>
-<text x="156.09" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 2</text>
-<text x="189.92" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 3</text>
-<text x="206.91" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 4</text>
-<text x="223.99" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 5</text>
-<text x="257.92" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 1</text>
-<text x="274.93" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 2</text>
-<text x="308.8" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 3</text>
-<text x="325.71" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 4</text>
-<text x="342.77" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="1.9" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 5</text>
+<text x="20.26" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M1</text>
+<text x="37.24" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M2</text>
+<text x="71.09" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M3</text>
+<text x="88.36" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M4</text>
+<text x="105.03" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">M5</text>
+<text x="139.12" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 1</text>
+<text x="156.09" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 2</text>
+<text x="189.92" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 3</text>
+<text x="206.91" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 4</text>
+<text x="223.99" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">ST 5</text>
+<text x="257.92" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 1</text>
+<text x="274.93" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 2</text>
+<text x="308.8" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 3</text>
+<text x="325.71" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 4</text>
+<text x="342.77" y="63.39" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="2.6" font-weight="600" fill="#63d0e6" text-anchor="middle" letter-spacing="0.25">SC 5</text>
 </g>
 <g id="cut" inkscape:groupmode="layer" inkscape:label="cut">
 <rect x="1.02" y="1.02" width="378.38" height="66.97" rx="2" fill="none" stroke="#ff0000" stroke-width="0.1"/>

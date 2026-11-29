@@ -14,7 +14,7 @@ PATH=$PATH:/usr/sbin:/sbin                  # sfdisk, mkfs.fat, fsck.fat (cron h
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 SDK="-I$root/hako/sdk -I$root/msdk"           # Hako's SDK and the module SDK
-expect=72                                   # PASS lines of a full run: never lower it to get a pass
+expect=73                                   # PASS lines of a full run: never lower it to get a pass
 
 skipping() { case " ${HOST_TEST_SKIP:-} " in *" $1 "*) return 0;; esac; return 1; }
 
@@ -319,6 +319,8 @@ echo "PASS: rename: no RACK path or rack_ name in the sources, none on the scree
 python3 -I "$here/convert_test.py" > "$out/convert.log" || { cat "$out/convert.log"; exit 1; }
 echo "PASS: convert: the rack's data to SHUTTLE/DATA, the source untouched, a second run the same, newer files kept"
 python3 -I "$here/songs_test.py"                # tools/songs.py on a folder
+python3 -I "$here/overlay.py" > "$out/overlay.log" || { cat "$out/overlay.log"; exit 1; }
+echo "PASS: overlay: five pieces, each control's hole and legends in one, apart on one Letter page; the sheet over two"
 if ! skipping release; then                     # tools/release.py: the zip and the catalogue
     python3 -I "$here/release.py" > "$out/release.log" || { cat "$out/release.log"; exit 1; }
     echo "PASS: release: SHUTTLE/ and three files in the zip, its room measured and fitting, the catalogue file for file"
