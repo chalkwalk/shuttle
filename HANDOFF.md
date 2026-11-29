@@ -27,5 +27,5 @@ its written history (ROADMAP.md) when the user says. Branch `build` holds the mo
 ## Next
 
 1. The rest of the move (the plan's Tasks 10-11): the written history, then elz_1 trimmed (with
-   the user). Hako's new commits (to d0c7b46) are pushed before Shuttle, on the user's word.
+   the user). Hako's new commits (to 85b8ad1) are pushed before Shuttle, on the user's word.
 2. ROADMAP.md, "Before going public".
