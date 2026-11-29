@@ -19,12 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build_and_deploy:
+  build:
     runs-on: ubuntu-latest
     if: ${{ !github.event.repository.private }}   # (a Pages site and a wiki are public: only once the repository is)
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,6 +54,16 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ./website/build
+
+  # A job of its own, as GitHub's own example has it: in the build's job the deploy looked for the
+  # artifact a moment after it was uploaded and found none (2026-11-29, three runs).
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
