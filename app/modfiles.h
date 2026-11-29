@@ -163,7 +163,7 @@ static void scan(void)
     add_builtins();
     shelve();
     if (no_modules)
-        snprintf(status, sizeof status, "no modules in %.12s/MODULES", strchr(home, '/') ? strchr(home, '/') + 1 : home);
+        snprintf(status, sizeof status, "no modules: install via Apps page");   /* (Hako's: it brings them) */
     else
         snprintf(status, sizeof status, "%u modules in %s, %u ms", nfiles, home, (unsigned)scan_ms);
 }

@@ -1842,6 +1842,111 @@ static void text_full_test(void)
     track_use(0), slots[S_ENGINE].file = -1, swap_slot(S_ENGINE);
 }
 
+/* Room for the song's text, not for BACK's copy too (the review, 2026-11-28): BACK says so and
+ * changes nothing; the song playing keeps its own number, and BACK its copy. */
+static void back_full_test(void)
+{
+    unsigned size, n, was = patch, fake = 77, big;
+    char *t = text_for_writing(&size), *keep;
+    n = t ? cfg_text(t, size, 0, 0, ~0u, 0, 0) : 0;
+    CHECK(text_fit(t, size, n), "back full: the song as text (%u)", n);
+    bk_text_set(t, n), bk_song = fake, bk_dirty = 0;
+    keep = bk_text;
+    cfg_room(CFG_MAX);                      /* the loader's block given back: the load must find room */
+    text_fill();                            /* all held; then the first (largest) gap less n + 256 */
+    text_free(text_hold[0]);
+    big = text_room();
+    text_hold[0] = text_alloc(big - (n + 256));
+    snprintf(status, sizeof status, "-");
+    back_apply();
+    CHECK(patch == was && bk_song == fake && bk_text == keep && strstr(status, "no room"),
+          "back full: the playing song now So%u (was So%u), BACK's song So%u, its copy %s, the status '%s'",
+          patch, was, bk_song, bk_text == keep ? "kept" : "replaced", status);
+    text_unfill();
+    bk_drop(), bk_text_set(0, 0), cfg_room(CFG_MAX);
+}
+
+/* KEEP while playing with room to begin the song's text but not to end it (the review,
+ * 2026-11-28): SAVE FAILED, and nothing stamped: the new song not in the lists, the one playing
+ * still its old number and still unsaved, so a later load asks. */
+static void keep_full_test(void)
+{
+    unsigned n, was = patch, wt_was;
+    int wt = find_file("wavetable", MOD_ENGINE);
+    char name_was[NAME_LEN];
+    track_use(0);
+    wt_was = (unsigned)slots[S_ENGINE].file;
+    slots[S_ENGINE].file = wt, slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
+    song_dirty = 1;
+    n = slot_free();
+    snprintf(name_was, sizeof name_was, "%s", song_names[n]);
+    if (!ui.running)
+        play_stop(), hr_run(20);
+    cfg_room(CFG_MAX);
+    text_fill();                            /* a gap of 300 bytes: the song's text is longer */
+    text_free(text_hold[0]);
+    text_hold[0] = text_alloc(text_room() - 300);
+    snprintf(status, sizeof status, "-");
+    cfg_save(n);
+    hr_run(800);                            /* keep_step: a line a block */
+    CHECK(strstr(status, "SAVE FAILED") && !patch_exists(n) && patch == was && song_dirty && !strcmp(song_names[n], name_was),
+          "keep full: the status '%s', So%u %s, the song playing So%u (was So%u), %s, So%u's name '%s'", status, n,
+          patch_exists(n) ? "in the lists" : "not there", patch, was, song_dirty ? "unsaved" : "marked saved",
+          n, song_names[n]);
+    text_unfill();
+    play_stop(), hr_run(20);
+    slots[S_ENGINE].file = (int)wt_was, swap_slot(S_ENGINE);
+    cfg_room(CFG_MAX), song_dirty = 0;
+}
+
+/* A song cued while its KEEP waits for the stop, with no room for the copy then (the review,
+ * 2026-11-28): the cue does not go to the disk for the file KEEP is about to replace. */
+static void cue_keep_test(void)
+{
+    unsigned n = slot_free(), was = patch;
+    int wt = find_file("wavetable", MOD_ENGINE), old = slots[S_ENGINE].file;
+    track_use(0);
+    if (ui.running)
+        play_stop(), hr_run(20);
+    cfg_save(n), hr_run(2);                 /* So n on the disk, as it is now */
+    play_stop(), hr_run(20);
+    slots[S_ENGINE].file = wt, slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
+    mix[X_TEMPO] += 7, set_tempo(mix[X_TEMPO]), song_edit();   /* (the text differs from the file) */
+    cfg_save(n), hr_run(800);               /* KEEP while playing: the new text waits for the stop */
+    CHECK(keep_song == n + 1, "cue keep: KEEP waits (%u, So%u)", keep_song, n + 1);
+    cfg_room(CFG_MAX);
+    text_fill();
+    cue_read(n);                            /* no room for KEEP's copy now */
+    text_unfill();
+    hr_run(200);                            /* the room back: a disk read would find the old file */
+    CHECK(cue_song != n || (cue_n == keep_n && !memcmp(cue_text, keep_text, keep_n)),
+          "cue keep: So%u cued from the disk's old file while KEEP's text waits", n);
+    cue_song = 0, cue_stop(), cue_drop();
+    play_stop(), hr_run(20);                /* (KEEP's file written at the stop) */
+    slots[S_ENGINE].file = old, swap_slot(S_ENGINE);
+    mix[X_TEMPO] -= 7, set_tempo(mix[X_TEMPO]);
+    if (was && patch_exists(was))
+        load_patch(was), hr_run(2);
+}
+
+/* Unsaved work the record can't take, with no room for the text kept for a stop (the review,
+ * 2026-11-28): said, never dropped without a word. */
+static void snap_full_test(void)
+{
+    uint32_t a0 = rec_addr[0];
+    rec_addr[0] = 0;                        /* (no records: the plain way at a stop, which needs room) */
+    cfg_room(CFG_MAX);
+    text_fill();
+    mix[X_TEMPO] += 3, set_tempo(mix[X_TEMPO]), song_edit();
+    snprintf(status, sizeof status, "-");
+    for (int i = 0; i < 90 && !strstr(status, "unsaved work"); i++)   /* (a pass: 4 s of rest, then a line each 8 blocks) */
+        hr_run(100);
+    CHECK(strstr(status, "unsaved work") && strstr(status, "room"), "snap full: the status '%s'", status);
+    text_unfill();
+    rec_addr[0] = a0;
+    mix[X_TEMPO] -= 3, set_tempo(mix[X_TEMPO]), song_dirty = 0;
+}
+
 /* TYPE + OK with the modules' memory full (the fifth wavetable of a new song on the unit,
  * 2026-11-28): the status says the module found no room, not "T1 empty" over it. */
 static void load_full_test(void)
@@ -4744,7 +4849,7 @@ int main(int argc, char **argv)
          * stopped half-way): it says so and where they go, and runs on, never hangs. */
         CHECK(hr_boot(argv[2]), "empty: no disk image %s", argv[2]);
         hr_run(100);
-        CHECK(strstr(status, "no modules") && strstr(status, "SHUTTLE/MODULES"), "empty: the status says %s", status);
+        CHECK(strstr(status, "no modules") && strstr(status, "Apps page"), "empty: the status says %s", status);  /* (how to get them) */
         n = hr_blocks, hr_run(30);
         CHECK(hr_blocks >= n + 20 && hr_peak < 1e-6f, "empty: %lu blocks run, peak %g", hr_blocks - n, hr_peak);
         hr_press(B_OK), hr_turn(ENC_1, 3), hr_key_down(0), hr_run(50), hr_key_up(0), hr_run(50);
@@ -9195,6 +9300,10 @@ int main(int argc, char **argv)
     text_short_test();
     text_full_test();
     load_full_test();
+    back_full_test();
+    keep_full_test();
+    cue_keep_test();
+    snap_full_test();
     deck_test();
     deck_pool_test();
     deck_build_test();

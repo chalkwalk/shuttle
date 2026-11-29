@@ -665,7 +665,7 @@ static void recover_write(void)
     t = text_for_writing(&size);
     n = t ? cfg_text(t, size, 1, 0, ~0u, 0, 0) : 0;
     if (!text_fit(t, size, n)) {
-        snprintf(status, sizeof status, "unsaved work: no room for its text");
+        snprintf(status, sizeof status, "unsaved work: no room for text");
         return;
     }
     rec_text = t, rec_cap = n + 1, rec_n = n;

@@ -67,8 +67,12 @@ static void snap_step(void)
         c->magic = SNAP_MAGIC;
         if (song_dirty && snap.gen == load_gen && c->sum != rec_sum_last) {
             rec_sum_last = c->sum;          /* the unsaved work, to the disk (rec_step) */
-            if (!rec_queue(c->text, c->len) && rec_room(c->len + 1))   /* too big, or no records: plain, at a stop */
-                memcpy(rec_text, c->text, rec_n = c->len);
+            if (!rec_queue(c->text, c->len)) {  /* too big, or no records: plain, at a stop */
+                if (rec_room(c->len + 1))
+                    memcpy(rec_text, c->text, rec_n = c->len);
+                else                        /* (never dropped without a word) */
+                    snprintf(status, sizeof status, "unsaved work: no room for text");
+            }
         }
         snap.w ^= 1, snap.line = 0, snap.wait = SNAP_REST;
         if (snap.recovered) {               /* said now: at the start the voice count would cover it */

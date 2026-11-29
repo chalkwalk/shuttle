@@ -2398,6 +2398,26 @@ static void keep_flush(void)
 
 /* KEEP's text, a line a call where a block has room (a whole song at once was 8 late blocks
  * on the user's 10 KB one); whole, it is the record's too, with its "P n" after the M line. */
+/* What a KEEP while playing stamped at once, for keep_step to put back if the text then finds no
+ * room: never a song in the lists without its file, nor marked saved (the review, 2026-11-28). */
+static struct {
+    unsigned n, on, patch, shown, dirty, kept, bk_dirty;
+    uint32_t sv, ld;
+    char name[NAME_LEN];
+} keep_undo;
+static void keep_undo_now(void)
+{
+    unsigned n = keep_undo.n;
+    if (n < SONG_MAX) {
+        song_on[n] = (uint8_t)keep_undo.on, song_sv[n] = keep_undo.sv, song_ld[n] = keep_undo.ld;
+        snprintf(song_names[n], NAME_LEN, "%s", keep_undo.name);
+        idx_touch(n);
+    }
+    patch = keep_undo.patch, patch_shown = keep_undo.shown;
+    song_dirty = 1, recover_kept = keep_undo.kept;      /* (unsaved: a load asks again) */
+    if (bk.kind == BK_SONG)
+        bk_dirty = keep_undo.bk_dirty;
+}
 static void keep_step(void)
 {
     unsigned k, total = 0;
@@ -2407,8 +2427,9 @@ static void keep_step(void)
                  1, &total, 1);
     keep_n += k, keep_line++, keep_lines = total;
     if (keep_n >= keep_cap) {               /* longer than the room there was */
-        snprintf(status, sizeof status, "SAVE FAILED: no room for %s's text", song_short(keep_take - 1));
+        snprintf(status, sizeof status, "SAVE FAILED: no room for %s", song_short(keep_take - 1));
         keep_take = 0, keep_drop();
+        keep_undo_now();
         return;
     }
     if (keep_line < keep_lines)
@@ -2481,6 +2502,10 @@ static void cfg_save(unsigned n)
             keep_text = t, keep_cap = cap;
         }
         keep_take = n + 1, keep_song = 0, keep_line = keep_n = 0;   /* (keep_step: a line a block) */
+        keep_undo.n = n, keep_undo.on = had_on, keep_undo.sv = had_sv, keep_undo.ld = had_ld;
+        keep_undo.patch = patch, keep_undo.shown = patch_shown, keep_undo.dirty = song_dirty;
+        keep_undo.kept = recover_kept, keep_undo.bk_dirty = bk_dirty;
+        snprintf(keep_undo.name, NAME_LEN, "%s", n < SONG_MAX ? song_names[n] : "");
         patch = patch_shown = n;
         sl_note(n);
         snprintf(song_names[n < SONG_MAX ? n : 0], NAME_LEN, "%s", song_name);
@@ -3207,9 +3232,12 @@ static void cue_read(unsigned n)
     cue_song = 0, cue_want = n, cue_got = 0;
     if (keep_take == n + 1)
         keep_all();
-    if (keep_song == n + 1 && (cue_text = text_alloc(keep_n + 1))) {    /* KEEP's, not on the disk yet */
-        memcpy(cue_text, keep_text, keep_n);
-        cue_song = n, cue_n = keep_n, cue_want = 0, cue_cap = keep_n + 1;
+    if (keep_song == n + 1) {               /* KEEP's, not on the disk yet */
+        cue_want = 0;                       /* (no room for the copy: the load reads the file, after KEEP's) */
+        if ((cue_text = text_alloc(keep_n + 1))) {
+            memcpy(cue_text, keep_text, keep_n);
+            cue_song = n, cue_n = keep_n, cue_cap = keep_n + 1;
+        }
     }
 }
 static void cue_piece_read(void)            /* the open, or a sector */
@@ -3533,7 +3561,11 @@ static void back_apply(void)
         return;
     }
     cfg_from = bk_text, cfg_from_n = bk_n;
-    cfg_load(0);
+    if (!cfg_load(0) && cfg_no_room) {      /* nothing emptied yet: the song playing stays as it is */
+        text_free(t);
+        snprintf(status, sizeof status, "no room for the song's text: BACK not done");
+        return;
+    }
     patch = patch_shown = bk_song;          /* under its own number */
     key_land();
     reload_all();
