@@ -19,6 +19,12 @@ const features = [
   },
 ];
 
+const screens = [
+  { src: '/img/screens/splash.png', caption: 'Starting, on Hako' },
+  { src: '/img/screens/playing.png', caption: 'A song playing: track 3, its sequencer' },
+  { src: '/img/screens/tracks.png', caption: 'The SET face: all five tracks' },
+];
+
 export default function Home(): ReactNode {
   return (
     <Layout description="Shuttle: a five-track instrument for the Sonicware ELZ_1, an app for Hako. Unofficial.">
@@ -31,6 +37,14 @@ export default function Home(): ReactNode {
           <Link className="button button--secondary button--lg" to="/docs/install">Put it on my ELZ_1</Link>
         </div>
       </header>
+      <section className={styles.screens}>
+        {screens.map((s) => (
+          <figure key={s.src}>
+            <img src={s.src} alt={s.caption} width={240} height={320} />
+            <figcaption>{s.caption}</figcaption>
+          </figure>
+        ))}
+      </section>
       <main className={styles.features}>
         {features.map((f) => (
           <div key={f.title}>

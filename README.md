@@ -8,6 +8,12 @@ laptop and mostly without looking at the screen. It also sequences external synt
 rig's clock. Each track is a chain of loadable modules: sequencers and generators, synth engines,
 effects. You can swap them, save them and play them live.
 
+<p align="center">
+  <img src="website/static/img/screens/splash.png" width="240" alt="Shuttle starting, on Hako">
+  <img src="website/static/img/screens/playing.png" width="240" alt="A song playing: track 3, its sequencer">
+  <img src="website/static/img/screens/tracks.png" width="240" alt="The SET face: all five tracks">
+</p>
+
 It is opinionated. There is one way to do each thing, the gestures combine, and learning them
 pays off. The ideas behind it are in [PRINCIPLES.md](PRINCIPLES.md).
 
