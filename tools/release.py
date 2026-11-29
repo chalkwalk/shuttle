@@ -120,8 +120,9 @@ def main(argv=None):
             shutil.copyfile(m, os.path.join(sh_dir, "MODULES", os.path.basename(m).upper()))
         for d in demos:
             shutil.copyfile(d, os.path.join(sh_dir, "DATA", "PATCH", os.path.basename(d)))
-        need = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(sh_dir) for f in fs)
         hako, stock, after = room(tmp, a.hako_disk, sh_dir)
+        need = (stock - 1023) // 1024 * 1024 - (after - 1023) // 1024 * 1024   # what installing it took on
+        # the image: whole clusters and its folders' entries, not its bytes (said as the two KB figures' difference)
         install = INSTALL.format(version=a.version, need=kb(need), hako=kb(hako - 1023), stock=kb(stock - 1023),
                                  after=kb(after - 1023))
 

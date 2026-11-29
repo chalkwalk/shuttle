@@ -59,7 +59,11 @@ text = z.read("INSTALL.TXT").decode()
 total = sum(z.getinfo(x).file_size for x in inside)
 m = re.search(r"SHUTTLE/ takes ([\d,]+) KB", text)
 room = re.search(r"with Hako and the stock synth's file, ([\d,]+) KB", text)
-check(m and int(m[1].replace(",", "")) == (total + 1023) // 1024, "INSTALL.TXT gives SHUTTLE/'s size: %s, %d bytes" % (m and m[0], total))
+after = re.search(r"Free after Shuttle too: ([\d,]+) KB", text)
+num = lambda x: int(x[1].replace(",", ""))
+check(m and room and after and num(m) == num(room) - num(after) and num(m) > (total + 1023) // 1024,
+      "INSTALL.TXT gives SHUTTLE/'s room on the disk, in whole clusters and its folders (what installing it takes): "
+      "%s, free %s, after %s, %d bytes of files" % (m and m[0], room and room[0], after and after[0], total))
 check(room and m and int(m[1].replace(",", "")) <= int(room[1].replace(",", "")),
       "it fits the room INSTALL.TXT gives: %s, %s" % (m and m[0], room and room[0]))
 

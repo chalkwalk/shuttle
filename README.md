@@ -22,8 +22,6 @@ below and [AGENTS.md](AGENTS.md).
 
 ## What it does
 
-## What it does
-
 - **Five tracks**, each a chain of five stages: SOURCE (a sequencer or generator: `seq`, `euclid`, `lanes` (drum lanes),
   `turing`, `melody`, `arp`... or the keys) -> MIDI FX (`scale`, `chord`, `metric`...; up to three in a chain) -> VOICE (an
   engine: `wavetable`, `fm`, `acid`, `pluck`, `mallet`, `drums`, `gm`, `aux` (the audio input),

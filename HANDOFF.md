@@ -3,29 +3,23 @@
 
 ## State (2026-11-28)
 
-Shuttle has its own repository since 2026-11-28: the rack of the elz_1 project (part 4 and
-7 there), renamed, on Hako as a submodule (`hako/`). The repository is private; it goes public with
-its written history (ROADMAP.md) when the user says. Branch `build` holds the move, task by task
-(elz_1 `docs/superpowers/plans/2026-11-28-shuttle-repo.md`).
+Shuttle's own repository since 2026-11-28; before that it was the "rack" app of the elz_1 project
+(JOURNAL.md). Hako, the platform, is a submodule (`hako/`). The history on `main` is written in
+dated layers, one per stage of the work (JOURNAL.md says why).
 
 - **Builds and tests.** `make test` says ALL PASS (host). The unit suite (`make unit-test`, Shuttle
   running from RAM): all 23 scenarios and perf_check pass (2026-11-28).
-- **The modules' memory** is 19.7 MB again (`tools/appmem.py`). On 2026-11-27 eight fixed copies
-  of a song as text took 5 MB from it and a new song's fifth wavetable found no room, unseen until
-  the unit suite ran here. The texts now share a 2 MB space (`app/texts.h`;
-  docs/design/2026-11-28-text-space-design.md).
-- **The unit** runs Hako (loader 0.2.0, launcher 8 since 2026-11-28, STOCK the default) and
-  Shuttle installed from its catalogue; the example apps are off its disk. The rack's songs are
-  converted (`tools/convert_rack.py`, from elz_1 `work/unit-backup-2026-11-28/`, never written to):
-  Faded Wire is `SHUTTLE/DATA/PATCH/00000002.CFG`, its three scenes play.
+- **The modules' memory** is 19.7 MB (`tools/appmem.py`, in the host suite, fails under 16 MB).
+  The songs' texts share a 2 MB space (`app/texts.h`; docs/design/2026-11-28-text-space-design.md).
+- **The unit** runs Hako (loader 0.2.0, launcher 8) with Shuttle installed from its catalogue.
 - **Release.** `make release` writes `work/release/shuttle-VERSION.zip` and `work/site/run/` (the
-  catalogue for Hako's Apps page); the recorded GM font fits beside STOCK (docs/GMFONT.md).
-- **The site** builds (`make site`) with no broken links; CI (`.github/workflows/`) is written and
-  has not run yet (the repository has no GitHub remote yet). The domain is ready:
-  `shuttle.` is a CNAME to `chalkwalk.github.io` (website/static/CNAME), live once Pages publishes.
+  catalogue for Hako's Apps page); the computed GM font fits beside STOCK (docs/GMFONT.md).
+- **The site** builds (`make site`) with no broken links. The Pages deploy and the wiki sync run
+  only once the repository is public (`.github/workflows/`); the domain `shuttle.chalkwalkmusic.com`
+  is ready (website/static/CNAME).
 
 ## Next
 
-1. The rest of the move (the plan's Tasks 10-11): the written history, then elz_1 trimmed (with
-   the user). Hako's new commits (to 85b8ad1) are pushed before Shuttle, on the user's word.
-2. ROADMAP.md, "Before going public".
+1. Public: the repository made public, Pages set to deploy from Actions with the custom domain,
+   the first release tagged and its catalogue on Hako's Apps page (ROADMAP.md).
+2. Phase 10 of the grammar, with the owner (ROADMAP.md).

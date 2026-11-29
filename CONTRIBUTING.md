@@ -8,7 +8,8 @@ against the journeys in docs/CUJ.md.
 - **Bugs:** say what you ran (`hako hello` prints the build), what you did on the panel and what
   you heard or saw. A screenshot (`hako screen shot`) or the song file helps.
 - **Modules** are the easiest way in: [modules/README.md](modules/README.md). A module comes with
-  its host test, its measured cost (`tools/bench.py`) and a line in docs/CATALOGUE.md.
+  its host test, its cost measured on the unit (a row in COSTS.CFG; `tools/bench.py` predates the
+  current panel and is being brought up to date) and a line in docs/CATALOGUE.md.
 - **Changes:** one idea a pull request. `make test` must end in `ALL PASS`; a change to anything
   that runs on the unit says how it was tried there (`make unit-test`, or by hand).
 - **Style:** C99 for the app, C++17 allowed in modules, the surrounding code's layout, comments
