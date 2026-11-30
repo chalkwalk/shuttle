@@ -25,7 +25,14 @@ ended comes back; NO + a knob clears only the lane; auto power-off on outside po
 USB too) after 8 h; seq's long steps show their beats; recording, the grid follows the playhead;
 pick tables' column names and knob names fit. Stock after Shuttle: fixed in Hako (its branch
 stock-after-apps, its HANDOFF). Measured: drone on the unit (tests/unit/drone_cost.py: the choir about
-twice the partials); the five-track sweep (tests/unit/sweep5.py, results in work/scenarios/sweep5.txt).
+twice the partials); the five-track sweep (tests/unit/sweep5.py, results in work/scenarios/sweep5.txt). 2026-11-29, Shuttle
+6a16fc7 from the disk: the baseline (wavedrum, wind, polysaw bass, polysaw 4-note chords, polysaw lead)
+needs 49 %; no swap made a late block or a governor cut, the worst 65 % (pluck as bass or lead).
+Per swap: bass acid +2, wavetable +2, fm2 +5, chiptune +6, pd +9, fm +10, pluck +16; lead wavetable +2,
+blow +2, fm2 +4, chiptune +5, pd +12, mallet +13, fm +14, pluck +16; chords wavetable 0, fm2 +9, blow +9,
+fm +15 (fold, gm, pd, mallet, modal below the baseline: likely their notes decay, unchecked); drums
++6; beds within 3 of wind; sampler not valid (no sample). The lab-seen knob time is the lab's own
+(345 ms always): read row 15's ui avg/max instead.
 
 Bugs:
 - A latched note the governor drops never returns: a drone track goes silent for good.
