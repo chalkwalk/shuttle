@@ -18,6 +18,36 @@ dated layers, one per stage of the work (JOURNAL.md says why).
   only once the repository is public (`.github/workflows/`); the domain `shuttle.chalkwalkmusic.com`
   is ready (website/static/CNAME).
 
+## The owner's findings at the unit (2026-11-30), in work
+
+Bugs:
+- A latched note the governor drops never returns: a drone track goes silent for good.
+- NO + a knob, meant to clear that knob's lane, clears the sequence's notes too.
+- seq gets into a state where keys play nothing (repro wanted).
+- Stock fails to start after Shuttle -> launcher -> STOCK: hangs at "starting Sonicware's firmware",
+  the power button dead (on batteries: a battery pulled). Hako's (launcher), likely a peripheral
+  left running.
+- Two songs named "Faded Wire" on the unit.
+- Auto power-off on AC too: make it about 8 hours (on AC at least).
+- drone is very expensive (measure).
+Clear requests:
+- seq v1: a playhead marker through the steps as the song plays (a 1-step 4/1 lane in a polymeter
+  can't be timed without it).
+- REC mode's view: default to scrolling/paginating.
+- The overlay: circles to cut out for the black keys (the one in pieces most of all).
+- wavedrum's table headers are hard to read.
+- Hako's app list: a link to each app's site, ideally a screenshot; the site's text reads too terse
+  (the app list page first).
+- Liquid Ember: the owner's new song for the demo set (saved on the unit).
+For the owner (design):
+- Record / overdub / play are easy to mix up and a take gets wiped: advertise the mode, make entering
+  record deliberate and scoped to the focused track; the owner doesn't know when to press REC, how
+  many times, to what effect.
+- Changing the songs' sort order isn't discoverable.
+- Moving a track (a drone on T2 should be movable to T4).
+- Seeing the lanes: which parameters are automated, the curve as it plays.
+- seq v2 (discussed before).
+
 ## Next
 
 1. Public: the repository made public, Pages set to deploy from Actions with the custom domain,
