@@ -249,6 +249,13 @@ static int sc_hurry;
  * smoothly slows from fast_ms (~25 fps at 0 % CPU) to slow_ms (~3 fps at >=80 % CPU), using
  * coprime periods (41/331, 43/347, 47/359, 53/353, 67/367 ms) so elements don't pile up on the
  * same block. Never applied to user-action feedback (knobs, stage header, status msg, keystrip). */
+/* Not cosmetic: what the player times against, seq's playhead and bar.beat, keep up with 16ths at
+ * 150 BPM (100 ms) at any load. At 359 ms, seq lit 8 of 16 steps at 100 BPM (the user, 2026-11-29);
+ * a playhead move is two cells, about ten a second. */
+#define SC_PLAY_FAST_MS 47
+#define SC_PLAY_SLOW_MS 97
+#define SC_BAR_FAST_MS  67
+#define SC_BAR_SLOW_MS  89
 static uint32_t sc_rate_ms(unsigned cpu, uint32_t fast_ms, uint32_t slow_ms)
 {
     unsigned load = cpu > 80 ? 80 : cpu;
@@ -462,8 +469,8 @@ static int sc_status(const struct shuttle_view *v)
     }
     snprintf(sig, sizeof sig, "%s|%u|%u|%u", r, cpu, v->estimate, v->battery);
     {                                       /* right side (bar.beat, CPU %): coprime rate ceiling */
-        static uint32_t at;                 /* (67 -> 367 ms), skipped if left just redrew (sc_sig[37] empty) */
-        if (sc_sig[37][0] && sc_too_soon(at, v->cpu, 67, 367))
+        static uint32_t at;                 /* (SC_BAR_: 67 -> 89 ms), skipped if left just redrew (sc_sig[37] empty) */
+        if (sc_sig[37][0] && sc_too_soon(at, v->cpu, SC_BAR_FAST_MS, SC_BAR_SLOW_MS))
             return 0;
         if (!sc_changed(37, sig))
             return 0;
@@ -1553,7 +1560,7 @@ static int sc_grid(const struct shuttle_view *v)
         if (only) {
             static uint32_t play_at[4];     /* each row its own: the row entered draws in the pass
                                              * that cleared the one left, or the marker is gone a while */
-            if (sc_too_soon(play_at[r], v->cpu, 47, 359))
+            if (sc_too_soon(play_at[r], v->cpu, SC_PLAY_FAST_MS, SC_PLAY_SLOW_MS))
                 continue;
             was = atoi(bar);
             snprintf(sig + n, sizeof sig - n, "|%d.%d", pos, pos >= 0 ? v->seq_beat : -1);

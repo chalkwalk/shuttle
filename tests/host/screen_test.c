@@ -112,6 +112,12 @@ int main(int argc, char **argv)
         CHECK(!strcmp(sc_col_name(s, sizeof s, "kick start", 44), "start"), "col name: '%s', not start", s);
         CHECK(!strcmp(sc_col_name(s, sizeof s, "level", 44), "level"), "col name: '%s', not level", s);
         CHECK(fb_text_width(sc_col_name(s, sizeof s, "snare noise", 44), 1) <= 44, "col name '%s' too wide", s);
+        /* the timing marks keep up with the music at any load (the user, 2026-11-29: at 100 BPM
+         * seq lit 8 of its 16 steps): 16ths at 150 BPM are 100 ms apart */
+        CHECK(sc_rate_ms(100, SC_PLAY_FAST_MS, SC_PLAY_SLOW_MS) <= 100, "the playhead's ceiling at full load: %u ms",
+              (unsigned)sc_rate_ms(100, SC_PLAY_FAST_MS, SC_PLAY_SLOW_MS));
+        CHECK(sc_rate_ms(100, SC_BAR_FAST_MS, SC_BAR_SLOW_MS) <= 100, "bar.beat's ceiling at full load: %u ms",
+              (unsigned)sc_rate_ms(100, SC_BAR_FAST_MS, SC_BAR_SLOW_MS));
         /* and a pick page's knobs: "metal e" said nothing (the user, 2026-11-30) */
         CHECK(!strcmp(sc_knob_word("metal end", 1, 7), "end"), "knob on a pick page: '%s'", sc_knob_word("metal end", 1, 7));
         CHECK(!strcmp(sc_knob_word("metal end", 0, 7), "metal end"), "knob elsewhere: '%s'", sc_knob_word("metal end", 0, 7));
