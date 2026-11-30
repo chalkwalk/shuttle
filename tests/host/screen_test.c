@@ -105,6 +105,14 @@ int main(int argc, char **argv)
     struct shuttle_view v;
     unsigned i, calls;
     uint32_t before;
+    {                                       /* a pick table's column names fit their 46 px (the user,
+                                             * 2026-11-30: wavedrum's "kick start" ran into the next) */
+        char s[16];
+        CHECK(!strcmp(sc_col_name(s, sizeof s, "ratio 1", 44), "ratio"), "col name: '%s', not ratio", s);
+        CHECK(!strcmp(sc_col_name(s, sizeof s, "kick start", 44), "start"), "col name: '%s', not start", s);
+        CHECK(!strcmp(sc_col_name(s, sizeof s, "level", 44), "level"), "col name: '%s', not level", s);
+        CHECK(fb_text_width(sc_col_name(s, sizeof s, "snare noise", 44), 1) <= 44, "col name '%s' too wide", s);
+    }
     {                                       /* fb_line ends at its end, every slope (it once ran on
                                              * forever from 190,165 to 194,167: the EQ's curve) */
         int x0, y0, dx, dy;

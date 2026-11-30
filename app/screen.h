@@ -1581,6 +1581,23 @@ static int sc_grid(const struct shuttle_view *v)
     return 0;
 }
 
+/* A pick table's column name from a choice's parameter, in w px: "ratio 1": "ratio", the row says
+ * which; too wide, its last word ("kick start": "start", the row says the drum), cut if need be */
+static const char *sc_col_name(char *s, size_t n, const char *name, int w)
+{
+    char *sp;
+    size_t k;
+    snprintf(s, n, "%s", name);
+    sp = strrchr(s, ' ');
+    if (sp && sp[1] >= '0' && sp[1] <= '9')
+        *sp = 0;
+    if (fb_text_width(s, 1) > w && (sp = strrchr(s, ' ')) != 0)
+        memmove(s, sp + 1, strlen(sp + 1) + 1);
+    for (k = strlen(s); k > 1 && fb_text_width(s, 1) > w; )
+        s[--k] = 0;
+    return s;
+}
+
 #define SC_GRID_ROWS    5                   /* (the grid's and a pick page's table) */
 /* A pick page (abi 2.1, msdk/module.h): its choices as a table, the one chosen lit. cols > 1:
  * rows of choices, each cell knob 2's value (fm's matrix: an amount a cell); cols 1: a row a
@@ -1610,14 +1627,8 @@ static int sc_pick(const struct shuttle_view *v)
                 name = pk->col_names && c < cols ? pk->col_names[c] : 0;
             else if (c >= 1) {
                 unsigned i = pick_param(pk, 0, c);
-                const char *sp;
-                if (i < v->nparams) {       /* "ratio 1": "ratio", the row says which */
-                    snprintf(s, sizeof s, "%.15s", v->params[i].name);
-                    sp = strrchr(s, ' ');
-                    if (sp && sp[1] >= '0' && sp[1] <= '9')
-                        s[sp - s] = 0;
-                    name = s;
-                }
+                if (i < v->nparams)
+                    name = sc_col_name(s, sizeof s, v->params[i].name, cw - 2);
             }
             if (name)
                 fb_text_centre(x0 + (int)c * cw + cw / 2 - 1, y0, name, S_MUTED, FB_CLEAR, 1);
