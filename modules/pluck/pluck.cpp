@@ -16,8 +16,4 @@
 #define POLY_N_MORPH     "ring"                // (morph up: a longer ring)
 #define POLY_NO_AUX                         // its aux, the strike alone: a click, 14-24 dB down
 #define POLY_ENVELOPED   1                   // its own envelope: no gate
-#define POLY_PAIRS                          // two strings at once (pluck_engine.h: Render2)
-#ifdef PLUCK_ALONE                          // (tests: one at a time, to compare)
-#undef POLY_PAIRS
-#endif
 #include "poly.h"

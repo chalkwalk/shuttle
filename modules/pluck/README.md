@@ -25,14 +25,18 @@ and the bridge's buzz; mallet's modes are clean sines, struck.
 string at each strike so the last two ring on; here each voice of the poly frame
 (`modules/macro/poly.h`) is a string of its own, and a released voice rings until it is taken.
 So a voice costs one string where macro's costs three. The string is plaits' (`string_voice.cc`,
-`string.cc`) with its state laid open, so the frame (`POLY_PAIRS`) runs two strings in one loop:
-one string's sample is a chain of waits (182 instructions in about 223 cycles). Every sum and
-random number as plaits has them: the output is the same to the bit, alone or in pairs (four
-bridges, one to six notes, a low note on plaits' slow path). On the unit (tools/modbench, four
-notes) 99.2k -> 89.9k cycles a block, 9 % less.
+`string.cc`) with its state laid open: every sum and random number as plaits has them, the
+output the same to the bit, but for one thing: the strike's filter, which plaits runs on for
+ever, stops once the burst is over and it has died under 1e-14 (what that leaves out, the strings
+ringing on, is 290 dB under the sound: nothing). A plain string (bridge 24-26 %) longer than the
+sub-block (notes up to about B6) runs staged: the sub-block's reads of the delay line first, then
+its filters, the same sums. `tests/host/pluck_test.cpp` holds both: staged against the plain loop
+to the bit, the floor against plaits' filter.
 
-Cost (tools/bench.py, 2026-11-06): `E pluck 8 73 129 229 227`, four notes 22.9 % of a block;
-macro at this model 59.1.
+Cost (tools/modbench on the unit, four notes, the rack's case of L1 emptied, 2026-11-29):
+84.6k cycles a block to 70.3k, 17 % less (69.7k with the chord held a second, from 84.6k). Of the 84.6k: the voice frame 22k, the strike and the string's settings 25k (the
+strike's filter, running on, half of it), the string 37k. The staged loop is 3 % of it; running
+two strings in one loop (`POLY_PAIRS`, 2026-11-06) no longer paid and is gone.
 
 Level: -24.2 LUFS (docs/LEVELS.md), `POLY_GAIN` 2.1, 7.4 dB under macro's model 19 at the same
 settings (macro's limiter held it at 0 dBFS peak). Low notes are quieter (C2 -29.6, C6 -20.6),

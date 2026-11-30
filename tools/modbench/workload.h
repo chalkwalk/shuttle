@@ -2,7 +2,9 @@
  * counted for tools/estimate.py): an engine a chord of four struck every STRIKE blocks and
  * let go halfway, an effect a saw at 110 Hz and noise. BLOCKS blocks a run. */
 #define BLOCKS          768                 /* a second of audio */
+#ifndef STRIKE                              /* (MODBENCH_FLAGS=-DSTRIKE=768: a chord a second) */
 #define STRIKE          96                  /* blocks between chords */
+#endif
 
 #ifndef WL_CHORD                            /* another chord: MODBENCH_FLAGS=-DWL_CHORD=36,38,40,41 */
 #define WL_CHORD 48, 55, 60, 64             /* (tools/sweep.py; drums: C D E F, the user's set) */

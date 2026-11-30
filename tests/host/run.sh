@@ -387,6 +387,24 @@ for pm in pd:1 fold:9 speech:15 chiptune:7 terrain:5 mallet:20 pluck:19; do
     last 3 "$out/poly_$p"
 done
 
+# pluck's string staged (a sub-block's reads first, then the filters) against the plain loop: the same to the
+# bit; and the strike's filter left out under its floor, against plaits' (floor 0): 200 dB under the sound
+for v in exact:"-DPLUCK_STRIKE_FLOOR=0.0f" staged: plain:-DPLUCK_NO_STAGE; do
+    g++ -std=gnu++17 -O2 -w -fno-exceptions -fno-rtti -I"$m/macro/mi" -I"$m/pluck" $SDK -DTEST -DPLUCK_TEST \
+        ${v#*:} -o "$out/pluck_${v%%:*}" "$here/pluck_test.cpp" "$out"/plaits_mi/*.o -lm
+done
+"$out/pluck_exact" write "$out/pluck_exact.raw" > "$out/pluck_exact.txt" &&
+"$out/pluck_staged" against "$out/pluck_exact.raw" > "$out/pluck_staged.txt" &&
+"$out/pluck_plain" > "$out/pluck_plain.txt" || { echo "FAIL: pluck_test"; cat "$out"/pluck_*.txt; exit 1; }
+db=$(sed -n 's/.*reference: \(-*[0-9.]*\) dB/\1/p' "$out/pluck_staged.txt")
+if [ "$(head -1 "$out/pluck_staged.txt")" != "$(head -1 "$out/pluck_plain.txt")" ] ||
+   ! grep -q "sub-blocks: [1-9]" "$out/pluck_staged.txt" || ! grep -q "sub-blocks: 0$" "$out/pluck_plain.txt" ||
+   ! grep -q "left out: [1-9]" "$out/pluck_staged.txt" || ! awk "BEGIN { exit !($db < -200) }"; then
+    echo "FAIL: pluck's staged string differs from the plain loop (or never staged), or the strike's floor is heard:"
+    cat "$out/pluck_staged.txt" "$out/pluck_plain.txt"; exit 1
+fi
+echo "  pluck's staged string as the plain loop, to the bit; the strike's floor $db dB under the sound:$(grep -h "left out\|staged sub" "$out/pluck_staged.txt" | cut -d: -f2 | paste -sd/)"
+
 # mallet's engine, laid out for the chip, against plaits' ModalEngine
 g++ -std=gnu++17 -O2 -w -fno-exceptions -fno-rtti -I"$m/macro/mi" -I"$m/mallet" $SDK -DTEST -o "$out/mallet_test" \
     "$here/mallet_test.cpp" "$out"/plaits_mi/*.o -lm

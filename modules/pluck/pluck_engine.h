@@ -3,12 +3,12 @@
 // frame's voices (modules/macro/poly.h) is a string of its own, and the frame lets a released
 // voice ring until it is taken. So a voice costs one string where macro's costs three.
 //
-// The string is plaits' String and StringVoice with their state laid open, so two strings can
-// run in one loop (Render2, the frame's POLY_PAIRS): one string's sample is a chain of waits
-// (182 instructions in about 223 cycles on the chip, eight units mostly idle), two side by
-// side fill them. Every sum is plaits' in plaits' order, and the random numbers each string
-// takes are drawn in the order plaits draws them (a voice's strike, then its string's, then
-// the next voice's), so the output is plaits' to the bit, alone or in pairs.
+// The string is plaits' String and StringVoice with their state laid open. Every sum is
+// plaits' in plaits' order, and the random numbers are drawn in the order plaits draws them,
+// so the output is plaits' to the bit but for one thing: the strike's filter stops once it has
+// died away (PLUCK_STRIKE_FLOOR; what that changes is 290 dB under the sound). A plain string
+// longer than the sub-block runs staged (process_staged): its reads first, then its filters.
+// (2026-11-29, four notes on the unit: 84.6k cycles a block to 70k.)
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
@@ -23,6 +23,9 @@
 namespace pluck {
 
 const size_t kLine = plaits::kDelayLineSize, kStretch = plaits::kDelayLineSize / 4;
+#ifndef PLUCK_STRIKE_FLOOR                  // (tests: 0, plaits' filter run on for ever)
+#define PLUCK_STRIKE_FLOOR 1e-14f
+#endif
 
 // plaits' String's state (string.h), the delay lines' write pointers and the filters' states
 // as plain numbers
@@ -200,9 +203,88 @@ static inline float sample(Run &u, const Blk &b, float *__restrict line, float *
     return u.o1 + (u.o0 - u.o1) * u.src_phase;   // stmlib::Crossfade
 }
 
+#ifdef PLUCK_TEST
+long staged_count, quiet_count;            // (tests/host/pluck_test.cpp: sub-blocks staged, strikes skipped)
+#endif
+
+// The staged loop: a plain string (no dispersion, no bridge curve: the default) longer than the
+// sub-block. Its reads then all fall on samples written before the sub-block, so they go first,
+// none waiting on another, and only the filters are left to run sample by sample (the plain
+// loop is one chain: the delay, its read, the filters, the write, then the next). The same sums
+// in the same order: the same output (tests/host/pluck_test.cpp); 3 % of pluck's cost.
+// A read at sample k reaches back to floor(delay) - 1 - k samples before it, the oldest written
+// in this sub-block being k samples back: so every floor(delay) over the sub-block >= size + 1.
+static inline bool staged_ok(const Blk &b, size_t size)
+{
+#ifdef PLUCK_NO_STAGE
+    return false;
+#endif
+    const float lo = std::min(b.d_value + b.d_inc, b.d_value + b.d_inc * static_cast<float>(size));
+    return !b.dispersion && b.bridge_curving == 0.0f && lo >= static_cast<float>(size) + 2.0f;
+}
+
+static void process_staged(Str &s, const Blk &b, const float *in, float *out, size_t size)
+{
+#ifdef PLUCK_TEST
+    staged_count++;
+#endif
+    const size_t mask = kLine - 1;
+    const float *__restrict line = s.line;
+    float r[plaits::kMaxBlockSize];
+    float d_value = b.d_value;
+    for (size_t k = 0; k < size; k++) {     // the reads (DelayLine::ReadHermite), at wp - k
+        float delay = (d_value += b.d_inc);
+        MAKE_INTEGRAL_FRACTIONAL(delay)
+        const size_t t = s.wp - k + delay_integral + 2 * kLine;
+        const float xm1 = line[(t - 1) & mask];
+        const float x0 = line[t & mask];
+        const float x1 = line[(t + 1) & mask];
+        const float x2 = line[(t + 2) & mask];
+        const float c = (x1 - xm1) * 0.5f;
+        const float v = x0 - x1;
+        const float w = c + v;
+        const float a = w + v + (x2 - x0) * 0.5f;
+        const float b_neg = w + a;
+        const float f = delay_fractional;
+        r[k] = (((a * f) - b_neg) * f + c) * f + x0;
+    }
+    {                                       // the bridge's state as the last sample left it
+        float value = fabsf(r[size - 1]) - 0.025f;
+        float sign = r[size - 1] > 0.0f ? 1.0f : -1.5f;
+        s.curved_bridge = (fabsf(value) + value) * sign;
+    }
+    float *__restrict wline = s.line;
+    float s1 = s.s1, s2 = s.s2, dc_x = s.dc_x, dc_y = s.dc_y, o0 = s.out_sample[0], o1 = s.out_sample[1];
+    const float dc_pole = s.dc_pole, g = b.g, rr = b.r, h = b.h, ph = s.src_phase;
+    size_t wp = s.wp;
+    for (size_t k = 0; k < size; k++) {     // the filters, as body()'s
+        float x = r[k] + in[k];
+        CONSTRAIN(x, -20.0f, +20.0f);
+        float old_x = dc_x;
+        dc_x = x;
+        x = dc_y = dc_y * dc_pole + dc_x - old_x;
+        float hp = (x - rr * s1 - g * s1 - s2) * h;
+        float bp = g * hp + s1;
+        s1 = g * hp + bp;
+        float lp = g * bp + s2;
+        s2 = g * bp + lp;
+        wline[wp] = lp;
+        wp = (wp - 1 + kLine) & mask;
+        o1 = o0, o0 = lp;
+        out[k] += o1 + (o0 - o1) * ph;      // (src_phase: 1 + 1 - 1, unchanged)
+    }
+    s.wp = wp, s.s1 = s1, s.s2 = s2, s.dc_x = dc_x, s.dc_y = dc_y;
+    s.out_sample[0] = o0, s.out_sample[1] = o1;
+    s.delay = d_value;
+}
+
 template<bool DISP>
 static void process1(Str &s, const Blk &b, const float *in, const float *noise, float *out, size_t size)
 {
+    if (!DISP && staged_ok(b, size)) {
+        process_staged(s, b, in, out, size);
+        return;
+    }
     Run u;
     run_load(u, s, b);
     float *__restrict line = s.line, *__restrict stretch = s.stretch;
@@ -211,39 +293,23 @@ static void process1(Str &s, const Blk &b, const float *in, const float *noise, 
     run_store(u, s);
 }
 
-// two strings, each its own lines (restrict: so one's loads needn't wait for the other's stores)
-template<bool DISP>
-static void process2(Str &sa, const Blk &ba, const float *ina, const float *na, float *outa,
-                     Str &sb, const Blk &bb, const float *inb, const float *nb, float *outb,
-                     float *__restrict la, float *__restrict ta, float *__restrict lb, float *__restrict tb,
-                     size_t size)
-{
-    Run u, w;
-    run_load(u, sa, ba), run_load(w, sb, bb);
-    const float pa = sa.dc_pole, pb = sb.dc_pole;
-    for (size_t i = 0; i < size; i++) {
-        float ya = sample<DISP>(u, ba, la, ta, ina[i], DISP ? na[i] : 0.0f, pa);
-        float yb = sample<DISP>(w, bb, lb, tb, inb[i], DISP ? nb[i] : 0.0f, pb);
-        outa[i] += ya, outb[i] += yb;
-    }
-    run_store(u, sa), run_store(w, sb);
-}
-
 // plaits' StringVoice
 struct Voice {
-    stmlib::Svf excitation_filter;
+    stmlib::Svf excitation_filter;          // (its settings; its state laid open: xs1, xs2)
+    float xs1, xs2;
     Str string;
     size_t remaining_noise_samples;
     void Init(stmlib::BufferAllocator *allocator)
     {
         excitation_filter.Init();
+        xs1 = xs2 = 0.0f;
         string.Init(allocator);
         remaining_noise_samples = 0;
     }
     void Reset() { string.Reset(); }
     // StringVoice::Render up to its string: the strike into temp (and aux); the string's
     // settings into b and, for dispersion, its noise drawn (as the loop would draw it).
-    // False: a low note (f0 under 11.7 Hz) the pair loop doesn't take: plaits' path, alone.
+    // False: a low note (f0 under 11.7 Hz): plaits' slow path (process_slow).
     bool excite(bool sustain, bool trigger, float accent, float f0, float structure, float brightness,
                 float damping, float *temp, float *aux, size_t size, Blk &b, float *noise)
     {
@@ -259,6 +325,7 @@ struct Voice {
             remaining_noise_samples = static_cast<size_t>(1.0f / f0);
             excitation_filter.set_f_q<FREQUENCY_DIRTY>(cutoff, q);
         }
+        const bool noisy = sustain || remaining_noise_samples;
         if (sustain) {
             const float dust_f = 0.00005f + 0.99995f * density * density;
             for (size_t i = 0; i < size; ++i)
@@ -274,9 +341,31 @@ struct Voice {
                 *start++ = 0.0f;
         } else
             std::fill(&temp[0], &temp[size], 0.0f);
-        excitation_filter.Process<FILTER_MODE_LOW_PASS>(temp, temp, size);
-        for (size_t i = 0; i < size; ++i)
-            aux[i] += temp[i];
+        // The strike's filter (Svf::Process<FILTER_MODE_LOW_PASS>, its sums as they are), not
+        // once the burst is over and its state has died under the floor: plaits runs it for
+        // ever, its output nothing but the tail of a tail, a sixth of pluck's cost (the chip
+        // keeps the tiniest floats, so it never gets to zero itself). What leaving it out
+        // changes, the strings ringing on: 290 dB under the sound (tests/host/pluck_test.cpp;
+        // 1e-10 was 110 dB under at ring 97 %, a string that keeps all it's given).
+        if (fabsf(xs1) > PLUCK_STRIKE_FLOOR || fabsf(xs2) > PLUCK_STRIKE_FLOOR || noisy) {
+            const float g = excitation_filter.g(), r = excitation_filter.r(), h = excitation_filter.h();
+            float s1 = xs1, s2 = xs2;
+            for (size_t i = 0; i < size; ++i) {
+                float hp = (temp[i] - r * s1 - g * s1 - s2) * h;
+                float bp = g * hp + s1;
+                s1 = g * hp + bp;
+                float lp = g * bp + s2;
+                s2 = g * bp + lp;
+                temp[i] = lp;
+                aux[i] += lp;
+            }
+            xs1 = s1, xs2 = s2;
+        } else {
+            xs1 = xs2 = 0.0f;
+#ifdef PLUCK_TEST
+            quiet_count++;
+#endif
+        }
         float non_linearity = structure < 0.24f ? (structure - 0.24f) * 4.166f
                             : (structure > 0.26f ? (structure - 0.26f) * 1.35135f : 0.0f);
         setup(string, b, f0, non_linearity, brightness, damping, size);
@@ -325,38 +414,6 @@ public:
             process1<true>(voice_.string, b, temp_, noise_, out, size);
         else
             process1<false>(voice_.string, b, temp_, noise_, out, size);
-    }
-    // Two voices' blocks: a's strike, then b's, as one after the other, then both strings at once
-    static void Render2(Engine &a, const plaits::EngineParameters &pa, float *outa, float *auxa,
-                        Engine &b, const plaits::EngineParameters &pb, float *outb, float *auxb, size_t size)
-    {
-        Blk ba, bb;
-        a.start(pa, outa, auxa, size, ba);
-        if (!a.fast_) {                     // (a low note: a alone, then b alone, in order)
-            ba.dispersion ? process_slow<true>(a.voice_.string, ba, a.temp_, outa, size)
-                          : process_slow<false>(a.voice_.string, ba, a.temp_, outa, size);
-            b.Render(pb, outb, auxb, size, 0);
-            return;
-        }
-        b.start(pb, outb, auxb, size, bb);
-        if (!b.fast_ || ba.dispersion != bb.dispersion) {   // (one structure for all: never apart)
-            ba.dispersion ? process1<true>(a.voice_.string, ba, a.temp_, a.noise_, outa, size)
-                          : process1<false>(a.voice_.string, ba, a.temp_, a.noise_, outa, size);
-            if (!b.fast_)
-                bb.dispersion ? process_slow<true>(b.voice_.string, bb, b.temp_, outb, size)
-                              : process_slow<false>(b.voice_.string, bb, b.temp_, outb, size);
-            else
-                bb.dispersion ? process1<true>(b.voice_.string, bb, b.temp_, b.noise_, outb, size)
-                              : process1<false>(b.voice_.string, bb, b.temp_, b.noise_, outb, size);
-            return;
-        }
-        Str &sa = a.voice_.string, &sb = b.voice_.string;
-        if (ba.dispersion)
-            process2<true>(sa, ba, a.temp_, a.noise_, outa, sb, bb, b.temp_, b.noise_, outb,
-                           sa.line, sa.stretch, sb.line, sb.stretch, size);
-        else
-            process2<false>(sa, ba, a.temp_, a.noise_, outa, sb, bb, b.temp_, b.noise_, outb,
-                            sa.line, sa.stretch, sb.line, sb.stretch, size);
     }
 private:
     void start(const plaits::EngineParameters &p, float *out, float *aux, size_t size, Blk &b)
