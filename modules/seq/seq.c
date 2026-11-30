@@ -604,10 +604,12 @@ static int rec_offset(const struct state *s, int ahead)
 /* a key let go in a take: held a step or more, the step it made keeps how long */
 static void live_release(struct state *s, unsigned note)
 {
-    unsigned i = s->key_step[note], tps = step_ticks(s), q, c;
+    unsigned i = s->key_step[note], tps = step_ticks(s), q, c, alone = 0;
     uint32_t held = s->ticks_all - s->key_at[note];
     s->key_step[note] = 0;
-    if (!i-- || held < tps)
+    /* under a step: a short step keeps `rec gate` (a tap is about that); a step longer than a beat
+     * keeps the key as held, by quarters (at 2/1 every key played a bar: the user, 2026-11-29) */
+    if (!i-- || (held < tps && tps <= 24))
         return;
     c = (unsigned)ip(s, P_STEP + (int)i);
     if (c >> 7 & 3)
@@ -619,15 +621,16 @@ static void live_release(struct state *s, unsigned note)
             ;
         if (k == n)
             return;
+        alone = n == 1;
     }
     q = (held * 4 + tps / 2) / tps;         /* quarters of a step */
-    q = q > 32 ? 32 : q;
+    q = q < 1 ? 1 : q > 32 ? 32 : q;
     {                                       /* never onto its own next time round: a mono voice */
         unsigned len = play_len(s), most = 4 * len - 1;   /* would slide */
         q = q > most ? most : q;            /* into it, one note for ever (2026-11-08, a latch) */
     }
-    if (gate_of(c) >= q - 1)
-        return;                             /* a chord: the longest of its keys */
+    if (gate_of(c) == q - 1 || (!alone && gate_of(c) > q - 1))
+        return;                             /* a chord: the longest of its keys; a note alone: as held */
     param_out(s, P_STEP + i, (float)((c & ~ST_GATE_MASK) | ST_GATE(q - 1)));
 }
 

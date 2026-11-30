@@ -293,6 +293,33 @@ int main(void)
         for (i = 0; i < 5; i++)
             CHECK(got[i] == keys[i], "dub, held: note %u came back as %u, played %u", i + 1, got[i], keys[i]);
     }
+    {                                       /* a long step keeps a key held less than a step as played:
+                                             * only a whole step counted, so at 2/1 every key got half
+                                             * a step, a bar (the user, 2026-11-29: "not as I played it") */
+        unsigned one = param("step 1");
+        fresh();
+        rests();
+        set("rate", -3), set("length", 2);
+        rec(MOD_REC_START);
+        d->clock(mem, MOD_CLK_START, 0);
+        d->clock(mem, MOD_CLK_TICK, TICK);
+        run(1);
+        key(1, 72);
+        run(144);                           /* three quarters of a 2/1 step (192 ticks) */
+        key(0, 72);
+        CHECK(value[one] == (float)(72 + 2048 * 2), "2/1, held 3/4 of a step: step 1 = %g, want %u", value[one], 72 + 2048 * 2);
+        fresh();                            /* and a quarter: shorter than the half a step it had */
+        rests();
+        set("rate", -3), set("length", 2);
+        rec(MOD_REC_START);
+        d->clock(mem, MOD_CLK_START, 0);
+        d->clock(mem, MOD_CLK_TICK, TICK);
+        run(1);
+        key(1, 72);
+        run(48);
+        key(0, 72);
+        CHECK(value[one] == (float)72, "2/1, held 1/4 of a step: step 1 = %g, want 72", value[one]);
+    }
     {                                       /* a key held 4 steps keeps that length, and rings on */
         unsigned two = param("step 2"), g15 = 2048 * 3 + 2097152 * 3;   /* past the next step's note */
         uint32_t c5_on = 0, c5_off = 0, e4_on = 0;
