@@ -5514,7 +5514,9 @@ static void stick_wait(void)
  *   - Auto-shutdown (saving unsaved work via power_off_hook):
  *       * 10 min (600 s) with no output (sound, the transport, notes out) AND no interaction;
  *       * 1 hour (3600 s) with no interaction regardless of output.
- *   - On AC power: full brightness (127), no auto-shutdown. */
+ *   - On outside power (GP4[11], or a computer's USB: the user's unit went off "even on AC power",
+ *     2026-11-30, on the computer's 5 V, which GP4[11] doesn't see): full brightness (127), and
+ *     off only after 8 hours with no interaction and 10 min with no output. */
 #define PWR_BL_FULL     127u
 #define PWR_BL_BAT      108u
 #define PWR_BL_MIN      25u
@@ -5522,13 +5524,16 @@ static void stick_wait(void)
 #define PWR_DIM_MAX_S   180u
 #define PWR_OFF_QUIET_S 600u
 #define PWR_OFF_IDLE_S  3600u
+#define PWR_OFF_EXT_S   (8u * 3600u)
 
 static unsigned pwr_step(int on_bat, uint32_t idle_s, uint32_t quiet_s, int *want_off)
 {
     unsigned steps, n;
     *want_off = 0;
-    if (!on_bat)
+    if (!on_bat) {
+        *want_off = idle_s >= PWR_OFF_EXT_S && quiet_s >= PWR_OFF_QUIET_S;
         return PWR_BL_FULL;
+    }
     if (idle_s >= PWR_OFF_IDLE_S || (idle_s >= PWR_OFF_QUIET_S && quiet_s >= PWR_OFF_QUIET_S))
         *want_off = 1;
     n = PWR_DIM_MAX_S / PWR_DIM_STEP_S;
@@ -5536,6 +5541,16 @@ static unsigned pwr_step(int on_bat, uint32_t idle_s, uint32_t quiet_s, int *wan
     if (steps > n)
         steps = n;
     return PWR_BL_BAT - (PWR_BL_BAT - PWR_BL_MIN) * steps / n;
+}
+
+/* On batteries: GP4[11] says not, and no computer has the USB port (configured, its 5 V valid) */
+static int pwr_on_bat(void)
+{
+#ifdef _TMS320C6X
+    return controls_battery() >= 0 && !(usb.config && (USB_R8(USB_DEVCTL) >> 3 & 3) == 3);
+#else
+    return 0;
+#endif
 }
 
 static uint32_t pwr_act_blk, pwr_poll_blk;
@@ -5546,7 +5561,7 @@ static void pwr_touch(void)
     pwr_act_blk = blk_n;
     if (pwr_duty < PWR_BL_BAT) {
 #ifdef _TMS320C6X
-        unsigned want = controls_battery() >= 0 ? PWR_BL_BAT : PWR_BL_FULL;
+        unsigned want = pwr_on_bat() ? PWR_BL_BAT : PWR_BL_FULL;
         if (want != pwr_duty)
             backlight(pwr_duty = want);
 #endif
@@ -5564,9 +5579,7 @@ static void pwr_service(void)
     if (blk_n - pwr_poll_blk < 750)         /* once a second (48000 / 64 = 750 blocks/s) */
         return;
     pwr_poll_blk = blk_n;
-#ifdef _TMS320C6X
-    on_bat = controls_battery() >= 0;
-#endif
+    on_bat = pwr_on_bat();
     idle_s = (blk_n - pwr_act_blk) / 750;
     quiet_s = (blk_n - pwr_out_blk) / 750;
     want = pwr_step(on_bat, idle_s, quiet_s, &want_off);

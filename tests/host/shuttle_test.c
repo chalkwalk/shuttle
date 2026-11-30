@@ -7511,7 +7511,12 @@ int main(int argc, char **argv)
                 /* Battery power saving: AC full/no-off, battery 15% dim -> 80% dim over 3 min, 10m quiet / 1h idle off */
                 {
                     int off = 0;
-                    CHECK(pwr_step(0, 9999, 9999, &off) == PWR_BL_FULL && !off, "pwr AC: full, never off");
+                    /* on outside power (the jack, or a computer's USB): off only after 8 h untouched and
+                     * 10 min quiet (the user, 2026-11-30: it went off "even on AC power") */
+                    CHECK(pwr_step(0, 9999, 9999, &off) == PWR_BL_FULL && !off, "pwr AC: full, on at 9999 s");
+                    CHECK(pwr_step(0, 8 * 3600 - 1, 9 * 3600, &off) == PWR_BL_FULL && !off, "pwr AC: on under 8 h");
+                    CHECK(pwr_step(0, 8 * 3600, 600, &off) == PWR_BL_FULL && off, "pwr AC: off at 8 h untouched, quiet");
+                    CHECK(pwr_step(0, 9 * 3600, 10, &off) == PWR_BL_FULL && !off, "pwr AC: on at 9 h untouched, playing");
                     CHECK(pwr_step(1, 0, 0, &off) == PWR_BL_BAT && !off, "pwr bat 0s: 15%% dim");
                     CHECK(pwr_step(1, 90, 0, &off) == (PWR_BL_BAT + PWR_BL_MIN + 1) / 2 && !off, "pwr bat 90s: midpoint");
                     CHECK(pwr_step(1, 180, 0, &off) == PWR_BL_MIN && !off, "pwr bat 180s: 80%% dim floor");
