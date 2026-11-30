@@ -3727,7 +3727,9 @@ static void list_ok_test(void)
     hr_turn(ENC_TYPE, 1), hr_run(20);
     CHECK(pending > -2, "ok: TYPE picked nothing");
     hr_press(B_OK), hr_run(20);
-    CHECK(pending == -2 && patch == a, "ok: TYPE + OK: pending %d, song %u (a %u)", pending, patch, a);
+    if (!strncmp(status, "over:", 5))       /* the module over the budget (it depends on the table): do it */
+        hr_turn(ENC_TYPE, 1), hr_press(B_OK), hr_run(20);
+    CHECK(pending == -2 && patch == a, "ok: TYPE + OK: pending %d, song %u (a %u), %s", pending, patch, a, status);
     hr_press(B_OK), hr_run(40);             /* nothing else waits: the list's next */
     if (strstr(status, "unsaved"))
         hr_press(B_OK), hr_run(40);
@@ -6334,7 +6336,7 @@ int main(int argc, char **argv)
                     CHECK(cost_slot(&ms, 4) == 174, "macro model 15 at 4: %u", cost_slot(&ms, 4));
                     CHECK(cost_slot(&ms, 2) == 2 + 172 / 2, "macro model 15 at 2: %u", cost_slot(&ms, 2));
                 }
-                CHECK(cost_engine(tracks[0].slots_[S_ENGINE].desc, 3) == (44 + 81) / 2, "polysaw at 3 notes");   /* COSTS.CFG 2026-11-30 */
+                CHECK(cost_engine(tracks[0].slots_[S_ENGINE].desc, 3) == (43 + 78) / 2, "polysaw at 3 notes");   /* COSTS.CFG 2026-11-30, the sched patch */
                 mix[X_VOICES] = lim + 1, hr_run(30);
                 CHECK(strstr(status, "%/voice room "), "no room shown: %s", status);
                 mix[X_VOICES] = lim, hr_run(30);

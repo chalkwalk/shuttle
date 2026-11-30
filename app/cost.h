@@ -5,17 +5,17 @@
 #define SHUTTLE_COST_H
 
 /* --- cost (docs/PERFORM.md): what the modules take, from tools/bench.py's COSTS.CFG --- */
-static const char costs_cfg[] =             /* app/COSTS.CFG (GCC modules, 2026-11-30; tests/host/costs_check.py) */
-    "E polysaw 6 26 44 81 161\nE wavetable 10 25 47 75 143\nE fm2 9 39 63 108 152\n"
-    "E fm 10 68 103 174 246\nE acid 38 45 46 45 46\nE modal 21 181 181 193 194\n"
-    "E drums 6 55 98 136 222\nE macro 2 390 390 391 394\nE gm 13 41 60 98 108\n"
-    "E pd 9 70 106 180 182\nE fold 6 60 90 148 152\nE speech 8 51 75 125 127\n"
-    "E chiptune 8 49 71 118 118\nE terrain 11 82 131 232 232\nE pluck 10 161 167 168 165\n"
-    "E mallet 10 67 114 210 210\nF delay 20\nF reverb 81\nF chorus 60\nF drive 23\nF tape 37\n"
-    "F grains 69\nE aux 17 17 17 17 17\nE drone 55 55 55 55 55\nF resonator 60\n"
-    "E wind 20 29 37 51 59\nE rain 57 55 57 72 63\nE surf 22 48 48 48 49\nE fire 42 49 52 51 47\n"
-    "E organism 39 39 39 39 39\nE weather 183 212 217 217 227\nE wavedrum 12 48 64 108 162\n"
-    "F filter 3\nE sampler 5 70 104 136 137\nE blow 5 51 77 141 257\n"
+static const char costs_cfg[] =             /* app/COSTS.CFG (GCC modules with the sched patch, 2026-11-30; tests/host/costs_check.py) */
+    "E polysaw 6 25 43 78 155\nE wavetable 6 22 38 68 130\nE fm2 7 41 47 77 105\n"
+    "E fm 15 68 92 145 201\nE acid 41 46 46 47 46\nE modal 24 158 161 169 170\n"
+    "E drums 4 56 103 139 217\nE macro 2 390 390 391 394\nE gm 7 42 63 93 97\n"
+    "E pd 12 65 93 154 156\nE fold 7 52 76 122 125\nE speech 6 55 76 128 128\n"
+    "E chiptune 14 50 70 117 117\nE terrain 14 86 126 209 208\nE pluck 7 163 174 182 188\n"
+    "E mallet 6 64 111 206 207\nF delay 17\nF reverb 75\nF chorus 60\nF drive 23\nF tape 34\n"
+    "F grains 80\nE aux 17 17 17 17 17\nE drone 52 52 53 52 53\nF resonator 49\n"
+    "E wind 26 28 39 48 45\nE rain 43 55 64 59 49\nE surf 18 25 25 26 26\nE fire 43 45 43 50 46\n"
+    "E organism 36 37 36 36 36\nE weather 183 212 217 217 227\nE wavedrum 13 43 70 98 143\n"
+    "F filter 2\nE sampler 5 70 104 136 137\nE blow 6 49 75 134 257\n"
     "M macro 463 322 548 523 525 456 398 224 391 373 440 538 379 352 422 174 474 375 602 582 391 279 253 210\n";
 #define COST_UNKNOWN    50                  /* a module not measured: 5 % (tenths) */
 

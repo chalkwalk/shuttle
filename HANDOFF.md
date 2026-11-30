@@ -88,11 +88,14 @@ hash of the samples, not the level). The Makefile adds -msms when the compiler t
 private tree, work/gcc/ (src: a copy of the shared gcc-15.2.0 with the patch; build: `make -j4
 all-gcc`; inst: links to the shared toolchain with our cc1, cc1plus and driver: `make
 HAKO_GCC=work/gcc/inst`). The shared third_party/tic6x is unchanged, so a normal build is as before.
-On the unit since 2026-11-30 evening, for the owner's playtest: SHUTTLE.APP from the shared (dp2)
-compiler, the 46 modules from work/gcc/inst with -msms (`make install GMOD=work/modules-sched
-HAKO_GCC=work/gcc/inst`); the cost table is still the old compiler's, so the governor overestimates
-the beds. The TI route is dropped: GCC with the patch is close enough. Next: the owner rebuilds the toolchain with build-gcc-tic6x.sh (it changes every -O2 build, the app's
-and Hako's too); then the host and unit tests, and the cost table again (tools/bench.py). Not reached:
+The shared toolchain rebuilt with the patch the same day (the owner's go; the dp2-only one kept as
+elz_1/third_party/tic6x-dp2): all 46 modules bit-identical to stock GCC's on the unit (pluck now -2 %:
+libm rebuilt too). The cost table measured again with it (tools/bench.py; macro, sampler and weather
+rows kept, their readings unusable); the host tests' over prompt answered where the new table brings
+one; tests/unit/over_budget.py's scene rebalanced (fm, fm, wavetable, then blow: limit 3v; four
+wavetables fit now). Host ALL PASS, the unit suite 23 of 23 (over_budget three times running). On
+the unit for the owner's playtest: this build, app and modules, installed with `make install`.
+Not reached:
 surf's wash loop runs II 10 in SPLOOP against TI's 8 (the SPLOOP scheduler, greedy, gives up at 8 and 9).
 
 Bugs:
