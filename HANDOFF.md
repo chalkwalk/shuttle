@@ -34,6 +34,17 @@ fm +15 (fold, gm, pd, mallet, modal below the baseline: likely their notes decay
 +6; beds within 3 of wind; sampler not valid (no sample). The lab-seen knob time is the lab's own
 (345 ms always): read row 15's ui avg/max instead.
 
+pluck's cost (2026-11-29, 7e38fe8, PLUCK.MOD installed on the unit): 17 % less a block on
+tools/modbench (84.6k cycles to 70.3k, four notes, L1 emptied), about 20 % less in the rack (the
+engine's peak, struck again and again: 197-199 to 158-160 tenths of a %; four held notes about
++14 % of audio over idle). Most of it: plaits' strike filter, which runs on for ever, stops under
+1e-14 (294 dB under the sound); a plain string runs staged (3 %); POLY_PAIRS dropped. The module's
+README has the split. Left: app/COSTS.CFG's pluck row is the old cost (E pluck 7 58 109 198 199),
+so room and the governor think pluck dearer than it is; tools/bench.py, which makes that table,
+no longer drives Shuttle (it loads by the old FILTER gesture and its MIDI notes don't play the
+track): mend it, then measure the table again. Measuring a module on the unit: tools/modbench, built
+and run as work/mb/mb.py did (untracked; the sweep tool stayed in elz_1).
+
 Bugs:
 - A latched note the governor drops never returns: a drone track goes silent for good.
 - NO + a knob, meant to clear that knob's lane, clears the sequence's notes too.
