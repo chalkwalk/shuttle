@@ -5,15 +5,17 @@
 #define SHUTTLE_COST_H
 
 /* --- cost (docs/PERFORM.md): what the modules take, from tools/bench.py's COSTS.CFG --- */
-static const char costs_cfg[] =             /* app/COSTS.CFG (GCC modules, 2026-11-07) */
-    "E polysaw 2 26 50 94 186\nE wavetable 4 26 50 101 195\nE fm2 6 30 50 90 136\n"
-    "E fm 10 67 88 160 232\nE acid 35 39 40 40 40\nE modal 17 164 169 169 169\n"
-    "E drums 4 42 83 123 204\nE macro 2 390 390 391 394\nE gm 8 43 77 121 117\nE pd 5 44 74 140 140\n"
-    "E fold 5 43 72 131 130\nE speech 4 43 63 123 118\nE chiptune 8 30 52 93 93\n"
-    "E terrain 8 74 120 215 216\nE pluck 7 58 109 198 199\nE mallet 5 47 92 169 144\nF delay 15\n"
-    "F reverb 75\nF chorus 64\nF drive 31\nF tape 49\nF grains 81\nE aux 17 17 17 17 17\n"
-    "E drone 52 53 52 52 52\nF resonator 54\nE wind 21 21 21 22 22\nE rain 58 77 74 79 77\nE surf 27 42 41 41 42\nE fire 31 41 41 39 38\nE organism 29 29 29 29 30\nE weather 183 212 217 217 227\n"
-    "E wavedrum 10 38 60 89 141\nF filter 1\nE sampler 5 70 104 136 137\nE blow 3 47 74 135 143\n"
+static const char costs_cfg[] =             /* app/COSTS.CFG (GCC modules, 2026-11-30; tests/host/costs_check.py) */
+    "E polysaw 6 26 44 81 161\nE wavetable 10 25 47 75 143\nE fm2 9 39 63 108 152\n"
+    "E fm 10 68 103 174 246\nE acid 38 45 46 45 46\nE modal 21 181 181 193 194\n"
+    "E drums 6 55 98 136 222\nE macro 2 390 390 391 394\nE gm 13 41 60 98 108\n"
+    "E pd 9 70 106 180 182\nE fold 6 60 90 148 152\nE speech 8 51 75 125 127\n"
+    "E chiptune 8 49 71 118 118\nE terrain 11 82 131 232 232\nE pluck 10 161 167 168 165\n"
+    "E mallet 10 67 114 210 210\nF delay 20\nF reverb 81\nF chorus 60\nF drive 23\nF tape 37\n"
+    "F grains 69\nE aux 17 17 17 17 17\nE drone 55 55 55 55 55\nF resonator 60\n"
+    "E wind 20 29 37 51 59\nE rain 57 55 57 72 63\nE surf 22 48 48 48 49\nE fire 42 49 52 51 47\n"
+    "E organism 39 39 39 39 39\nE weather 183 212 217 217 227\nE wavedrum 12 48 64 108 162\n"
+    "F filter 3\nE sampler 5 70 104 136 137\nE blow 5 51 77 141 257\n"
     "M macro 463 322 548 523 525 456 398 224 391 373 440 538 379 352 422 174 474 375 602 582 391 279 253 210\n";
 #define COST_UNKNOWN    50                  /* a module not measured: 5 % (tenths) */
 

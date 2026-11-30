@@ -4921,6 +4921,10 @@ int main(int argc, char **argv)
     for (n = 0; n < 6; n++) {
         unsigned w;
         name = choose(1);
+        if (!strncmp(status, "over:", 5)) {     /* over the budget at the track's voices: do it (the */
+            hr_turn(ENC_TYPE, 1), hr_press(B_OK);   /* table of 2026-11-30 put blow and fm there) */
+            name = slots[S_ENGINE].mem ? slots[S_ENGINE].desc->name : "-";
+        }
         if (!strcmp(name, "aux") || !strcmp(name, "loop") || !strcmp(name, "looper")) {
             n--;                            /* (built-ins playing no notes: an input, the loops) */
             continue;
@@ -4929,7 +4933,7 @@ int main(int argc, char **argv)
         for (w = 0; w < 20 && hr_rms <= 0.005f; w++)   /* a slow one rises (drone: no send helps now) */
             hr_run(100);
         CHECK(slots[S_ENGINE].mem && held_sounding() == 3 && hr_rms > 0.005f,
-              "VOICE swap to %s: %u sounding, rms %.4f", name, held_sounding(), hr_rms);
+              "VOICE swap to %s: %u sounding, rms %.4f (%s)", name, held_sounding(), hr_rms, status);
     }
     while (strcmp(slots[S_ENGINE].desc->name, "polysaw"))
         choose(1);
@@ -6330,7 +6334,7 @@ int main(int argc, char **argv)
                     CHECK(cost_slot(&ms, 4) == 174, "macro model 15 at 4: %u", cost_slot(&ms, 4));
                     CHECK(cost_slot(&ms, 2) == 2 + 172 / 2, "macro model 15 at 2: %u", cost_slot(&ms, 2));
                 }
-                CHECK(cost_engine(tracks[0].slots_[S_ENGINE].desc, 3) == (50 + 94) / 2, "polysaw at 3 notes");   /* COSTS.CFG 2026-11-07 */
+                CHECK(cost_engine(tracks[0].slots_[S_ENGINE].desc, 3) == (44 + 81) / 2, "polysaw at 3 notes");   /* COSTS.CFG 2026-11-30 */
                 mix[X_VOICES] = lim + 1, hr_run(30);
                 CHECK(strstr(status, "%/voice room "), "no room shown: %s", status);
                 mix[X_VOICES] = lim, hr_run(30);
@@ -9078,14 +9082,15 @@ int main(int argc, char **argv)
         unsigned t, k, was4n;
         int was4;
         float was4v[MAX_VALUES];
-        int f = find_file("polysaw", MOD_ENGINE);
-        for (t = 0; t < 3; t++) {           /* three polysaws at 8: 57.6 % by the table */
+        int f = find_file("fm", MOD_ENGINE);   /* (polysaw until the table of 2026-11-30: 161 at 8,
+                                             * four fitted) */
+        for (t = 0; t < 3; t++) {           /* two fms and a polysaw at 8: 65.3 % by the table */
             focus_track = t, track_use(t), mix[X_VOICES] = 8;
-            slots[S_ENGINE].file = f, slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
+            slots[S_ENGINE].file = t < 2 ? f : find_file("polysaw", MOD_ENGINE), slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
         }
         focus_track = 3, track_use(3), ui.focus = ST_VOICE, mix[X_VOICES] = 8;
         slots[S_ENGINE].file = -1, swap_slot(S_ENGINE);
-        pending = f, hr_press(B_OK), hr_run(5);  /* a fourth: 76.8 % */
+        pending = f, hr_press(B_OK), hr_run(5);  /* a fourth: 89.9 %; one voice of it fits */
         CHECK(over_ask && !slots[S_ENGINE].mem && over_room >= 1 && over_room < 8 && strstr(status, "limit "), "over: not asked (%s)", status);
         hr_press(B_NO), hr_run(5);
         CHECK(!over_ask && !slots[S_ENGINE].mem && pending == -2, "over: MENU did not cancel (%s)", status);
@@ -9099,7 +9104,7 @@ int main(int argc, char **argv)
         slots[S_ENGINE].file = -1, swap_slot(S_ENGINE), mix[X_VOICES] = 8;
         pending = f, hr_press(B_OK), hr_run(5), hr_turn(ENC_TYPE, 1), hr_run(5), hr_press(B_OK), hr_run(5);
         CHECK(slots[S_ENGINE].mem && (unsigned)(mix[X_VOICES] + 0.5f) == 8, "over: do it did not load at 8");
-        /* a drone over it (four polysaws at 8, then organism): no voices to give, so no "limit" */
+        /* a drone over it (three fms and a polysaw at 8, then organism): no voices to give, so no "limit" */
         focus_track = 3, track_use(3), mix[X_VOICES] = 8;
         slots[S_ENGINE].file = -1, swap_slot(S_ENGINE);
         slots[S_ENGINE].file = f, slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
