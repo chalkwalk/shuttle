@@ -415,6 +415,8 @@ gcc -O1 -Wall -Wno-unused-function -I"$here/../../app" -o "$out/names_test" "$he
 last 1 "$out/names_test"
 gcc -O2 -Wall -Wno-unused-function -I"$here/../../app" -o "$out/cfgnum_test" "$here/cfgnum_test.c" -lm
 last 1 "$out/cfgnum_test"
+# the cost table: app/COSTS.CFG (tools/bench.py's) and its copy compiled in (app/cost.h)
+last 1 python3 -I "$here/costs_check.py"
 
 # the reverb module (vendored MIT C++, modules/reverb/mi)
 g++ -O2 -w -DTEST -fno-exceptions $SDK -I"$m/reverb/mi" -o "$out/reverb_test" \
