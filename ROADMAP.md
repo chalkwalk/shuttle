@@ -17,9 +17,6 @@ the work stands today is [HANDOFF.md](HANDOFF.md).
 
 ## Later
 
-- **tools/bench.py brought up to date**: it measures every module's cost on the unit, but drives
-  the panel by the old layout (an FX A slot, a FILTER button) through elz_1's `lab.py`; on `hako`'s
-  lab commands and today's grammar it can refresh COSTS.CFG again.
 - **A shared math library for modules**, at the next ABI change: `sinf`, `tanhf`, `expf`, `powf`
   offered once through `mod_host` instead of linked into each module. Smaller modules, one place
   to tune; a rebuild of every module, so it waits for an ABI change anyway.

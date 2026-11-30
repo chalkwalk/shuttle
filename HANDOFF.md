@@ -39,11 +39,28 @@ tools/modbench (84.6k cycles to 70.3k, four notes, L1 emptied), about 20 % less 
 engine's peak, struck again and again: 197-199 to 158-160 tenths of a %; four held notes about
 +14 % of audio over idle). Most of it: plaits' strike filter, which runs on for ever, stops under
 1e-14 (294 dB under the sound); a plain string runs staged (3 %); POLY_PAIRS dropped. The module's
-README has the split. Left: app/COSTS.CFG's pluck row is the old cost (E pluck 7 58 109 198 199),
-so room and the governor think pluck dearer than it is; tools/bench.py, which makes that table,
-no longer drives Shuttle (it loads by the old FILTER gesture and its MIDI notes don't play the
-track): mend it, then measure the table again. Measuring a module on the unit: tools/modbench, built
-and run as work/mb/mb.py did (untracked; the sweep tool stayed in elz_1).
+README has the split.
+
+The cost table measured again (2026-11-30, b86a305): tools/bench.py rewritten on tests/unit/shuttle.py
+(loads by name into T1, 8 voices, USB MIDI on the lab's own port); every E and F row new but macro,
+sampler and weather (bench.py can't set them up as their rows were: the commit says why).
+tests/host/costs_check.py holds app/cost.h's copy equal to COSTS.CFG.
+
+TI's compiler, tried for modules (2026-11-30; scratch in work/ti/, untracked: timod.py builds a module
+with cl6x and TI's linker at the three bases, as elz_1's `make mods` did before ac312a8, mbti.py times
+prebuilt modules in tools/modbench). Both /home/programming/ti-cgt-c6000_8.5.0.LTS and 8.3.15 build all
+46 modules (C++14 is enough; GNU ld crashes on cl6x's objects, so TI's linker), about 30 % smaller.
+modbench, L1 emptied, cycles a block, GCC / TI 8.5 (8.3.15 within a few % of 8.5 everywhere, terrain
+and reverb 8.5's way): TI faster on plaits' poly engines (pluck 70.3k/46.2k, terrain 104.6k/70.8k,
+chiptune 50.6k/41.3k, pd 75.7k/65.3k, fold 60.4k/53.7k), the beds (surf 20.4k/6.8k, fire 12.5k/4.9k,
+rain 14.2k/6.8k, weather 16.7k/8.5k, organism 13.3k/8.0k, drone and wind -22 %) and some effects
+(resonator 22.8k/9.8k, chorus 26.5k/16.0k, reverb 29.9k/20.0k, delay -10 %); slower on our C engines
+shaped for GCC and some effects (polysaw +38 %, wavetable +21 %, fm2 +27 %, fm +61 %, acid +74 %,
+modal +39 %, mallet +41 %, wavedrum +36 %, blow +83 %, drums x2, macro x2.6, drive x2.6, tape x2.4;
+grains even). --opt_for_speed=5 --fp_reassoc=on -mt: under 3 %. The levels agree to the digit but
+speech's (GCC 233966, TI 177466, the computer's GCC 43440: speech isn't deterministic across
+platforms, unexplained). Not done: a `make TI_CGT=` option (a module's compiler chosen per module,
+the faster; the cost table then per build), Shuttle's own code by TI, speech.
 
 Bugs:
 - A latched note the governor drops never returns: a drone track goes silent for good.
