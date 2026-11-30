@@ -88,7 +88,10 @@ hash of the samples, not the level). The Makefile adds -msms when the compiler t
 private tree, work/gcc/ (src: a copy of the shared gcc-15.2.0 with the patch; build: `make -j4
 all-gcc`; inst: links to the shared toolchain with our cc1, cc1plus and driver: `make
 HAKO_GCC=work/gcc/inst`). The shared third_party/tic6x is unchanged, so a normal build is as before.
-Next: the owner rebuilds the toolchain with build-gcc-tic6x.sh (it changes every -O2 build, the app's
+On the unit since 2026-11-30 evening, for the owner's playtest: SHUTTLE.APP from the shared (dp2)
+compiler, the 46 modules from work/gcc/inst with -msms (`make install GMOD=work/modules-sched
+HAKO_GCC=work/gcc/inst`); the cost table is still the old compiler's, so the governor overestimates
+the beds. The TI route is dropped: GCC with the patch is close enough. Next: the owner rebuilds the toolchain with build-gcc-tic6x.sh (it changes every -O2 build, the app's
 and Hako's too); then the host and unit tests, and the cost table again (tools/bench.py). Not reached:
 surf's wash loop runs II 10 in SPLOOP against TI's 8 (the SPLOOP scheduler, greedy, gives up at 8 and 9).
 
