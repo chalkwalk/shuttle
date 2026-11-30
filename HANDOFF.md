@@ -76,6 +76,22 @@ patterns, as c6x-mult.md has for the integer ones; Hako already builds GCC with 
 Scratch: work/ti/loops.py (a loop's cycles a trip from objdump -dl), work/ti/asm/ (TI's listings with
 their pipeline notes).
 
+GCC fixed instead (2026-11-30): hako/toolchain/gcc-c6x-sched.patch (Hako commit 1d7b402, local, not
+pushed; the table at its head). Found on the way: the schedulers before register allocation saw every
+latency as zero (the reservations all name a side, which no insn has yet); with real ones
+(`-mpre-latency`, the patch's default) fm2 -34 %, fm -21 %, resonator -23 %, fold -21 %. `-msms` (GCC's
+swing modulo scheduler, each pipelined loop's values split between the A and B sides, SPLOOP on top
+taking float loops) adds the beds: surf -59 % in all, rain -27 %, weather -23 %, wind -16 %. Every
+module's output bit-identical to stock GCC's (tools/modbench built with -DMODBENCH_HASH: each row a
+hash of the samples, not the level). The Makefile adds -msms when the compiler takes it, with
+-mno-pre-latency for acid and chorus (+5 and +4 % otherwise); pluck stays 1 % slower. Built only in a
+private tree, work/gcc/ (src: a copy of the shared gcc-15.2.0 with the patch; build: `make -j4
+all-gcc`; inst: links to the shared toolchain with our cc1, cc1plus and driver: `make
+HAKO_GCC=work/gcc/inst`). The shared third_party/tic6x is unchanged, so a normal build is as before.
+Next: the owner rebuilds the toolchain with build-gcc-tic6x.sh (it changes every -O2 build, the app's
+and Hako's too); then the host and unit tests, and the cost table again (tools/bench.py). Not reached:
+surf's wash loop runs II 10 in SPLOOP against TI's 8 (the SPLOOP scheduler, greedy, gives up at 8 and 9).
+
 Bugs:
 - A latched note the governor drops never returns: a drone track goes silent for good.
 - NO + a knob, meant to clear that knob's lane, clears the sequence's notes too.

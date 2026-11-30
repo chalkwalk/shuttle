@@ -30,6 +30,7 @@ extern const struct modbench_entry modbench_tab[];     /* mods.S, made by tools/
 static struct {
     uint32_t mean[3], most;
     float level;
+    uint32_t hash;                          /* FNV-1a of every sample out (the first pass) */
     const char *err;
 } res[MAX_MODS];
 static unsigned nmods, done;
@@ -74,6 +75,7 @@ static void bench(unsigned k)
     void *mem;
     unsigned how, b, i;
     double sum2 = 0;
+    res[k].hash = 2166136261u;
     mod_pool_reset(), mod_code_reset();
     shared_block = 0;
     d = mod_load(modbench_tab[k].data, modbench_tab[k].len, &res[k].err);
@@ -115,8 +117,14 @@ static void bench(unsigned k)
             if (how == 1 && c > res[k].most)
                 res[k].most = c;
             if (how == 0)
-                for (i = 0; i < MOD_BLOCK; i++)
+                for (i = 0; i < MOD_BLOCK; i++) {
+                    uint32_t u[2];
+                    unsigned j;
                     sum2 += (double)l[i] * l[i] + (double)r[i] * r[i];
+                    memcpy(&u[0], &l[i], 4), memcpy(&u[1], &r[i], 4);
+                    for (j = 0; j < 2; j++)
+                        res[k].hash = (res[k].hash ^ u[j]) * 16777619u;
+                }
             host_time.pos += 1;
             if (b % 64 == 63)
                 app_service();
@@ -157,8 +165,19 @@ static void show(void)
                     strcat(row, fmt_dec(buf, j < 3 ? res[k].mean[j] : res[k].most, 0));
                 }
         } else {                            /* the level (millionths) and the name */
+#ifdef MODBENCH_HASH                        /* (two builds of a module, compared to the bit) */
+            {
+                static const char hx[] = "0123456789abcdef";
+                unsigned j, n = strlen(row);
+                strcat(row, " H ");
+                for (j = 0, n += 3; j < 8; j++)
+                    row[n + j] = hx[res[k].hash >> (28 - 4 * j) & 15];
+                row[n + 8] = 0;
+            }
+#else
             strcat(row, " L ");
             strcat(row, fmt_dec(buf, (uint32_t)(res[k].level * 1e6f), 0));
+#endif
             strcat(row, " ");
             strncat(row, modbench_tab[k].name, 12);
         }

@@ -123,6 +123,15 @@ GMOD_OPT_chorus := -O3 -funroll-loops
 GMOD_OPT_grains := -O3 -funroll-loops
 GMOD_OPT_drums := -O3 -funroll-loops -fno-tree-vectorize
 GMOD_OPT_drone := -O2 -funroll-loops
+# hako/toolchain/gcc-c6x-sched.patch, where the compiler has it: -msms pipelines loops (surf
+# -59 %, wind -16 % on top of the patch's default real latencies). acid and chorus run 5 and 4 %
+# slower with those latencies, so not for them (pluck is 1 % slower either way). Measured on the
+# unit 2026-11-30, output bit-identical.
+ifneq ($(shell $(GCC6X) -msms -E -x c /dev/null 2>/dev/null && echo y),)
+GMOD_CFLAGS += -msms
+GMOD_OPT_acid += -mno-pre-latency
+GMOD_OPT_chorus += -mno-pre-latency
+endif
 # tools/sweep.py builds them elsewhere with flags of its own, last so they win
 GMOD ?= work/modules
 GMOD_EXTRA ?=
