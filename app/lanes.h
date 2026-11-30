@@ -146,6 +146,10 @@ static int lane_no_turn(unsigned s, unsigned i)
     if (l < 0)
         return tgt(s, i) == lane_no_g;      /* (a turn is several detents: the rest leave it too) */
     lane_no_g = tgt(s, i);
+    if (rec_wiping == t + 1) {              /* the NO was for the lane: what its wipe took comes back */
+        rec_verb(t, MOD_REC_RESTORE), rec_wiping = 0;
+        ui.no_used = 1;
+    }
     snprintf(what, sizeof what, "T%u knob moves", t + 1);
     bk_slot(t, s, what);
     lane_clear(&trk->lanes_, (unsigned)l), lane_rt_clear(trk, (unsigned)l);

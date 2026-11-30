@@ -918,7 +918,8 @@ struct track {
     uint8_t gated;                          /* its notes held back (a mute; with a fade, once faded out) */
     uint8_t live_open;                      /* muted, a live key went through: its level up again (fade) */
     uint8_t gov_cap;                        /* the governor's voice limit under load (0: none; cost.h) */
-    uint32_t gov_at;                        /* the block it was set or last raised */
+    uint32_t gov_at;                        /* the block it was set or last raised, or a note cut */
+    uint8_t gov_park_[16];                  /* notes the governor ended, still held (bit n): they come back */
     int pgm_sent;                            /* the Program Change sent last (0: none, or a new song) */
     uint8_t out_on_[128];                    /* the notes it has on, USB MIDI out */
     uint8_t sounding_[128];                  /* notes the voice is playing, for the screen */
@@ -1609,8 +1610,10 @@ static void route(uint8_t st, uint8_t d1, uint8_t d2)
         out_send(st, d1, d2);               /* what the voice plays, out too */
     if (mix[X_LOCAL] < 0.5f && (type == 0x80 || type == 0x90))
         return;                             /* local off: the notes only out */
-    if (type == 0x90 || type == 0x80)       /* kept with no engine too: the next one plays them */
+    if (type == 0x90 || type == 0x80) {     /* kept with no engine too: the next one plays them */
         sound_vel[d1 & 127] = type == 0x90 ? d2 : 0;
+        trk->gov_park_[(d1 & 127) >> 3] &= (uint8_t)~(1u << (d1 & 7));    /* played again, or let go */
+    }
     if (!e->mem || spread_hold(st, d1, d2))
         return;
     route_voice(st, d1, d2);

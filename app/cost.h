@@ -338,6 +338,8 @@ static void governor(void)
                 IN_SLOT(S_ENGINE, e->desc->note_off(vmem[v], (unsigned)note));
         }
     }
+    trk->gov_park_[note >> 3] |= (uint8_t)(1u << (note & 7));
+    trk->gov_at = blk_n;
     if (best != focus_track && held > 1 && !(slots[S_ENGINE].desc->flags & MOD_F_MONO)) {
         trk->gov_cap = (uint8_t)(held - 1 < voice_lim() ? held - 1 : voice_lim());
         trk->gov_at = blk_n;
@@ -350,16 +352,31 @@ static void governor(void)
 }
 
 /* Each block: a voice limit the governor lowered comes back one voice every GOV_BACK without
- * another cut on that track */
+ * another cut on that track, and with it one note it ended that is still held: a latched drone
+ * has no next note to take its place, so it went silent for good (the user, 2026-11-30). */
 static void gov_back(void)
 {
-    unsigned t;
-    for (t = 0; t < NTRACKS; t++)
-        if (tracks[t].gov_cap && blk_n - tracks[t].gov_at > GOV_BACK) {
-            tracks[t].gov_at = blk_n;
-            if (++tracks[t].gov_cap >= VOICES_MAX)
-                tracks[t].gov_cap = 0;
+    unsigned t, n;
+    for (t = 0; t < NTRACKS; t++) {
+        struct track *q = &tracks[t];
+        if (blk_n - q->gov_at <= GOV_BACK)
+            continue;
+        for (n = 0; n < 128 && !(q->gov_park_[n >> 3] >> (n & 7) & 1); n++)
+            ;
+        if (!q->gov_cap && n == 128)
+            continue;
+        q->gov_at = blk_n;
+        if (q->gov_cap && ++q->gov_cap >= VOICES_MAX)
+            q->gov_cap = 0;
+        if (n < 128) {
+            q->gov_park_[n >> 3] &= (uint8_t)~(1u << (n & 7));
+            if (q->sound_vel_[n] && !q->sounding_[n]) {
+                track_use(t);
+                route(0x90, (uint8_t)n, sound_vel[n]);
+                track_use(focus_track);
+            }
         }
+    }
 }
 
 /* Choosing a VOICE or its limit: how many notes the budget leaves it ("room for N"). */

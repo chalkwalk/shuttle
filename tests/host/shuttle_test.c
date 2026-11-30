@@ -6906,6 +6906,23 @@ int main(int argc, char **argv)
                         CHECK(tracks[1].sounding_[50] && tracks[1].sounding_[53] && !tracks[0].sounding_[57],
                               "governor: a one-shot engine's note taken (%s)", status);
                     }
+                    /* a held note with no off coming (a latched drone; the user, 2026-11-30: "it goes
+                     * silent and never returns"): what the governor ended sounds again after 3 s
+                     * without a cut, while what holds it still does; once let go, it stays gone */
+                    tracks[1].gov_cap = 0;
+                    hr_midi_in(0x81, 50, 0), hr_midi_in(0x81, 53, 0), hr_midi_in(0x80, 57, 0), hr_run(100);
+                    hr_midi_in(0x91, 50, 90), hr_run(400);
+                    ecyc_fix[0] = BLOCK_CYCLES / 100, ecyc_fix[1] = BLOCK_CYCLES * 6 / 10;
+                    audio_late++, hr_run(2);
+                    CHECK(!tracks[1].sounding_[50], "governor: the drone not taken (%s)", status);
+                    memset(ecyc_fix, 0, sizeof ecyc_fix);
+                    hr_run(3100);
+                    CHECK(tracks[1].sounding_[50] && tracks[1].sound_vel_[50] == 90,
+                          "governor: the drone's note did not come back after 3 s (%u)", tracks[1].sound_vel_[50]);
+                    ecyc_fix[1] = BLOCK_CYCLES * 6 / 10, audio_late++, hr_run(2);
+                    memset(ecyc_fix, 0, sizeof ecyc_fix);
+                    hr_midi_in(0x81, 50, 0), hr_run(3100);
+                    CHECK(!tracks[1].sounding_[50], "governor: a note let go came back");
                     /* the limit comes back a voice every 3 s without a cut */
                     tracks[1].gov_cap = 1, tracks[1].gov_at = blk_n;
                     hr_run(3100);
@@ -7251,7 +7268,7 @@ int main(int argc, char **argv)
             CHECK(sq->nvalues == SEQ_RMODE + 1 && slot_is_seq(S_MIDI), "seq: %u values", sq->nvalues);
             {                               /* the one record act (PLAN 2.4), on the record seam */
                 float g0 = mix[X_GRID];
-                unsigned i, n;
+                unsigned i, n, j;
 #define UNTIL(c, ms) for (n = 0; !(c) && n < (ms) / 10; n++) hr_run(10)
                 if (ui.running)
                     play_stop(), hr_run(50);
@@ -7425,6 +7442,24 @@ int main(int argc, char **argv)
                 hr_up(B_NO), hr_run(5);
                 CHECK(rec_state(0) == MOD_RS_IDLE && !strstr(status, "cleared") && sq->value[SEQ_LEN] == 4,
                       "wipe+REC ends the take, no clear: %u '%s' %g", rec_state(0), status, sq->value[SEQ_LEN]);
+                /* NO held + a knob, dubbing: that knob's lane cleared, and the notes the NO's wipe
+                 * passed meanwhile come back (the user, 2026-11-30: it cleared the notes too) */
+                hr_press(B_REC), hr_run(5);
+                CHECK(rec_state(0) == MOD_RS_DUBBING, "NO + a knob: dubbing (%u)", rec_state(0));
+                for (i = j = 0; i < 4; i++)
+                    j += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
+                lane_clear(&trk->lanes_, 0), trk->lanes_.tgt[0] = (uint16_t)tgt(S_ENGINE, 0), trk->lanes_.v[0][0] = 10;
+                hr_down(B_NO), hr_run(1500);
+                for (i = n = 0; i < 4; i++)
+                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
+                CHECK(rec_wiping == 1 && j && n < j, "NO held dubbing: no wipe (%u notes of %u; %s)", n, j, status);
+                CHECK(lane_no_turn(S_ENGINE, 0) && !trk->lanes_.tgt[0], "NO + a knob dubbing: the lane kept");
+                hr_up(B_NO), hr_run(5);
+                for (i = n = 0; i < 4; i++)
+                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
+                CHECK(n == j && !rec_wiping && rec_state(0) == MOD_RS_DUBBING, "NO + a knob dubbing: %u notes of %u left, "
+                      "wiping %u, state %u (%s)", n, j, rec_wiping, rec_state(0), status);
+                hr_press(B_REC), hr_run(5);
                 play_stop(), hr_run(50);
                 /* Live keys through a mute on a track with seq: seq silent, live key heard */
                 tracks[0].live_mute = 1, mute_apply(0);
