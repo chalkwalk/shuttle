@@ -743,10 +743,22 @@ static void midi_in(void *mem, unsigned st, unsigned d1, unsigned d2)
 }
 
 /* what 0: the step playing, -1 none */
+/* 0: the step playing; on a step of two beats or more (a 1-step 4/1 seq in a polymeter can't
+ * be timed by its step alone: the user, 2026-11-30), 1: the beat within it, 2: its beats */
 static int pos(void *mem, unsigned what)
 {
     const struct state *s = mem;
-    return what || !s->running ? -1 : s->step;
+    unsigned tps = step_ticks(s), in;
+    if (!s->running || s->step < 0 || what > 2)
+        return -1;
+    if (!what)
+        return s->step;
+    if (tps < 48)
+        return -1;
+    if (what == 2)
+        return (int)(tps / 24);
+    in = s->ext && s->host->time ? s->host->time->pos % tps : s->ticks;
+    return (int)(in / 24);
 }
 
 /* The record seam (module.h, MOD_REC_...): the host's verb; the state after it. */

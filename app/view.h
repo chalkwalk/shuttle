@@ -391,6 +391,8 @@ static void view_seq(struct shuttle_view *v, const struct slot *sl)
     v->params = p, v->values = val, v->nparams = n, v->label = seq_label, v->view = VIEW_SEQ;
     v->seq = sl->value + SEQ_STEP, v->seq_len = len, v->seq_cur = cur, v->seq_edit = sl->param_page == 2;
     v->seq_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
+    v->seq_beat = v->seq_pos >= 0 ? sl->desc->pos(sl->mem, 1) : -1;
+    v->seq_beats = v->seq_beat >= 0 ? sl->desc->pos(sl->mem, 2) : 0;
     v->seq_label = sl->desc->label;
 }
 

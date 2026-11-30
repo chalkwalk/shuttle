@@ -236,6 +236,21 @@ int main(void)
         CHECK(!strcmp(d->label(param("rate"), -2), "1/1") && !strcmp(d->label(param("rate"), 0), "1/4")
               && !strcmp(d->label(param("rate"), -4), "4/1"), "rate words");
     }
+    {                                       /* a long step's beats (pos 1, of pos 2): a 1-step 4/1 seq
+                                             * in a polymeter can be timed (the user, 2026-11-30) */
+        fresh();
+        set("rate", -4), set("length", 1);
+        run(1);
+        CHECK(d->pos(mem, 0) == 0 && d->pos(mem, 1) == 0 && d->pos(mem, 2) == 16, "4/1: step %d beat %d of %d",
+              d->pos(mem, 0), d->pos(mem, 1), d->pos(mem, 2));
+        run(24 * 5);
+        CHECK(d->pos(mem, 1) == 5, "4/1: beat %d after five beats", d->pos(mem, 1));
+        run(24 * 11);
+        CHECK(d->pos(mem, 1) == 0, "4/1: beat %d at the step's next round", d->pos(mem, 1));
+        fresh();                            /* a beat or less a step: nothing to show */
+        run(1);
+        CHECK(d->pos(mem, 1) == -1 && d->pos(mem, 2) == -1, "1/16: beat %d of %d", d->pos(mem, 1), d->pos(mem, 2));
+    }
 
     {                                       /* dub: two keys on one step make a chord; the next */
         unsigned four = param("step 4");    /* time round a key adds to it (it never replaces, D14) */

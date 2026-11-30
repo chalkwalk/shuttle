@@ -148,6 +148,7 @@ struct shuttle_view {
     const float *seq;                       /* VIEW_SEQ: its steps */
     unsigned seq_len, seq_cur, seq_edit;    /* the length, the step being edited, the edit page's up */
     int seq_pos;                            /* the step playing, -1 none */
+    int seq_beat, seq_beats;                /* a long step's beat playing (-1 none), of its beats */
     const char *(*seq_label)(unsigned param, float value);
     unsigned type_param;                    /* a page where TYPE is a knob too (five things on five
                                              * knobs: the EQ's bands, the mixer's tracks): its
@@ -1546,12 +1547,12 @@ static int sc_grid(const struct shuttle_view *v)
             if (sc_too_soon(play_at[r], v->cpu, 47, 359))
                 continue;
             was = atoi(bar);
-            snprintf(sig + n, sizeof sig - n, "|%d", pos);
+            snprintf(sig + n, sizeof sig - n, "|%d.%d", pos, pos >= 0 ? v->seq_beat : -1);
             if (!sc_changed_as(19 + r, 19 + r, sig))
                 continue;
             play_at[r] = FB_CYCLES();
         } else {
-            snprintf(sig + n, sizeof sig - n, "|%d", pos);
+            snprintf(sig + n, sizeof sig - n, "|%d.%d", pos, pos >= 0 ? v->seq_beat : -1);
             if (!sc_changed_as(19 + r, SC_GRID_FULL, sig))
                 continue;
         }
@@ -1565,6 +1566,13 @@ static int sc_grid(const struct shuttle_view *v)
                 continue;
             snprintf(s, sizeof s, "%s", kind == 1 ? "." : v->seq_label ? v->seq_label(8 + i, v->seq[i]) : "?");
             fb_text_centre(x + 28, y + 6, s, kind == 1 ? S_DIM : b & 512 ? S_AMBER : S_TEXT, FB_CLEAR, 1);
+            if ((int)i == v->seq_pos && v->seq_beat >= 0 && v->seq_beats > 1) {
+                /* a long step's beats along its foot, those played lit: where in it the song is */
+                int b2, w = 52 / v->seq_beats;
+                for (b2 = 0; b2 < v->seq_beats; b2++)
+                    fb_rect(x + 2 + (52 - w * v->seq_beats) / 2 + w * b2, y + 18, w > 2 ? w - 1 : w, 2,
+                            b2 <= v->seq_beat ? S_CYAN : S_DIM);
+            }
             if (v->seq_edit && i == v->seq_cur)
                 fb_frame(x, y, 56, 21, S_CYAN);
         }
