@@ -112,6 +112,10 @@ int main(int argc, char **argv)
         CHECK(!strcmp(sc_col_name(s, sizeof s, "kick start", 44), "start"), "col name: '%s', not start", s);
         CHECK(!strcmp(sc_col_name(s, sizeof s, "level", 44), "level"), "col name: '%s', not level", s);
         CHECK(fb_text_width(sc_col_name(s, sizeof s, "snare noise", 44), 1) <= 44, "col name '%s' too wide", s);
+        /* and a pick page's knobs: "metal e" said nothing (the user, 2026-11-30) */
+        CHECK(!strcmp(sc_knob_word("metal end", 1, 7), "end"), "knob on a pick page: '%s'", sc_knob_word("metal end", 1, 7));
+        CHECK(!strcmp(sc_knob_word("metal end", 0, 7), "metal end"), "knob elsewhere: '%s'", sc_knob_word("metal end", 0, 7));
+        CHECK(!strcmp(sc_knob_word("ratio 1", 1, 7), "ratio 1"), "a name that fits: '%s'", sc_knob_word("ratio 1", 1, 7));
     }
     {                                       /* fb_line ends at its end, every slope (it once ran on
                                              * forever from 190,165 to 194,167: the EQ's curve) */

@@ -1329,6 +1329,14 @@ static int sc_laned(const struct shuttle_view *v, unsigned i)
 
 /* One knob in its cell: parameter i of the view at x, cw wide (narrow: the EQ's five). k: the
  * cell's moving part to remember, or -1. */
+/* A knob's name over its ring, in max letters: on a pick page, where encoder 1 and the table name
+ * the choice, a name too long goes from its last word ("metal end": "end", not "metal e") */
+static const char *sc_knob_word(const char *nm, int pick, int max)
+{
+    const char *sp = strrchr(nm, ' ');
+    return pick && (int)strlen(nm) > max && sp && sp[1] ? sp + 1 : nm;
+}
+
 /* half: 0 the cell, its number and name; 1 the ring, the value, the unit (about 0.15 ms each). */
 static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, const char *num, int narrow, int k, int half)
 {
@@ -1349,6 +1357,7 @@ static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, con
         if (nm[0] == 'e' && nm[1] == '.' && nm[2] && v->page_title && !strcmp(v->page_title, "env"))
             nm += 2;                        /* on the page named env, "e.pick" is "pick" (the review,
                                              * 2026-11-11: e.time, e.pitch said nothing) */
+        nm = sc_knob_word(nm, v->pick != 0, (narrow ? 6 : 7) - m);
         snprintf(s, sizeof s, "%s%.*s", m ? "~" : "", (narrow ? 6 : 7) - m, nm);
         fb_text_centre(mid, 239, s, m ? S_AMBER : S_MUTED, FB_CLEAR, 1);
         if (sc_laned(v, i))
