@@ -62,6 +62,20 @@ speech's (GCC 233966, TI 177466, the computer's GCC 43440: speech isn't determin
 platforms, unexplained). Not done: a `make TI_CGT=` option (a module's compiler chosen per module,
 the faster; the cost table then per build), Shuttle's own code by TI, speech.
 
+Why TI wins those (2026-11-30): GCC's C6x back end cannot software-pipeline a loop with float
+arithmetic. Its SPLOOP pass (hwloop_optimize, gcc/config/c6x/c6x.cc, under -fmodulo-sched; the
+generic -fmodulo-sched is turned off for this target) must split every multi-cycle instruction into
+issue and shadow, and split_delayed_nonbranch splits only loads and integer multiplies ("We don't
+handle floating point multiplies yet"; addsp/subsp/intsp, type fp4, not at all): one left and the
+loop is given up. TI pipelines them: surf's wash loop 8 cycles a sample (ii = 8, the pole's mpysp +
+addsp), GCC 33; its wave loop 11 against 64. -O3 -funroll-loops: 28 for the wash. Skewed by hand in C
+(work/ti/skew/wash.c: each trip makes sample i+2's generator step, i+1's noise, pole 1 of i, pole 2
+and the output of i-1; the same bits, checked over 1000 blocks): 16. Two ways on: skew the hot loops
+of the beds and pluck so, or teach GCC's split to take fp4 and SFmode mpy4 (real_* twins of the float
+patterns, as c6x-mult.md has for the integer ones; Hako already builds GCC with a patch of ours).
+Scratch: work/ti/loops.py (a loop's cycles a trip from objdump -dl), work/ti/asm/ (TI's listings with
+their pipeline notes).
+
 Bugs:
 - A latched note the governor drops never returns: a drone track goes silent for good.
 - NO + a knob, meant to clear that knob's lane, clears the sequence's notes too.
