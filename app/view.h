@@ -391,6 +391,10 @@ static void view_seq(struct shuttle_view *v, const struct slot *sl)
     v->params = p, v->values = val, v->nparams = n, v->label = seq_label, v->view = VIEW_SEQ;
     v->seq = sl->value + SEQ_STEP, v->seq_len = len, v->seq_cur = cur, v->seq_edit = sl->param_page == 2;
     v->seq_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
+    if (!v->seq_edit && v->seq_pos >= 0 && rec_state((unsigned)(trk - tracks)) >= MOD_RS_RECORDING)
+        v->seq_cur = (unsigned)v->seq_pos / 16 * 16;    /* recording: the page the playhead is on (the
+                                                          * user, 2026-11-30); its first step, so the
+                                                          * rows redraw by the page, not by the step */
     v->seq_beat = v->seq_pos >= 0 ? sl->desc->pos(sl->mem, 1) : -1;
     v->seq_beats = v->seq_beat >= 0 ? sl->desc->pos(sl->mem, 2) : 0;
     v->seq_label = sl->desc->label;

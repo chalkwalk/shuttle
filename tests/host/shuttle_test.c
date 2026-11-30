@@ -7459,7 +7459,22 @@ int main(int argc, char **argv)
                     n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
                 CHECK(n == j && !rec_wiping && rec_state(0) == MOD_RS_DUBBING, "NO + a knob dubbing: %u notes of %u left, "
                       "wiping %u, state %u (%s)", n, j, rec_wiping, rec_state(0), status);
-                hr_press(B_REC), hr_run(5);
+                {                           /* recording, the grid's page follows the playhead (the
+                                             * user, 2026-11-30); not recording, it stays on the step edited */
+                    struct shuttle_view gv;
+                    sq->value[SEQ_LEN] = 32, slot_set(S_MIDI, SEQ_LEN, 32);
+                    trk->seq_cur = 2;
+                    UNTIL(sq->desc->pos(sq->mem, 0) >= 20, 3000);
+                    memset(&gv, 0, sizeof gv), view_seq(&gv, sq);
+                    CHECK(gv.seq_pos >= 16 && gv.seq_cur / 16 == 1, "recording: the grid on page %u, the playhead at %d",
+                          gv.seq_cur / 16 + 1, gv.seq_pos);
+                    hr_press(B_REC), hr_run(5), hr_press(B_REC), hr_run(5);     /* (a double tap: off) */
+                    CHECK(rec_state(0) == MOD_RS_IDLE, "page follow: REC off (%u)", rec_state(0));
+                    UNTIL(sq->desc->pos(sq->mem, 0) >= 20, 3000);
+                    memset(&gv, 0, sizeof gv), view_seq(&gv, sq);
+                    CHECK(gv.seq_pos >= 16 && gv.seq_cur == 2, "not recording: the grid at %u, not the step edited", gv.seq_cur);
+                    sq->value[SEQ_LEN] = 4, slot_set(S_MIDI, SEQ_LEN, 4);
+                }
                 play_stop(), hr_run(50);
                 /* Live keys through a mute on a track with seq: seq silent, live key heard */
                 tracks[0].live_mute = 1, mute_apply(0);
