@@ -20,6 +20,13 @@ dated layers, one per stage of the work (JOURNAL.md says why).
 
 ## The owner's findings at the unit (2026-11-30), in work
 
+Done on branch feedback-2026-11-30 (host tests ALL PASS; not yet installed): the drone the governor
+ended comes back; NO + a knob clears only the lane; auto power-off on outside power (a computer's
+USB too) after 8 h; seq's long steps show their beats; recording, the grid follows the playhead;
+pick tables' column names and knob names fit. Stock after Shuttle: fixed in Hako (its branch
+stock-after-apps, its HANDOFF). Measured: drone on the unit (tests/unit/drone_cost.py: the choir about
+twice the partials); the five-track sweep (tests/unit/sweep5.py, results in work/scenarios/sweep5.txt).
+
 Bugs:
 - A latched note the governor drops never returns: a drone track goes silent for good.
 - NO + a knob, meant to clear that knob's lane, clears the sequence's notes too.
