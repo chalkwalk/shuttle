@@ -155,7 +155,9 @@ For the owner (design):
 
 ## Next
 
-0. The compiler: with the owner's go, the shared toolchain rebuilt with gcc-sms.patch (as on
+0. The owner's playtest on the patched compiler (making Iron Comet, 2026-11-30): all seemed okay,
+   seq's sub-steps helped a lot, "feeling better all around". The compiler left as it is for now,
+   to be reviewed again later (the owner). When it is: the shared toolchain rebuilt with gcc-sms.patch (as on
    2026-11-30, the old one kept beside it); then rain and weather tried with regmoves again (with
    the patch: -5 and -1 %), the cost table measured again (tools/bench.py), and the governor and
    over prompt eased (the owner: too cautious now). Then gap (4), conditional moves, if wanted.
