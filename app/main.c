@@ -5975,7 +5975,9 @@ static void shuttle_block(void)
          * counted but cuts nothing: the load stalled the loop on purpose, with the output
          * silenced, and the catch-up after it is a moment's, not the set's (a voice went after
          * each insert loaded at 67 %, 2026-11-05). */
-        int unseen = ui_ev_at && TSCL - ui_ev_at > UI_WAIT_GOV && !busy_void;
+        /* (a knob's wait only: a key's ends with the whole screen drawn, seconds after its own
+         * change under load, and cut a voice for nothing: 8 s after a load at 88 %, 2026-12-01) */
+        int unseen = ui_ev_at && ui_ev_enc && TSCL - ui_ev_at > UI_WAIT_GOV && !busy_void;
         if (((audio_late != late_seen && !busy_void) || starved || panel_starved) && since > 75)
             gov_why = audio_late != late_seen && !busy_void ? 1 : starved ? 2 : 3,
             governor(), since = 0, show_blk = blk_n;   /* (then another 0.5 s before the next) */

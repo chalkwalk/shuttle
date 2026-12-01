@@ -123,7 +123,7 @@ static int32_t ui_room(void)
 #define UI_FLOOR_EVERY  3
 #define UI_PIECE_MIN    (CYCLES_PER_MS / 20)        /* 0.05 ms: the least piece worth a pass (a knob's value) */
 static int ui_floor_pass;                   /* this pass draws on the floor: sc_budget UI_FLOOR */
-static uint32_t ui_floor_blk, ui_floor_n;   /* the last floor's block; floors taken (the lab's peek) */
+static uint32_t ui_floor_blk, ui_floor_n;   /* the last floor's block; floors taken (lab row 11) */
 static int ui_floor(void)
 {
 #ifdef _TMS320C6X
@@ -588,11 +588,15 @@ static void text_global(unsigned part)
         {                                       /* the slowest region (0: nothing to draw); us, ms; short, as the
                                                  * row is cut at 33 and the overruns come last */
             unsigned k, worst = 0;
+            static uint32_t lat_blk, lat_was;   /* ui max: the last 8-16 s's, not since start (a load's
+                                                 * wait at boot read as the panel's, 2026-12-01) */
+            if (blk_n - lat_blk >= 6000)
+                lat_blk = blk_n, lat_was = ui_lat_max, ui_lat_max = 0;
             for (k = 1; k < SCREEN_REGIONS; k++)
                 if (draw_max[k] > draw_max[worst])
                     worst = k;
             snprintf(line, sizeof line, "a%u s%u ui%u/%u q%u ov%u  ", (unsigned)audio_shown, (unsigned)screen_pct,
-                     (unsigned)(ui_lat_n ? ui_lat_sum / ui_lat_n / CYCLES_PER_MS : 0), (unsigned)(ui_lat_max / CYCLES_PER_MS),
+                     (unsigned)(ui_lat_n ? ui_lat_sum / ui_lat_n / CYCLES_PER_MS : 0), (unsigned)((ui_lat_max > lat_was ? ui_lat_max : lat_was) / CYCLES_PER_MS),
                      audio_silences, audio_overrun);   /* q: meant gaps (a disk write), not late */
             con_line(15, line, C_WHITE);
 #ifdef LAB_HOTCOLD
@@ -602,11 +606,12 @@ static void text_global(unsigned part)
             con_line(11, line, C_WHITE);
             if (0)
 #endif
-            snprintf(line, sizeof line, "ld%u w%u r%u %.6s %u=%u+%u+%u v%u    ", (unsigned)(load_all_t / CYCLES_PER_MS),
+            snprintf(line, sizeof line, "ld%u w%u r%u %.6s %u=%u+%u+%u v%u f%u ", (unsigned)(load_all_t / CYCLES_PER_MS),
                      (unsigned)(load_rec_t / (CYCLES_PER_MS / 10)), (unsigned)(load_read_t / (CYCLES_PER_MS / 10)),
                      load_last_name ? load_last_name : "-", (unsigned)(load_last / (CYCLES_PER_MS / 10)),
                      (unsigned)(load_split[0] / (CYCLES_PER_MS / 10)), (unsigned)(load_split[1] / (CYCLES_PER_MS / 10)),
-                     (unsigned)(load_split[2] / (CYCLES_PER_MS / 10)), (unsigned)(load_split[3] / (CYCLES_PER_MS / 10)));
+                     (unsigned)(load_split[2] / (CYCLES_PER_MS / 10)), (unsigned)(load_split[3] / (CYCLES_PER_MS / 10)),
+                     (unsigned)(ui_floor_n % 1000));   /* the floor's passes */
             con_line(11, line, C_WHITE);
             /* the late block's pass and the one before it: slowest part, its and the pass's tenths of
              * a ms; "i" the longest idle call before it, only when there was one (0 in every late seen) */

@@ -7004,14 +7004,25 @@ int main(int argc, char **argv)
                 CHECK(tracks[1].sounding_[53], "governor: again within 0.1 s");
                 hr_run(400);                        /* a control unseen for 0.4 s (the user, 2026-11-22: "the UI
                                                      * is so slow that I can't reasonably use the device"): a voice */
-                ui_ev_at = (TSCL - 2 * UI_WAIT_GOV) | 1, hr_run(2);
+                /* a key's wait is not one: it ends only once the whole screen is drawn, which under
+                 * load is seconds after the key's own change (8 s after a load at 88 %, 2026-12-01) */
+                status[0] = 0, ui_ev_enc = 0, ui_ev_at = (TSCL - 2 * UI_WAIT_GOV) | 1, hr_run(2);
+                CHECK(!strstr(status, "slow panel") && tracks[1].sounding_[53], "governor, a key's wait: %s", status);
+                ui_ev_at = 0, hr_run(400);
+                ui_ev_enc = 1, ui_ev_at = (TSCL - 2 * UI_WAIT_GOV) | 1, hr_run(2);
                 CHECK(!strncmp(status, "slow panel: T2", 14) && !tracks[1].sounding_[53] && tracks[0].sounding_[57],
                       "governor, a control unseen: %s", status);
                 hr_midi_in(0x91, 53, 100), hr_run(400);
-                ui_ev_at = (TSCL - UI_WAIT_GOV / 4) | 1, hr_run(2);   /* a control just turned: nothing */
+                ui_ev_enc = 1, ui_ev_at = (TSCL - UI_WAIT_GOV / 4) | 1, hr_run(2);   /* a control just turned: nothing */
                 CHECK(tracks[1].sounding_[53], "governor: a control waiting 0.1 s took a voice: %s", status);
                 ui_ev_at = 0;
                 hr_midi_in(0x81, 53, 0), hr_midi_in(0x80, 57, 0), hr_run(100);
+                /* a slow panel with no note to end (five drones at 88 %: drone sounds with no note, so
+                 * the governor found nothing and said nothing, the panel 10.8 s behind, 2026-11-30):
+                 * it says so */
+                status[0] = 0, ui_ev_enc = 1, ui_ev_at = (TSCL - 2 * UI_WAIT_GOV) | 1, hr_run(2);
+                CHECK(strstr(status, "no voice to cut") != 0, "governor, a slow panel and nothing to cut: %s", status);
+                ui_ev_at = 0, hr_run(400);
                 {   /* the governor by cost and by ear (2026-11-23): T2 a higher number but nearly free
                      * per note, T1 the dear one: T1's note goes (it went by number: T2's). */
                     unsigned c;

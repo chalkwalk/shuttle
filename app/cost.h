@@ -324,13 +324,12 @@ static void governor(void)
     }
     if (best == NTRACKS)
         best = fall;
-    if (best == NTRACKS) {                  /* nothing to give (a late block at boot) */
-        track_use(focus_track);
-        return;
-    }
-    track_use(best);
-    held = track_held();
-    if ((note = gov_note()) < 0) {
+    if (best == NTRACKS || (track_use(best), held = track_held(), note = gov_note()) < 0) {
+        /* Nothing to give (a late block at boot; or every sound with no note to end: five drones
+         * and their inserts at 88 % left the panel 10.8 s behind and the governor silent,
+         * 2026-11-30). A slow panel says so: the cost is in what plays on, not in voices. */
+        if (gov_why >= 3)
+            snprintf(status, sizeof status, "slow panel: no voice to cut"), gov_flash = ui.now + UI_RATE;
         track_use(focus_track);
         return;
     }
