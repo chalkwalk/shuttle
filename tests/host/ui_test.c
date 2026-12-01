@@ -315,6 +315,8 @@ int main(void)
      * one held + another: a key group */
     press(TRACKS);
     CHECK(!press(S(1)) && release(S(1)) && a.type == UI_FOCUS && a.k == 1, "TRACKS held + a tap on button 2: focus track 2");
+    CHECK(!press(S(1)) && release(S(1)) && a.type == UI_HALF && a.k == 1, "and tapped again quickly: half select (2026-12-01)");
+    wait(UI_RATE);
     CHECK(!press(S(1)), "button 2 held");
     CHECK(press(S(0)) && a.type == UI_GROUP && a.stage == 1 && a.k == 0 && a.delta == 1, "button 2 held + button 1: a group");
     CHECK(!release(S(0)) && !release(S(1)), "the buttons let go: no mute, no stage, no focus");

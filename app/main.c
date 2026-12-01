@@ -160,7 +160,7 @@ static unsigned stage_bypass_bit(unsigned st)   /* (bit 4 is MIX's: S_MIX is a s
 /* MIX's parameters, Shuttle's own */
 enum { X_MASTER, X_VOICES, X_TEMPO, X_CLOCK, X_KEY, X_MODE, X_METER, X_UNIT, X_SRC, X_VOICE, X_FXA, X_FXB,
        X_L1TO, X_L1AMT, X_L1RATE, X_L1WAVE,
-       X_WHL_TO, X_WHL_AMT, X_PRS_TO, X_PRS_AMT, X_BEND, X_PPQN_IN, X_CLK_OUT, X_PPQN_OUT, X_GLIDE, X_MOUT, X_MOUT_CH, X_LOCAL, X_SEED, X_SWING, X_SWOFF, X_INCH, X_GRID, X_FADE, X_DUCK, X_DKEY, X_DREL, X_DISK, X_MIDI, X_MPE_BEND, X_MPE_Y, X_CLICK, X_PGM, X_USB, X_SPREAD, X_ORDER, X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY, NMIX };
+       X_WHL_TO, X_WHL_AMT, X_PRS_TO, X_PRS_AMT, X_BEND, X_PPQN_IN, X_CLK_OUT, X_PPQN_OUT, X_GLIDE, X_MOUT, X_MOUT_CH, X_LOCAL, X_SEED, X_SWING, X_SWOFF, X_INCH, X_GRID, X_FADE, X_DUCK, X_DKEY, X_DREL, X_DISK, X_MIDI, X_MPE_BEND, X_MPE_Y, X_CLICK, X_PGM, X_USB, X_SPREAD, X_ORDER, X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY, X_KEYS, NMIX };
 /* One LFO a track, one target (PLAN D17, phase 6: the second LFO, the second targets and the four
  * performance controls went; a track held in SET turns its VOICE's page 1 instead, 2.7) */
 #define NLFO            1
@@ -186,6 +186,7 @@ static const uint8_t mix_file[NMIX] = {
     X_SPREAD,                               /* (Shuttle's: SET.CFG) */
     X_ORDER,                                /* (Shuttle's: SET.CFG) */
     X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY,     /* (Shuttle's: SET.CFG) */
+    X_KEYS,                                 /* (Shuttle's: SET.CFG) */
 };
 enum { MOUT_OFF, MOUT_KEYS, MOUT_SOURCE, MOUT_CHAIN };  /* MIX midi out: what USB MIDI out plays */
 enum { LOCAL_OFF, LOCAL_ON, LOCAL_REMOTE };   /* MIX local; remote: the keys only out, MIDI in plays */
@@ -269,6 +270,7 @@ static const struct mod_param mix_params[NMIX] = {
     { "cut tempo", "", 0, 3, 0, MOD_INT },      /* jump, transfer, meet (4 + 4 bars), glide first */
     { "glide", "", 0, 1, 0, MOD_INT },          /* glide first's: 4 or 8 bars */
     { "cut key", "", 0, 1, 0, MOD_INT },        /* ignore, match (the nearest, within +-6) */
+    { "keys", "", 0, 1, 0, MOD_INT },           /* at start: full or half select (ui.half) */
 };
 static const char *const mix_short[NMIX] = {
     [X_L1TO] = "to", [X_L1AMT] = "amount", [X_L1RATE] = "rate", [X_L1WAVE] = "wave",
@@ -312,6 +314,7 @@ static const uint8_t set_list[] = {         /* the set's: the meter, the clock, 
     X_DKEY, X_DREL, X_DISK, X_USB, X_SPREAD, X_ORDER,
     X_CLICK, X_SEED,                        /* (were on the set's MIX page) */
     X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY,     /* (and on SONG's second page while a song is behind) */
+    X_KEYS,
 };
 static unsigned list_pos[2];                /* the line each list is on: the track's (one for all), the set's */
 static const uint8_t mix_map[] = {
@@ -419,6 +422,7 @@ static const char *mix_label(unsigned i, float x)
     case X_CUT_TEMPO: return v < 4 ? (const char *[]){ "jump", "transfer", "meet", "glide" }[v] : 0;
     case X_CUT_BARS: return v ? "8 bars" : "4 bars";
     case X_CUT_KEY: return v ? "match" : "ignore";
+    case X_KEYS:    return v ? "half" : "full";
     case X_CLICK:   return v < 3 ? (const char *[]){ "off", "rec", "on" }[v] : 0;
     case X_CLOCK:   return v < CLK_NSOURCES ? (const char *[]){ "int", "USB", "SYNC" }[v] : 0;
     case X_CLK_OUT: return v < 4 ? outs[v] : 0;
@@ -1397,9 +1401,15 @@ static void src_sync(unsigned t)
 /* The set's key, for the modules (from MIX, at once: a patch's, or nothing playing) */
 static void key_land(void)
 {
-    int r = key_root_of(mix[X_KEY]);
+    static const signed char lydian[7] = { 0, 2, 4, 6, 7, 9, 11 };
+    static const signed char flat_at[7] = { 7, 5, 3, 1, 6, 4, 2 };  /* (modtime.h's mt_scale) */
+    int r = key_root_of(mix[X_KEY]), i, b;
     host_time.key_root = r < 0 ? 0 : (r + decks[deck_on].xpose + 12) % 12, host_time.key_mode = (int32_t)(mix[X_MODE] + 0.5f) - 1;
+    for (i = 0, b = host_time.key_mode + 1; i < 22; i++)    /* half select's white keys: the scale as heard */
+        ui.white_semi[i] = (int8_t)(host_time.key_root + i / 7 * 12 + lydian[i % 7] - (i % 7 && flat_at[i % 7] <= b));
 }
+/* half or full select at start: MIX's "keys" (the gesture changes it till the next start only) */
+static void keys_default(void) { ui.half = mix[X_KEYS] > 0.5f; }
 static struct mod_host host_decks[2][NTRACKS][NSLOTS];   /* each slot's: host_ctx names it (hosts_init); a
                                              * deck's, so a module made behind names its own slot */
 #define hosts           (host_decks[deck_on])
@@ -4920,6 +4930,7 @@ static void shuttle_start(void)
     for (i = X_GLOBAL; i < NMIX; i++)
         mix[i] = mix_params[i].def;
     settings_load();
+    keys_default();
     settings_find();
     if (!set_blk && !msc.mounted)           /* none yet, or the old short one: one block now */
         settings_save();                    /* (the start-up: silent anyway) */

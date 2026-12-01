@@ -108,6 +108,8 @@ enum {
     UI_TRANSPOSE,   /* TRACKS held + UP / DOWN: ui.transpose moved, delta */
     UI_FACE,        /* TRACKS tapped twice on SOUND (latched: once): ui.face flipped */
     UI_FACE_HINT,   /* TRACKS tapped once on SOUND: "TRACKS twice: SET face", nothing changed */
+    UI_HALF,        /* TRACKS + track k tapped twice: half <-> full select (ui.half flipped; the
+                     * first tap was its focus) */
     UI_UNKEEP,      /* NO held + KEEP: throw away (Shuttle: the song its list shows, to the trash) */
     UI_SET,         /* TRACKS held + OK: the set, in (on its first page) or out (B1, the owner
                      * 2026-12-01; the cut back is BACK, "now" is OK alone) */
@@ -152,6 +154,7 @@ static const struct ui_rule ui_grammar[] = {
     { "black keys", "", "any", "tap", "notes", "", "", UI_NOTE_ON },
     { "stage", "TRACKS", "any", "hold + press", "focus that track", "", "", UI_FOCUS },
     { "stage", "TRACKS", "any", "hold + press", "one track held + another: a key group", "", "", UI_GROUP },
+    { "stage", "TRACKS", "any", "double tap", "half select: black keys the grid, white keys the scale (again: full)", "0.4 s", "", UI_HALF },
     { "black keys", "shift:TRACKS", "any", "hold + press", "low five: that track's mute, on the grid", "", "key", UI_MUTE },
     { "black keys", "shift:TRACKS", "any", "double tap", "low five: the mute now", "0.4 s", "key", UI_MUTE },
     { "black keys", "shift:TRACKS", "any", "hold + press", "middle five: a state, on the grid", "", "key", UI_STATE },
@@ -218,6 +221,9 @@ static struct {
     unsigned scene_held, scene_key, scene_turned, scene_now;   /* a high black down (+1) */
     unsigned target_keys;                   /* black keys down as targets (their release is no note) */
     unsigned list_keys;                     /* the app: the song list shows, its white keys are the lists */
+    unsigned half;                          /* half select: the black keys the grid (as with TRACKS
+                                             * held), the white keys white_semi (the key's scale) */
+    int8_t white_semi[22];                  /* the app's: each white key's semitone above the lowest C */
     unsigned last_target;                   /* the last tapped thing that waits, and when (+1): the */
     uint32_t last_tap;                      /* double tap */
     unsigned notes_down;                    /* note keys down (OK latches them) */
@@ -323,7 +329,7 @@ static int ui_key(const struct event *e, struct ui_action *a)
     int white, semi = ui_key_semitone(e->id, &white), n;
     unsigned bit = white < 0 ? 1u << ui_black_of(e->id) : 0;
     if (e->type == EV_KEY_DOWN) {
-        if (white < 0 && (ui_face() == UI_SET_FACE || ui.keep_down)) {  /* a target, not a note */
+        if (white < 0 && (ui_face() == UI_SET_FACE || ui.keep_down || ui.half)) {  /* a target, not a note */
             unsigned b = ui_black_of(e->id), tier = b / 5, k = b % 5;
             int keep = ui.keep_down != 0;
             ui_used();
@@ -364,6 +370,8 @@ static int ui_key(const struct event *e, struct ui_action *a)
                 return 0;                   /* (TRACKS and NO: BACK's pair, no list) */
             return 1;
         }
+        if (white >= 0 && (ui.half || ui_face() == UI_SET_FACE))   /* half, or TRACKS: the scale's degrees */
+            semi = ui.white_semi[white];
         n = UI_LOWEST + 12 * ui.octave + ui.transpose + semi;
         if (n < 1 || n > 127)
             return 0;
@@ -601,7 +609,7 @@ static int ui_up(const struct event *e, struct ui_action *a)
                 ui.stage_pick = 0;
                 if (!tap)
                     return 0;
-                a->type = UI_FOCUS, a->k = (uint8_t)st;
+                a->type = ui_double(80 + (unsigned)st) ? UI_HALF : UI_FOCUS, a->k = (uint8_t)st;
                 return 1;
             }
         } else

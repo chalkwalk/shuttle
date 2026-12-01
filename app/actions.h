@@ -1629,6 +1629,17 @@ static void act(const struct ui_action *a)
     case UI_FACE_HINT:
         snprintf(status, sizeof status, "TRACKS twice: SET face");
         break;
+    case UI_HALF:                           /* (its first tap focused the track) */
+        ui.half = !ui.half;
+        if (ui.half && key_root_of(mix[X_KEY]) < 0) {   /* the scale needs a key: C major, said */
+            mix[X_KEY] = 0, mix[X_MODE] = 1, key_land(), song_edit();
+            snprintf(status, sizeof status, "half: key set to C major");
+        } else if (ui.half)
+            snprintf(status, sizeof status, "half: white keys in %s %s", key_names[host_time.key_root],
+                     mode_names[host_time.key_mode + 1]);
+        else
+            snprintf(status, sizeof status, "full: every key a note");
+        break;
     case UI_FACE:
         if (ui.face == UI_SET_FACE)         /* the set and the SET face: one at a time (set_enter) */
             set_leave();

@@ -818,6 +818,59 @@ static void delay_beats(void)
 /* seq's and melody's step lengths: dotted and triplet values, in order (the owner, 2026-12-01); a
  * song from before has "rate" (-4..5: 4/1 2/1 1/1 1/2 1/4 1/8 1/8T 1/16 1/16T 1/32), turned into
  * "step len" as it loads, in its states too. Loaded on an empty track's SOURCE and taken away. */
+/* Half select (the owner, 2026-12-01): TRACKS + a stage tapped twice half-selects that track, and
+ * again full. Half: the black keys are the grid without TRACKS, the white keys play the key's
+ * scale (D Dorian: D E F ...); single picks keep it. With no key, half sets C major and says so.
+ * MIX's list keeps the default ("keys": full or half, Shuttle's own, SET.CFG). */
+static unsigned white_key(unsigned i);
+static void dbl_pick(unsigned k)
+{
+    hr_down(B_TRACKS);
+    hr_down(stage_btn[k]), hr_up(stage_btn[k]), hr_down(stage_btn[k]), hr_up(stage_btn[k]);
+    hr_up(B_TRACKS), hr_run(2);
+}
+static void half_test(void)
+{
+    float key = mix[X_KEY], mode = mix[X_MODE];
+    unsigned base, was = focus_track, m0;
+    CHECK(X_KEYS >= X_GLOBAL && !strcmp(mix_label(X_KEYS, 0), "full") && !strcmp(mix_label(X_KEYS, 1), "half"),
+          "half: the keys setting");
+    mix[X_KEYS] = 0, keys_default();
+    CHECK(!ui.half, "half: on by default");
+    mix[X_KEY] = KEY_NONE, mix[X_MODE] = 3, key_land(), hr_run(2);
+    dbl_pick(1);
+    CHECK(ui.half && focus_track == 1, "half: TRACKS + a double tap: half %u, T%u", ui.half, focus_track + 1);
+    CHECK(key_root_of(mix[X_KEY]) == 0 && (int)mix[X_MODE] == 1 && strstr(status, "C major"),
+          "half: no key: C major set (key %g mode %g, '%s')", mix[X_KEY], mix[X_MODE], status);
+    mix[X_KEY] = 2, mix[X_MODE] = 3, key_land(), hr_run(2);     /* D Dorian */
+    base = (unsigned)(UI_LOWEST + 12 * ui.octave + ui.transpose);
+    hr_key_down(white_key(0)), hr_key_down(white_key(1)), hr_key_down(white_key(2));
+    CHECK(ui.key_note[white_key(0)] == base + 2 && ui.key_note[white_key(1)] == base + 4 && ui.key_note[white_key(2)] == base + 5,
+          "half: white keys in D Dorian: %u %u %u (base %u)", ui.key_note[white_key(0)], ui.key_note[white_key(1)],
+          ui.key_note[white_key(2)], base);
+    hr_key_up(white_key(0)), hr_key_up(white_key(1)), hr_key_up(white_key(2)), hr_run(2);
+    ui.half = 0;                            /* TRACKS held: the scale too (the owner: as before) */
+    hr_down(B_TRACKS), hr_key_down(white_key(0));
+    CHECK(ui.key_note[white_key(0)] == base + 2, "half: TRACKS held: a white key not in the scale (%u)", ui.key_note[white_key(0)]);
+    hr_key_up(white_key(0)), hr_up(B_TRACKS), hr_run(2);
+    ui.half = 1;
+    m0 = tracks[0].live_mute;
+    tap_black(0), hr_run(2);
+    CHECK(tracks[0].live_mute != m0, "half: a black key alone isn't T1's mute");
+    tap_black(0), hr_run(2);
+    pick(2);
+    CHECK(ui.half && focus_track == 2, "half: a single pick left half");
+    hr_run(500), dbl_pick(2);
+    CHECK(!ui.half && focus_track == 2 && strstr(status, "full"), "half: again: full (half %u, '%s')", ui.half, status);
+    hr_key_down(white_key(1));
+    CHECK(ui.key_note[white_key(1)] == base + 2, "half: full: a white key not its own note (%u)", ui.key_note[white_key(1)]);
+    hr_key_up(white_key(1)), hr_run(2);
+    mix[X_KEYS] = 1, keys_default();
+    CHECK(ui.half, "half: the default half");
+    mix[X_KEYS] = 0, keys_default();
+    mix[X_KEY] = key, mix[X_MODE] = mode, key_land(), pick(was), hr_run(2);
+}
+
 static void step_lens(void)
 {
     static const char *const mods[2] = { "seq", "melody" };
@@ -6476,7 +6529,7 @@ int main(int argc, char **argv)
             CHECK(focus_track == 1 && !key_group && ui.octave == 0, "T2: octave %d, group %x", ui.octave, key_group);
             pick(0);
             CHECK(focus_track == 0 && ui.octave == 1, "T1: its octave back (%d)", ui.octave);
-            pick(0);          /* the focused track's button: only its name (B1) */
+            hr_run(500), pick(0);   /* the focused track's button: only its name (B1; a pause: not half select) */
             CHECK(!set_focus && focus_track == 0 && status[0] == 'T' && status[1] == '1', "the focused one: %d '%s'", set_focus, status);
             set_go();         /* TRACKS + OK: the set, on SONG page 1 */
             CHECK(set_focus && set_stage == 0 && set_paged && focus_track == 0, "the set: %d %u %d", set_focus, set_stage, set_paged);
@@ -6526,7 +6579,7 @@ int main(int argc, char **argv)
                 hr_press(stage_btn[0]), hr_run(5);
                 CHECK(!strcmp(set_page_name[set_page], "song"), "SONG's pages round: %s", set_page_name[set_page]);
             }
-            pick(0);
+            hr_run(500), pick(0);
             CHECK(!set_focus && !set_paged && focus_track == 0, "back from the set: %d %d", set_focus, set_paged);
             ui.octave = 0;
             /* the set and the latched SET face, one at a time (the user, 2026-11-20: in from the SET face
@@ -9766,6 +9819,7 @@ int main(int argc, char **argv)
     save_back_test();
     page_rule_test();
     power_ask_test();
+    half_test();
     lane_scale_test();
     knob_lane_test();
     seq2_app_test();

@@ -152,6 +152,12 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   1-5 the tracks' mutes, 6-10 the states, 11-15 the scenes; the white keys still play), the
   encoders the levels (TYPE track 1, 1-4 tracks 2-5). The stage LEDs show the tracks that sound;
   the focused track's flashes once a second, on 3/4 of it when it sounds, 1/4 when muted or empty.
+- **Half select**: TRACKS held and a track's button **tapped twice** half-selects it; again, full.
+  Half, the black keys are the grid without holding TRACKS (as above) and the white keys play the
+  song's scale (in D Dorian the lowest is D, then E, F, ...); the page stays what you look at, and
+  the black keys' strip stays at the bottom. Picking another track keeps half. With no key, half
+  sets C major and says so. With TRACKS held or latched the white keys play the scale too. MIX's
+  list `keys` sets which you start in (full or half); the gesture lasts until the next start.
 - **Mute**: a track's black key (1-5) with TRACKS held or latched; while playing it waits for the
   grid (it blinks); a double tap: now. A manual mute override shows `MUTE+` or `on+` when it differs from the active
   scene; launching a scene restores the scene's stored mutes, and KEEP + a scene stores what you hear.
