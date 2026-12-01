@@ -290,7 +290,41 @@ int main(void)
         CHECK(d->save(mem, blk, sizeof blk) == 4 + 24, "wipe: the take's RESTORE: %u bytes", d->save(mem, blk, sizeof blk));
     }
 
+    /* KEEP + REC (MOD_REC_KEEP_LAST, as the host's capture): what was played while not recording,
+     * the last phrase (back to a bar with no note, at most 4 bars; 1, 2 or 4) kept as a take. An
+     * empty seq2 takes its length from it, the notes where they fell in the loop; one with notes
+     * gets them dubbed in. RESTORE takes it back; nothing played keeps nothing. */
+    {
+        int st;
+        fresh(mem);
+        st = d->record(mem, MOD_REC_KEEP_LAST);
+        CHECK(!(st & MOD_RS_TAKE) && value[len] == 0, "keep last: nothing played kept something");
+        run(96 * 3);                        /* bar 4 */
+        key(1, 60), run(12), key(0, 60);    /* beat 1 of bar 4, an 8th */
+        run(12);
+        key(1, 64), run(6), key(0, 64);     /* beat 2 */
+        run(96 * 2 - 30);                   /* (a bar with nothing after it) */
+        st = d->record(mem, MOD_REC_KEEP_LAST);
+        CHECK(st & MOD_RS_TAKE && value[len] == 16, "keep last: a bar kept: state %x, length %g", st, value[len]);
+        n = d->save(mem, blk, sizeof blk);
+        CHECK(n == 4 + 12, "keep last: %u bytes", n);
+        CHECK((u16(blk + 4) == 0 && blk[8] == 60 && u16(blk + 6) == 48) || (u16(blk + 10) == 0 && blk[14] == 60),
+              "keep last: C4 at the loop's start (%u key %u len %u)", u16(blk + 4), blk[8], u16(blk + 6));
+        nev = 0;
+        run(100);                           /* past the next bar's start: C4 plays */
+        CHECK(find_on(60, 0) >= 0, "keep last: C4 not played");
+        /* again, played over the loop: dubbed in */
+        run(96 * 2);
+        key(1, 67), run(6), key(0, 67);
+        run(96 * 2);
+        st = d->record(mem, MOD_REC_KEEP_LAST);
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 18 && value[len] == 16, "keep last: the dub (%u bytes, length %g)",
+              d->save(mem, blk, sizeof blk), value[len]);
+        rec(MOD_REC_RESTORE);
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 12, "keep last: RESTORE");
+    }
+
     printf("PASS: seq2: a first take sets the length at its bar's end and keeps timing as played; plays back on time; "
-           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor; wipe (%u checks)\n", checks);
+           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor; wipe; KEEP + REC (%u checks)\n", checks);
     return 0;
 }

@@ -45,6 +45,7 @@ struct note {
     uint8_t key, vel;
 };
 
+#define HIST_N          96                  /* notes remembered for KEEP + REC */
 struct state {
     const struct mod_host *host;
     float p[NP];
@@ -66,6 +67,9 @@ struct state {
     uint8_t on_vel[128];
     uint8_t held[128];                      /* the keys down now (velocity), recording or not */
     uint32_t off_at[128];                   /* a note playing: when it ends (absolute 96ths + 1) */
+    struct { uint32_t on; uint16_t len; uint8_t key, vel; } hist[HIST_N];  /* played, not recording */
+    unsigned hn, hhead;                     /* (a ring: KEEP + REC keeps its last phrase) */
+    uint8_t hopen[128];                     /* a key's entry still sounding (+1) */
 };
 
 static unsigned ip(const struct state *s, unsigned i) { return (unsigned)mod_round(s->p[i]); }
@@ -238,6 +242,16 @@ static void midi_in(void *mem, unsigned st, unsigned d1, unsigned d2)
     emit(s, st, d1, d2);                    /* the keys are heard as played */
     if (d1 < 128 && (type == 0x90 || type == 0x80))
         s->held[d1] = type == 0x90 ? (uint8_t)d2 : 0;
+    if (s->rs < MOD_RS_RECORDING && s->running && d1 < 128) {  /* remembered for KEEP + REC */
+        if (type == 0x90 && d2) {
+            unsigned k = s->hhead;
+            s->hist[k].on = now_u(s), s->hist[k].len = 0, s->hist[k].key = (uint8_t)d1, s->hist[k].vel = (uint8_t)d2;
+            s->hhead = (k + 1) % HIST_N, s->hn += s->hn < HIST_N, s->hopen[d1] = (uint8_t)(k + 1);
+        } else if (s->hopen[d1]) {
+            unsigned k = s->hopen[d1] - 1u, l = now_u(s) - s->hist[k].on;
+            s->hist[k].len = (uint16_t)(l ? (l > 65535 ? 65535 : l) : 1), s->hopen[d1] = 0;
+        }
+    }
     if (s->rs < MOD_RS_RECORDING || d1 > 127)
         return;
     if (type == 0x90 && d2) {
@@ -358,10 +372,49 @@ static void take_begin(struct state *s)
     s->nundo = s->nn, s->take_open = 1, s->take_changed = 0;
 }
 
+/* KEEP + REC: the last phrase played (back to a bar with no note, at most 4 bars; 1, 2 or 4),
+ * a take: an empty seq2 its length from it, else dubbed in; the notes where they fell in the loop */
+static void keep_last(struct state *s)
+{
+    uint32_t bar = bar_u(s), first, last, e, st, L, now = now_u(s);
+    unsigned i, k, bars;
+    if (!s->hn || s->rs >= MOD_RS_RECORDING)
+        return;
+    last = first = s->hist[(s->hhead + HIST_N - 1) % HIST_N].on;
+    for (i = 1; i < s->hn; i++) {
+        uint32_t q = s->hist[(s->hhead + HIST_N - 1 - i) % HIST_N].on;
+        if (q > first || first - q >= bar || last - q >= 4 * bar)
+            break;
+        first = q;
+    }
+    e = (last / bar + 1) * bar;
+    bars = (e - first / bar * bar) / bar;
+    bars = bars <= 1 ? 1 : bars <= 2 ? 2 : 4;
+    while (bars > 1 && bars * bar > MAX_STEPS * U_STEP)
+        bars /= 2;
+    st = e >= bars * bar ? e - bars * bar : 0;
+    take_begin(s);
+    if (!loop_u(s))
+        param_out(s, P_LEN, (float)(bars * bar / U_STEP));
+    L = loop_u(s);
+    for (i = s->hn; i-- > 0; ) {            /* oldest first */
+        k = (s->hhead + HIST_N - 1 - i) % HIST_N;
+        if (s->hist[k].on >= st && s->hist[k].on < e) {
+            uint32_t l = s->hist[k].len ? s->hist[k].len : now - s->hist[k].on;
+            add(s, s->hist[k].on % L, l >= L ? L - 1 : l, s->hist[k].key, s->hist[k].vel);
+        }
+    }
+    for (s->hn = 0, k = 0; k < 128; k++)
+        s->hopen[k] = 0;
+}
+
 static int record(void *mem, unsigned verb)
 {
     struct state *s = mem;
     switch (verb) {
+    case MOD_REC_KEEP_LAST:
+        keep_last(s);
+        break;
     case MOD_REC_ARM:
         if (s->rs == MOD_RS_IDLE)
             s->rs = MOD_RS_ARMED;

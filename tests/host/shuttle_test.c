@@ -2997,6 +2997,21 @@ static void seq2_app_test(void)
         CHECK(rv.roll_n == n0, "seq2: down to - left the note (%u)", rv.roll_n);
         slots[S_MIDI].param_page = 0;
     }
+    {   /* KEEP + REC on seq2 (item 6): what was just played kept by the module, as a take (BACK) */
+        slots[S_MIDI].nvalues = 0, swap_slot(S_MIDI), hr_run(5);   /* a fresh seq2 */
+        play_stop(), hr_run(20);
+        for (i = 0; i < 3; i++)
+            hr_key_down(white_key(7 + 2 * i)), hr_run(60), hr_key_up(white_key(7 + 2 * i)), hr_run(60);
+        hr_run(2500);
+        with(B_KEEP, B_REC), hr_run(5);
+        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+        CHECK(rv.roll_n == 3 && param_named(S_MIDI, "length", 0) >= 16 && strstr(status, "kept"),
+              "seq2: KEEP + REC kept %u notes, length %g ('%s')", rv.roll_n, param_named(S_MIDI, "length", 0), status);
+        hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(5);
+        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+        CHECK(rv.roll_n == 0, "seq2: BACK after KEEP + REC left %u notes", rv.roll_n);
+        play_stop(), hr_run(20);
+    }
     slots[S_MIDI].file = was, slots[S_MIDI].nvalues = 0, swap_slot(S_MIDI), hr_run(5);
 }
 static void knob_lane_test(void)

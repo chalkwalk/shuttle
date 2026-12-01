@@ -1245,7 +1245,14 @@ static void act(const struct ui_action *a)
     case UI_KEEP_LAST:                      /* KEEP + REC: what was just played, kept (notes: the */
         if (rec_k((unsigned)(trk - tracks)) == S_ENGINE)    /* capture; audio: the looper's ring) */
             rec_verb((unsigned)(trk - tracks), MOD_REC_KEEP_LAST);
-        else
+        else if (rec_k((unsigned)(trk - tracks)) == S_MIDI && !slot_is_seq(S_MIDI)) {  /* a module that keeps */
+            unsigned t = (unsigned)(trk - tracks);              /* its own (seq2): BACK's copy first */
+            char what[20];
+            snprintf(what, sizeof what, "T%u's take", t + 1);
+            bk_slot(t, S_MIDI, what);
+            snprintf(status, sizeof status, rec_verb(t, MOD_REC_KEEP_LAST) & MOD_RS_TAKE
+                     ? "T%u: the last bars kept" : "T%u: nothing played to keep", t + 1);
+        } else
             capture_now();
         song_edit(), track_changed((unsigned)(trk - tracks));
         break;
