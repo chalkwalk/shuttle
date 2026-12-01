@@ -284,6 +284,7 @@ static const char *const glide_name[8] = { "off", "beat", "1/2 bar", "bar", "2 b
  * MIDI's and the unit's settings are the set's (PLAN 2.6). Only the view: mix[] and the files
  * are as they were. */
 #define XN              VIEW_NONE
+#define XM              SC_XM               /* MIX's list: the "lanes" line (the knob moves, lanes.h); no value */
 /* Two scopes, each in its own place (the user, 2026-11-03: "confusing to have some mix be
  * track centric and some global"). MIX is the focused track's: what follows the track
  * (track_use swaps it) and what acts on its modules (the LFOs, controls, wheel, pressure).
@@ -301,7 +302,7 @@ enum { X_TLEVEL = NMIX, X_TSEND, X_TSEND2, X_TPAN, X_NAME1, X_NAME2, NMIXV };
  * pages keep what is played: the track's MIX one page, the set's MIX one page. */
 #define XL              (VIEW_NONE - 1)
 static const uint8_t track_list[] = {       /* the track's: its voices, stages, LFO, wiring */
-    X_VOICES, X_BEND, X_SWOFF, X_FADE, X_SRC, X_VOICE, X_FXA, X_DUCK,
+    X_VOICES, X_BEND, X_SWOFF, X_FADE, X_SRC, X_VOICE, X_FXA, X_DUCK, XM,
     X_L1TO, X_L1AMT, X_L1RATE, X_L1WAVE,
     X_INCH, X_MOUT, X_MOUT_CH, X_PGM, X_WHL_TO, X_WHL_AMT, X_PRS_TO, X_PRS_AMT,
 };
@@ -357,7 +358,7 @@ static int mix_cell(unsigned k)
         x = l[p];
     else if (x == XN && k >= 1 && k < 4 && list_page() && p + k < n)
         x = l[p + k];                       /* encoders 2-4: the three lines below (the user, round 2) */
-    return x == XN ? -1 : (int)x;
+    return x == XN || x == XM ? -1 : (int)x;
 }
 /* The page shown is a list (the track's MIX or the set's), and its lines */
 static int list_page(void)
@@ -4584,6 +4585,10 @@ static void turn(unsigned st, unsigned k, int d, unsigned step)
     morph_finish();                         /* a knob: the glide's end, then the change */
     if (mixp) {
         int x = mix_cell(k);
+        if (k == 0 && moves_line()) {       /* the lanes line: encoder 1 picks a lane */
+            moves_turn(d);
+            return;
+        }
         if (x < 0)
             return;
         i = (unsigned)x;

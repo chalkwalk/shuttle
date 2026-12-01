@@ -155,10 +155,34 @@ static void view_list(struct shuttle_view *v)
     if (!list_page())
         return;
     v->list = list_lines(&n, &pos), v->nlist = n, v->list_pos = *pos;
-    for (i = 0; i < 4 * v->npages && i < sizeof m; i++)    /* encoders 2-4: the lines below */
+    for (i = 0; i < 4 * v->npages && i < sizeof m; i++) {  /* encoders 2-4: the lines below */
         m[i] = v->map[i] == XL ? v->list[*pos]
              : i % 4 && v->map[i - i % 4] == XL && *pos + i % 4 < n ? v->list[*pos + i % 4] : v->map[i];
+        m[i] = m[i] == XM ? XN : m[i];      /* (the lanes line: no knob) */
+    }
     v->map = m, v->view = VIEW_LIST;
+    if (!set_paged) {                       /* the track's: its lanes, for the lanes line */
+        uint8_t rows[NLANES];
+        unsigned l;
+        v->mv_n = moves_used(trk, rows), v->mv_sel = moves_sel < v->mv_n ? moves_sel : 0;
+        for (l = 0; l < v->mv_n && l < 4; l++)
+            v->mv_v[l] = trk->lanes_.v[rows[l]], v->mv_names[l] = moves_name(trk, rows[l]);
+        v->mv_npts = 4 * lane_steps(trk);
+        v->mv_x = lane_x(trk) >= 0 ? (int)lane_x(trk) : -1;
+        if (v->list[*pos] == XM)
+            v->view = VIEW_MOVES;
+    }
+}
+/* The lanes view's lab rows 7-10: each lane's knob, the one picked marked */
+static int moves_con(const struct shuttle_view *v, unsigned s, char *line, unsigned size)
+{
+    if (v->view != VIEW_MOVES)
+        return 0;
+    if (s < v->mv_n)
+        snprintf(line, size, "%c%u %-12.12s %-17s", s == v->mv_sel ? '>' : ' ', s + 1, v->mv_names[s], "lane");
+    else
+        snprintf(line, size, "%-33s", s || v->mv_n ? "" : " lanes: none");
+    return 1;
 }
 static void view_tracks(struct shuttle_view *v);
 static void view_cols(struct shuttle_view *v);
@@ -1026,8 +1050,8 @@ text:
     if (parts & 2) {
     for (s = 0; s < 4; s++) {
         int pi = view_param(&v, s);
-        if (src_con(s, line, sizeof line)) {   /* the SOURCE page: its lines from TYPE's on */
-            con_line(7 + s, line, C_WHITE);
+        if (src_con(s, line, sizeof line) || moves_con(&v, s, line, sizeof line)) {   /* the SOURCE page: its */
+            con_line(7 + s, line, C_WHITE);     /* lines from TYPE's on; the lanes view: its lanes */
             continue;
         }
         unsigned i = pi < 0 ? v.nparams : (unsigned)pi;

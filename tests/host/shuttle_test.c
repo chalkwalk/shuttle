@@ -8262,6 +8262,36 @@ int main(int argc, char **argv)
         }
         mix[X_DUCK] = 0, set_paged_show(0), mix_page = was, list_pos[0] = lp, hr_run(5);
     }
+    {   /* The lanes view (the owner, 2026-11-30: "a way to view the lanes, with a graph of the value and
+         * an obvious way to delete it"): MIX's list has a "lanes" line; on it the page shows each
+         * recorded knob as a curve, encoder 1 picks one, NO deletes it, BACK brings it back. */
+        unsigned f = ui.focus, was = mix_page, lp = list_pos[0], i, k;
+        struct lanes keep = trk->lanes_;
+        const struct slot *se = &slots[S_ENGINE];
+        for (i = 0; i < sizeof track_list && track_list[i] != XM; i++)
+            ;
+        CHECK(i < sizeof track_list, "lanes: no line in MIX's list");
+        CHECK(se->mem && se->nvalues >= 2, "lanes: no engine with two knobs");
+        lanes_clear(&trk->lanes_);
+        set_paged_show(0), mix_page = 1, list_pos[0] = i, ui.focus = S_MIX, list_scroll(0), hr_run(5);
+        CHECK(strstr(status, "lanes: none"), "lanes: none recorded said %s", status);
+        trk->lanes_.tgt[0] = (uint16_t)tgt(S_ENGINE, 0), trk->lanes_.tgt[2] = (uint16_t)tgt(S_ENGINE, 1);
+        for (k = 0; k < 64; k++)
+            trk->lanes_.v[0][k] = (uint8_t)(4 * k), trk->lanes_.v[2][k] = (uint8_t)(254 - 4 * k);
+        list_scroll(0), hr_run(100);
+        CHECK(strstr(status, "lanes: 2"), "lanes: two said %s", status);
+        CHECK(strstr(con_want[7], ">") && strstr(con_want[7], se->desc->params[0].name)
+              && strstr(con_want[8], se->desc->params[1].name), "lanes: the rows %s | %s", con_want[7], con_want[8]);
+        hr_turn(ENC_1, 1), hr_run(100);
+        CHECK(strstr(con_want[8], ">") && strstr(status, se->desc->params[1].name), "lanes: encoder 1 picked %s (%s)",
+              con_want[8], status);
+        hr_press(B_NO), hr_run(5);
+        CHECK(!trk->lanes_.tgt[2] && trk->lanes_.tgt[0], "lanes: NO deleted %u, %u", trk->lanes_.tgt[0], trk->lanes_.tgt[2]);
+        hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(5);
+        CHECK(trk->lanes_.tgt[2] == tgt(S_ENGINE, 1) && trk->lanes_.v[2][1] == 250, "lanes: BACK brought back %u",
+              trk->lanes_.tgt[2]);
+        trk->lanes_ = keep, ui.focus = f, set_paged_show(0), mix_page = was, list_pos[0] = lp, status[0] = 0, hr_run(5);
+    }
     {   /* the latch stays out of a take: a latched key recorded as held for ever, one acid note
          * round the loop (the user, 2026-11-08); playing keeps it (keys play along) */
         int f0 = slots[S_MIDI].file;

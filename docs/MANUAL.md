@@ -93,7 +93,9 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   last turn, then it glides back to the moves. **NO held + turn** that knob: its moves cleared (BACK
   brings them back). They live in the state (KEEP keeps them, a recall brings its own) and in the
   song; a new module in that slot drops its moves (BACK brings both back). On a looper or a
-  generator a turn while recording says `knob moves: seq only`.
+  generator a turn while recording says `knob moves: seq only`. **To see them**: MIX's list, the
+  `lanes` line: each knob with moves is a curve, seq's playhead under them; encoder 1 picks one, **NO**
+  deletes it (BACK brings it back).
 - **REC's LED**: lit, armed; playing, it lights on every beat and is dark for the rest of it: a
   short flash plays, about half the beat dubs, most of the beat records or replaces.
 - **Take it back**: TRACKS + NO (BACK) drops the last take; again, it comes back.
@@ -151,7 +153,7 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   TYPE moves the line, encoder 1 sets it and 2-4 the three below (numbered on the screen), the status line reads `i/n name: value`. A track's list:
   `voices` (a mono engine runs as 1-8 instances; a poly one plays no more than that), `bend`, its
   `swing` offset, `fade` (a mute fades over it), the stage levels (`src vel`, `voice`, `ins wet`,
-  `duck`), the **LFO** (`LFO to`, `amt`, `rate`, `wave`), the MIDI wiring (`in ch`, `midi out`,
+  `duck`), `lanes` (the knob moves, above), the **LFO** (`LFO to`, `amt`, `rate`, `wave`), the MIDI wiring (`in ch`, `midi out`,
   `out ch`, `program`) and the wheel and pressure (`wheel to`, `wheel amt`, `press to`, `press amt`).
 - **Aim the LFO**: turn the knob you want it on, then the list's `LFO to`: the first turn up from
   `none` offers that knob. `rate` is synced (64 bars to 1/16, triplets) or free; `wave` sine, tri,

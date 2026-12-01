@@ -48,7 +48,8 @@ static unsigned sc_pal;                     /* 1: the background view's, as last
 #define S_BAR_OVER      SC(200, 16, 16)
 
 enum { VIEW_EMPTY, VIEW_EUCLID, VIEW_KEYS, VIEW_FX, VIEW_MIX, VIEW_SEQ, VIEW_SETUP, VIEW_GRID, VIEW_MASTER, VIEW_LIST, VIEW_SOURCE,
-       VIEW_LANES, VIEW_SONGS };
+       VIEW_LANES, VIEW_SONGS, VIEW_MOVES };
+#define SC_XM           0xFE                /* VIEW_LIST: the "lanes" line (no value of its own) */
 
 struct track_col {                          /* a column of the track scope's screen */
     const char *name;                       /* its VOICE, "midi", or "-": empty */
@@ -126,6 +127,10 @@ struct shuttle_view {
     int view;
     float euclid[7];                        /* mode, rhy steps, beats, offset, pat steps, beats, offset */
     int euclid_pos[2];                      /* the rhythm's step and the pattern's, -1 none */
+    const uint8_t *mv_v[4];                 /* VIEW_MOVES (the knob moves, app/lanes.h): each lane's points, */
+    const char *mv_names[4];                /* its knob's name; */
+    unsigned mv_n, mv_npts, mv_sel;         /* how many (also on VIEW_LIST's line), points a loop, the one picked; */
+    int mv_x;                               /* the point playing, -1 none */
     float lanes[5][4];                      /* VIEW_LANES (lanes): each lane's steps, beats, offset, note */
     int lanes_pos[5];                       /* the step each is on, -1 none (stopped) */
     unsigned lanes_lit;                     /* the lane chosen (5: all) */
@@ -630,6 +635,33 @@ static void sc_lane_row(const struct shuttle_view *v, int l)
     }
 }
 
+/* The lanes view's rows (VIEW_MOVES): a name, then the curve from x 64 to the edge, 14 px high */
+#define MV_X0           64
+#define MV_W            172
+#define MV_H            14
+#define MV_Y(i)         (130 + 17 * (int)(i))
+static int sc_move_marks(const struct shuttle_view *v)
+{
+    static int shown = -1;
+    char sig[16];
+    int x = v->mv_x >= 0 && v->mv_npts ? MV_X0 + (int)((unsigned)v->mv_x * MV_W / v->mv_npts) : -1;
+    unsigned i;
+    if (!sc_sig[10][0])                     /* the rows drawn afresh: no mark on them yet */
+        shown = -1;
+    x = x < 0 ? -1 : x / 3 * 3;             /* (3 px a move: fewer redraws) */
+    snprintf(sig, sizeof sig, "M%d", x);
+    if (!sc_changed(10, sig))
+        return 0;
+    for (i = 0; i < v->mv_n && i < 4; i++) {
+        if (shown >= 0)
+            fb_rect(shown - 1, MV_Y(i) + MV_H + 2, 3, 2, S_BG);
+        if (x >= 0)
+            fb_rect(x - 1, MV_Y(i) + MV_H + 2, 3, 2, S_AMBER);
+    }
+    shown = x;
+    return 1;
+}
+
 static int sc_ring_marks(const struct shuttle_view *v)
 {
     static int shown[2] = { -1, -1 };
@@ -640,6 +672,14 @@ static int sc_ring_marks(const struct shuttle_view *v)
         if (sc_sig[10][0] && sc_too_soon(at, v->cpu, 43, 347))
             return 0;
         if (!sc_lane_marks(v))
+            return 0;
+        at = FB_CYCLES();
+        return 1;
+    }
+    if (v->view == VIEW_MOVES && !v->pending) {
+        if (sc_sig[10][0] && sc_too_soon(at, v->cpu, 43, 347))
+            return 0;
+        if (!sc_move_marks(v))
             return 0;
         at = FB_CYCLES();
         return 1;
@@ -755,8 +795,16 @@ static int sc_stage(const struct shuttle_view *v)
         if (v->view == VIEW_MIX)
             snprintf(b + strlen(b), sizeof b - strlen(b), "|%.8s|%.8s", v->send_fx[0] ? v->send_fx[0] : "-",
                      v->send_fx[1] ? v->send_fx[1] : "-");
+        if (v->view == VIEW_MOVES) {        /* the lanes: which, the one picked, their points */
+            uint32_t h = 2166136261u;
+            unsigned l, k;
+            for (l = 0; l < v->mv_n && l < 4; l++)
+                for (k = 0, h ^= (uint32_t)(uintptr_t)v->mv_names[l]; k < v->mv_npts; k++)
+                    h = (h ^ v->mv_v[l][k]) * 16777619u;
+            snprintf(b + strlen(b), sizeof b - strlen(b), "|M%u,%u,%u,%08x", v->mv_n, v->mv_sel, v->mv_npts, (unsigned)h);
+        }
         if (v->view == VIEW_LIST)           /* the line it is on and its value: the lines again */
-            snprintf(b + strlen(b), sizeof b - strlen(b), "|L%u,%g", v->list_pos, v->values[v->list[v->list_pos]]);
+            snprintf(b + strlen(b), sizeof b - strlen(b), "|L%u,%g,%u", v->list_pos, v->values[v->list[v->list_pos]], v->mv_n);
         if (v->view == VIEW_SOURCE || v->view == VIEW_SONGS) {   /* the line it is on and every */
             uint32_t h = 2166136261u;       /* line's words, hashed (the songs': names too) */
             const char *c;
@@ -950,6 +998,15 @@ static int sc_body(const struct shuttle_view *v)
         for (i = first; i < v->nlist && i < first + 6; i++) {
             int y = 112 + 14 * (int)(i - first);
             unsigned c = i >= v->list_pos && i < v->list_pos + 4 ? S_TEXT : S_DIM;   /* encoders 1-4's */
+            if (v->list[i] == SC_XM) {      /* the lanes line: how many, no knob of its own */
+                if (v->mv_n)
+                    snprintf(s, sizeof s, "%u", v->mv_n);
+                else
+                    snprintf(s, sizeof s, "none");
+                fb_text(10, y, "lanes", S_DIM, FB_CLEAR, 1);
+                fb_text(150, y, s, S_DIM, FB_CLEAR, 1);
+                continue;
+            }
             sc_value_text(s, sizeof s, v, v->list[i], 0);
             if (c == S_TEXT) {
                 char e[2] = { (char)('1' + i - v->list_pos), 0 };
@@ -961,6 +1018,32 @@ static int sc_body(const struct shuttle_view *v)
         fb_text(6, 198, "TYPE: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
         break;
     }
+    case VIEW_MOVES:                        /* the lanes line: each lane a curve (its playhead: the marks) */
+        if (!v->mv_n) {
+            fb_text(6, 116, "lanes: none on this track", S_TEXT, FB_CLEAR, 1);
+            fb_text(6, 140, "on a seq track, turn a knob", S_MUTED, FB_CLEAR, 1);
+            fb_text(6, 156, "while REC records: a lane", S_MUTED, FB_CLEAR, 1);
+            break;
+        }
+        fb_text(6, 112, "lanes", S_TEXT, FB_CLEAR, 1);
+        for (i = 0; i < v->mv_n && i < 4; i++) {
+            int y = MV_Y(i), x;
+            unsigned lit = i == v->mv_sel, c = lit ? S_TEXT : S_MUTED;
+            char nm[8];
+            snprintf(nm, sizeof nm, "%s", v->mv_names[i] ? v->mv_names[i] : "?");
+            if (lit)
+                fb_text(1, y + 1, ">", S_TEXT, FB_CLEAR, 1);
+            fb_text(9, y + 1, nm, c, FB_CLEAR, 1);
+            fb_rect(MV_X0, y + MV_H + 1, MV_W, 1, S_DIM);    /* the floor, the playhead under it */
+            for (x = 0; x < MV_W && v->mv_npts; x++) {
+                unsigned pt = (unsigned)x * v->mv_npts / MV_W, u = v->mv_v[i][pt];
+                if (u <= 254)
+                    fb_rect(MV_X0 + x, y + MV_H - (int)(u * (MV_H - 2) / 254) - 1, 1, 2, lit ? S_AMBER : S_MUTED);
+            }
+        }
+        fb_text(6, 198, "1: pick  NO: delete  BACK: undo", S_MUTED, FB_CLEAR, 1);
+        sc_sig[10][0] = 0;                  /* the playhead again, on the rows drawn afresh */
+        break;
     case VIEW_SOURCE:                       /* a sample module's SOURCE page: six lines, as the list */
     {
         unsigned first = v->list_pos < 2 ? 0 : v->list_pos - 2;

@@ -411,6 +411,40 @@ int main(int argc, char **argv)
         flush_all();
     }
 
+    {                                       /* the lanes view (MIX's lanes line, app/lanes.h): a curve a
+                                             * lane, the one picked amber; the playhead a mark under
+                                             * them that moves, and leaves the screen as a fresh one */
+        static uint8_t pts[2][256];
+        static uint16_t inc[W * H];
+        struct shuttle_view mv = v;
+        unsigned r, k, amb = 0, mark = 0;
+        for (r = 0; r < 64; r++)
+            pts[0][r] = (uint8_t)(4 * r), pts[1][r] = (uint8_t)(254 - 4 * r);
+        mv.view = VIEW_MOVES, mv.pending = 0, mv.map = 0, mv.params = saw_p, mv.values = saw_v, mv.nparams = 4;
+        mv.mv_n = 2, mv.mv_sel = 0, mv.mv_npts = 64, mv.mv_x = 10;
+        mv.mv_v[0] = pts[0], mv.mv_v[1] = pts[1], mv.mv_names[0] = "cutoff", mv.mv_names[1] = "resonance";
+        screen_draw_all(&mv);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "lanes view");
+        for (i = 130 * W; i < 146 * W; i++)
+            amb += fb[i] == S_AMBER && i % W >= 64;
+        for (i = (130 + 14 + 2) * W; i < (130 + 14 + 4) * W; i++)
+            mark += fb[i] == S_AMBER;
+        CHECK(amb > 100 && mark >= 3, "lanes view: the picked curve %u px amber, the playhead %u", amb, mark);
+        ppm(dir, "lanes");
+        mv.mv_x = 40, mv.mv_sel = 1;
+        for (k = 0; screen_draw(&mv) && k < 50; k++)
+            ;
+        flush_all();
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&mv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        CHECK(k == 0, "lanes view: the playhead moved and another picked left %u px unlike a fresh screen", k);
+        flush_all();
+    }
+
     {                                       /* seq's grid: a row a call, the playing step moving */
         static float st[64];
         struct shuttle_view sv = v;

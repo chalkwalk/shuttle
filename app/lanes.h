@@ -210,3 +210,69 @@ static void lane_turned(unsigned s, unsigned i, float v)
     }
     song_edit();
 }
+
+/* The lanes view (the owner, 2026-11-30: "a way to view the lanes, with a graph of the value and
+ * an obvious way to delete it"): MIX's list has a "lanes" line; on it the page shows the track's
+ * knob moves, each a curve with seq's playhead; encoder 1 picks one, NO deletes it, BACK brings
+ * it back (bk_slot keeps the lanes). */
+static unsigned moves_sel;                  /* the lane picked, by its place among those used */
+static unsigned moves_used(const struct track *q, uint8_t *rows)
+{
+    unsigned l, n = 0;
+    for (l = 0; l < NLANES; l++)
+        if (q->lanes_.tgt[l])
+            rows[n++] = (uint8_t)l;
+    return n;
+}
+static int moves_line(void)                 /* the track's MIX list is on the lanes line */
+{
+    return !set_paged && list_page() && track_list[list_pos[0]] == XM;
+}
+static const char *moves_name(const struct track *q, unsigned l)
+{
+    unsigned g = q->lanes_.tgt[l], s = tgt_slot(g), i = tgt_param(g);
+    const struct slot *sl = &q->slots_[s];
+    return sl->mem && i < sl->desc->nparams ? sl->desc->params[i].name : "?";
+}
+static void moves_say(unsigned line, unsigned of)
+{
+    uint8_t rows[NLANES];
+    unsigned n = moves_used(trk, rows);
+    if (moves_sel >= n)
+        moves_sel = n ? n - 1 : 0;
+    if (!n)
+        snprintf(status, sizeof status, "%u/%u lanes: none", line + 1, of);
+    else
+        snprintf(status, sizeof status, "%u/%u lanes: %u, %.12s  NO: del", line + 1, of, n, moves_name(trk, rows[moves_sel]));
+}
+static void moves_turn(int d)
+{
+    uint8_t rows[NLANES];
+    unsigned n = moves_used(trk, rows);
+    if (n && d > 0 && moves_sel + 1 < n)
+        moves_sel++;
+    else if (n && d < 0 && moves_sel > 0)
+        moves_sel--;
+    moves_say(list_pos[0], sizeof track_list);
+}
+static int moves_no(void)                   /* NO on the lanes line: the lane picked deleted (1: done) */
+{
+    uint8_t rows[NLANES];
+    unsigned n, t = (unsigned)(trk - tracks), l;
+    char what[24];
+    if (!moves_line())
+        return 0;
+    n = moves_used(trk, rows);
+    if (!n) {
+        snprintf(status, sizeof status, "T%u no lanes to delete", t + 1);
+        return 1;
+    }
+    moves_sel = moves_sel < n ? moves_sel : n - 1, l = rows[moves_sel];
+    snprintf(what, sizeof what, "T%u knob moves", t + 1);
+    bk_slot(t, tgt_slot(trk->lanes_.tgt[l]), what);
+    snprintf(status, sizeof status, "T%u %.12s: lane deleted", t + 1, moves_name(trk, l));
+    lane_clear(&trk->lanes_, l), lane_rt_clear(trk, l);
+    bk_note();
+    song_edit(), track_changed(t);
+    return 1;
+}

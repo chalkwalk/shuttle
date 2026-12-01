@@ -160,6 +160,10 @@ static void line_say(unsigned k)            /* the line k below the cursor, in f
     const uint8_t *l = list_lines(&n, &pos);
     const char *w;
     i = *pos + k < n ? *pos + k : *pos;
+    if (l[i] == XM) {
+        moves_say(i, n);
+        return;
+    }
     w = mix_label(l[i], mix[l[i]]);
     if (w)
         snprintf(status, sizeof status, "%u/%u %s: %s", i + 1, n, mix_params[l[i]].name, w);
@@ -1440,6 +1444,8 @@ static void act(const struct ui_action *a)
     case UI_NO: {                           /* NO tapped: call off all that waits or is asked; a */
         int wiped = rec_wiping != 0;        /* wipe its press began: what it wiped comes back (D22) */
         if (chop_no())                      /* the chop, or a source playing to tap its tempo */
+            break;
+        if (!wiped && moves_no())           /* the lanes line: the lane picked goes (BACK has it) */
             break;
         if (rec_wiping && (unsigned)rec_verb(rec_wiping - 1u, MOD_REC_STATE) & MOD_RS_WIPED) {
             /* held, not tapped: the wipe passed a step after its press's own (the module says),
