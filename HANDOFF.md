@@ -147,7 +147,11 @@ From the playtest on the patched compiler (2026-11-30): the load is much lower, 
 - The title bar shows red at 50 % CPU (peaks 59 %): red is the estimate over 100 % (screen.h: estimate
   > 1000, or the CPU at 75 %, or a second after the governor acts), not the load. The estimate is
   each track at its worst, blended with learned peaks, on a table measured before regmoves. For the
-  performance, fluidity and usability review at the unit, with the owner.
+  performance, fluidity and usability review at the unit, with the owner. Done the same day (the
+  owner's design): five colours, green all fits, yellow the estimate over with the CPU under 65 %,
+  orangey yellow at 65 %, reddy orange at 85 %, red for a second after a late block or a governor's
+  cut (a late block flashes now even when the governor has nothing to cut). To see at the unit:
+  whether yellow and orangey yellow read apart, and the text on each.
 For the owner (design):
 - Record / overdub / play are easy to mix up and a take gets wiped: advertise the mode, make entering
   record deliberate and scoped to the focused track; the owner doesn't know when to press REC, how

@@ -36,9 +36,15 @@ static unsigned sc_pal;                     /* 1: the background view's, as last
 #define S_CYAN          SC(99, 208, 230)
 #define S_RED           SC(255, 59, 48)
 #define S_GREEN         SC(76, 217, 100)
-#define S_BAR_OK        (sc_pal ? SC_BG_OK : SC(18, 72, 42))    /* the title bar, by what fits: dark, for the text */
-#define S_BAR_NEAR      SC(104, 76, 10)
-#define S_BAR_OVER      SC(136, 28, 24)
+/* The title bar, by the load (the owner, 2026-11-30): green all fits; yellow the estimate over
+ * (every track at its limit) but what runs is fine; orangey yellow what runs at 65 %; reddy
+ * orange at 85 %; red for a second when something was dropped (a late block, or the governor
+ * cut a voice). Dark, for the text. */
+#define S_BAR_OK        (sc_pal ? SC_BG_OK : SC(18, 72, 42))
+#define S_BAR_EST       SC(92, 88, 12)
+#define S_BAR_NEAR      SC(116, 74, 8)
+#define S_BAR_HIGH      SC(140, 50, 14)
+#define S_BAR_OVER      SC(150, 20, 20)
 
 enum { VIEW_EMPTY, VIEW_EUCLID, VIEW_KEYS, VIEW_FX, VIEW_MIX, VIEW_SEQ, VIEW_SETUP, VIEW_GRID, VIEW_MASTER, VIEW_LIST, VIEW_SOURCE,
        VIEW_LANES, VIEW_SONGS };
@@ -138,6 +144,7 @@ struct shuttle_view {
     unsigned trk_used, st_used, sc_used;    /* keystrip: bits 0-4 used (empty=dim, used=text, active=lit) */
     unsigned trk_on;                        /* keystrip: the tracks that sound (bits 0-4), lit as the SET LEDs */
     unsigned estimate;                      /* every track at its voice limit, tenths of a % (0: none) */
+    unsigned dropped;                       /* a late block or a governor's cut, this last second */
     unsigned bg;                            /* the background song's view (its palette) */
     unsigned tcpu;                          /* the focused track's share of a block, % (peak) */
     unsigned scene_no;                        /* the focused track's state, 1-7 (0: not shown) */
@@ -450,9 +457,10 @@ static int sc_status(const struct shuttle_view *v)
     }
     /* The bar's colour is what fits (every track at its limit); its lower edge what plays
      * now, with a tick where the estimate is. */
-    /* What really runs counts too: lates began at about 79 % on the unit, with the estimate fine. */
-    bar = v->estimate > 1000 || v->cpu >= 75 ? S_BAR_OVER : v->estimate >= 750 || v->cpu >= 60 ? S_BAR_NEAR
-          : v->estimate ? S_BAR_OK : S_BAR;
+    /* What really runs wins over the estimate, which is a forecast: lates began at about 79 % on
+     * the unit, and one flashes red itself. */
+    bar = v->dropped ? S_BAR_OVER : v->cpu >= 85 ? S_BAR_HIGH : v->cpu >= 65 ? S_BAR_NEAR
+          : v->estimate > 1000 ? S_BAR_EST : v->estimate ? S_BAR_OK : S_BAR;
     /* Two pieces: the bar and the left (the song, the track: seldom), and the right (the beat,
      * the CPU: every beat), which clears only its own place. The whole line was 0.46 ms, more
      * than a busy song leaves, so the beat stopped (2026-11-04). */

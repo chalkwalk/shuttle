@@ -766,8 +766,14 @@ static int show(void)
     v.dirty = song_dirty;
     v.track = focus_track + 1, v.tscope = ui_tscope();
     v.estimate = est_line;
-    if (gov_flash && (int32_t)(gov_flash - ui.now) > 0)    /* the governor acted: red */
-        v.estimate = v.estimate > 1001 ? v.estimate : 1001;
+    {                                       /* a late block: red too, as the governor's cut */
+        static unsigned late_seen, late_init;
+        if (!late_init)                     /* (what came before the first look: not news) */
+            late_seen = audio_late, late_init = 1;
+        if (audio_late != late_seen)
+            late_seen = audio_late, gov_flash = ui.now + UI_RATE;
+    }
+    v.dropped = gov_flash && (int32_t)(gov_flash - ui.now) > 0;
     v.info = pending >= 0 ? files[pending].info : 0;
     v.stage_label = st == ST_SEND ? (send_sel ? "SEND B" : "SEND A") : st == ST_MFX ? mfx_label() : 0;
     v.focus = st;

@@ -788,7 +788,7 @@ int main(int argc, char **argv)
     }
     {                                       /* the title: the load's colour, what plays, room */
         const struct { unsigned est; uint16_t col; } band[] = {   /* (not static: the palette is a variable) */
-            { 500, S_BAR_OK }, { 749, S_BAR_OK }, { 750, S_BAR_NEAR }, { 1000, S_BAR_NEAR }, { 1001, S_BAR_OVER },
+            { 500, S_BAR_OK }, { 749, S_BAR_OK }, { 750, S_BAR_OK }, { 1000, S_BAR_OK }, { 1001, S_BAR_EST },
         };
         struct shuttle_view t;
         unsigned b;
@@ -800,17 +800,27 @@ int main(int argc, char **argv)
             CHECK(status_all(&t), "title not drawn");
             CHECK(fb[120 + 1 * W] == band[b].col, "estimate %u: bar %04x, not %04x", band[b].est, fb[120 + 1 * W], band[b].col);
         }
-        {                                   /* what really runs counts too */
-            const struct { unsigned est, cpu; uint16_t col; } real[] = {   /* (not static: the palette is a variable) */
-                { 500, 59, S_BAR_OK }, { 500, 60, S_BAR_NEAR }, { 500, 74, S_BAR_NEAR }, { 500, 75, S_BAR_OVER },
-                { 0, 30, S_BAR }, { 0, 60, S_BAR_NEAR }, { 0, 80, S_BAR_OVER },
+        {                                   /* what really runs wins over the estimate (a forecast) */
+            const struct { unsigned est, cpu, dropped; uint16_t col; } real[] = {   /* (not static: the palette is a variable) */
+                { 500, 64, 0, S_BAR_OK }, { 500, 65, 0, S_BAR_NEAR }, { 500, 84, 0, S_BAR_NEAR }, { 500, 85, 0, S_BAR_HIGH },
+                { 0, 30, 0, S_BAR }, { 0, 65, 0, S_BAR_NEAR }, { 0, 90, 0, S_BAR_HIGH },
+                { 1500, 64, 0, S_BAR_EST }, { 1500, 65, 0, S_BAR_NEAR }, { 1500, 85, 0, S_BAR_HIGH },
+                { 500, 30, 1, S_BAR_OVER }, { 1500, 90, 1, S_BAR_OVER },   /* dropped: red whatever else */
             };
             for (b = 0; b < sizeof real / sizeof real[0]; b++) {
-                t.estimate = real[b].est, t.cpu = real[b].cpu, t.beat = b + 1;
+                t.estimate = real[b].est, t.cpu = real[b].cpu, t.dropped = real[b].dropped, t.beat = b + 1;
                 CHECK(status_all(&t), "title not drawn");
-                CHECK(fb[120 + 1 * W] == real[b].col, "cpu %u est %u: bar %04x, not %04x", real[b].cpu, real[b].est, fb[120 + 1 * W], real[b].col);
+                CHECK(fb[120 + 1 * W] == real[b].col, "cpu %u est %u dropped %u: bar %04x, not %04x", real[b].cpu,
+                      real[b].est, real[b].dropped, fb[120 + 1 * W], real[b].col);
             }
-            t.cpu = 50;
+            t.cpu = 50, t.dropped = 0;
+        }
+        {                                   /* five colours, each its own */
+            const uint16_t c[5] = { S_BAR_OK, S_BAR_EST, S_BAR_NEAR, S_BAR_HIGH, S_BAR_OVER };
+            unsigned i, j;
+            for (i = 0; i < 5; i++)
+                for (j = i + 1; j < 5; j++)
+                    CHECK(c[i] != c[j], "title colours %u and %u the same", i, j);
         }
         t.estimate = 500, t.beat = 1, status_all(&t);
         CHECK(fb[W / 4 + 20 * W] == S_TEXT && fb[W * 3 / 4 + 20 * W] == S_BAR_OK, "the peak's line, at 50 %%");
@@ -852,7 +862,7 @@ int main(int argc, char **argv)
             for (x = 4 + SC_LB + (unsigned)fb_text_width(l, 1); x < W; x++) {
                 unsigned y, ink = 0;
                 for (y = 3; y < 17; y++)
-                    ink |= fb[x + y * W] != S_BAR_OVER;
+                    ink |= fb[x + y * W] != S_BAR_HIGH;
                 if (ink)
                     break;
                 gap++;

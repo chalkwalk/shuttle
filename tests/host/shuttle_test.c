@@ -6852,6 +6852,10 @@ int main(int argc, char **argv)
                 track_use(1), route(0x80, 69, 0), track_use(0);    /* T2's held note: 50 is now its oldest */
                 hr_run(200), audio_late++, hr_run(2);   /* nothing sounds: no voice to give, nothing said */
                 CHECK(!strstr(status, "lost a voice"), "governor with no notes: %s", status);
+                hr_run(60);                         /* but the late block itself: the title red a second */
+                CHECK(fb[120 + W] == S_BAR_OVER, "a late block: the title %04x, not red %04x", fb[120 + W], S_BAR_OVER);
+                hr_run(1000);
+                CHECK(fb[120 + W] != S_BAR_OVER, "a late block: still red after a second (%04x)", fb[120 + W]);
                 hr_run(200);
                 hr_midi_in(0x91, 50, 100), hr_midi_in(0x91, 53, 100), hr_midi_in(0x90, 57, 100), hr_run(100);
                 CHECK(tracks[1].sounding_[50] && tracks[1].sounding_[53] && tracks[0].sounding_[57], "governor: notes");
