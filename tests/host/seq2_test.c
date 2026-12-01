@@ -174,6 +174,22 @@ int main(void)
     }
     CHECK(d->save(mem2, blk, sizeof blk) <= 4 + 6 * 160, "junk: a block too long");
 
+    /* a relaunch: the track's position goes back with no START (Shuttle's pos0). The loop plays
+     * from there at once, and a note playing ends (its end was due on the old count) */
+    fresh(mem);
+    d->set_param(mem, len, 16);
+    {
+        static const uint8_t two[4 + 12] = { 'S', '2', 1, 2,  0, 0, 44, 1, 60, 100,  48, 0, 24, 0, 64, 100 };
+        d->load(mem, two, sizeof two);      /* C4 at 0 for 300 96ths (past the loop), E4 at beat 2 */
+    }
+    run(110);                               /* bar 2, past its first beat: C4 sounding */
+    nev = 0, tl.pos = 0;                    /* relaunched */
+    run(30);
+    i = find_off(60, 0), j = find_on(64, 0);
+    CHECK(i >= 0 && ev[i].at <= 110 * TICK + 2 * TICK, "relaunch: C4 left sounding (off at %d)", i >= 0 ? (int)ev[i].at : -1);
+    CHECK(j >= 0 && ev[j].at + BLOCK >= (110 + 12) * TICK && ev[j].at <= (110 + 12) * TICK + BLOCK,
+          "relaunch: E4 at frame %d (want %u: beat 2 of the new count)", j >= 0 ? (int)ev[j].at : -1, (110 + 12) * TICK);
+
     /* a first take stopped: END closes it at once */
     fresh(mem);
     rec(MOD_REC_ARM), rec(MOD_REC_START);
@@ -183,6 +199,6 @@ int main(void)
     CHECK(rec(MOD_REC_STATE) == MOD_RS_IDLE && value[len] == 16, "stopped: state %d, length %g", rec(MOD_REC_STATE), value[len]);
 
     printf("PASS: seq2: a first take sets the length at its bar's end and keeps timing as played; plays back on time; "
-           "quantize at playback only; dub; RESTORE; save/load and any bytes; thru; labels (%u checks)\n", checks);
+           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels (%u checks)\n", checks);
     return 0;
 }

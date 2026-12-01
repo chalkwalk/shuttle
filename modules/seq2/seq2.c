@@ -216,6 +216,22 @@ static void tick(void *mem, unsigned frames)
         play_span(s, s->last, now + 1), s->last = now + 1;
 }
 
+/* The count went back d 96ths with no START (a track relaunched: Shuttle's pos0): what plays ends
+ * (its ends were due on the old count), the loop plays on from here, and a take's marks move
+ * with the count (else a first take would wait for the old count to close). */
+static void back(struct state *s, uint32_t d)
+{
+    unsigned k;
+    all_off(s);
+    s->last -= d;
+    s->origin = s->origin > d ? s->origin - d : 0;
+    if (s->end)
+        s->end = s->end > d ? s->end - d : 1;
+    for (k = 0; k < 128; k++)
+        if (s->on_at[k])
+            s->on_at[k] = s->on_at[k] > d ? s->on_at[k] - d : 1;
+}
+
 static void clock(void *mem, unsigned ev, unsigned arg)
 {
     struct state *s = mem;
@@ -232,6 +248,8 @@ static void clock(void *mem, unsigned ev, unsigned arg)
         if (!s->running)
             s->last = (t ? t->pos : s->pos) * 4;
         s->pos = t ? t->pos : s->pos + 1;   /* (no timeline: our own count) */
+        if (s->running && s->last > s->pos * 4 + 4)
+            back(s, s->last - s->pos * 4);
         s->sub = 0, s->running = 1;
         if (s->rs == MOD_RS_RECORDING && s->end && now_u(s) >= s->end)
             close_first(s);
