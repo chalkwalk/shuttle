@@ -7,6 +7,8 @@
 | `DE000001.CFG` | Faded Wire | 3 |
 | `DE000002.CFG` | Static Basin | 3 |
 | `DE000003.CFG` | Mellow Quartz | 2 |
+| `DE000005.CFG` | Liquid Ember | 3 |
+| `DE00001A.CFG` | Iron Comet | 3 |
 
 A song is a text file in `SHUTTLE/DATA/PATCH/` on the unit's disk. Its name is its id in hex. The
 demos use ids from `DE000001` up, so copying them onto a unit doesn't replace an owner's songs, which
@@ -15,7 +17,9 @@ count up from `00000001`. Shuttle lists every file it finds there.
 **Every demo has scenes.** `tests/host/demos.py` loads each demo in Shuttle on the computer and
 checks three things: the song names no module the release lacks, it sounds when played, and it has
 more than one scene. To add a demo, save it on the unit and copy it from `SHUTTLE/DATA/PATCH/` into
-`demo/` under the next free `DE` id. Then run `make test`.
+`demo/` (`tools/songs.py backup` copies them all). A song the owner made on a unit that has the
+demos may already have a `DE` id (Iron Comet came as `DE00001A`); keep it, so a release
+doesn't add a second copy beside the owner's. Then run `make test`.
 
 ## Songs from the rack
 

@@ -8250,7 +8250,7 @@ int main(int argc, char **argv)
         had = 0;
         hr_run(100);                        /* (the text copy comes every few regions) */
         CHECK(strstr(con_want[6], "delay"), "the text row: %s", con_want[6]);
-        {                                   /* new on a send: the return at 100 %, delay synced to 1/8. */
+        {                                   /* new on a send: the return at 100 %, delay synced to 1/8., stereo */
             struct slot *sb = &tracks[1].slots_[S_FX2];
             unsigned i;
             for (i = 0; i < sb->nvalues; i++) {
@@ -8259,6 +8259,8 @@ int main(int argc, char **argv)
                     CHECK(sb->value[i] == 100, "a new send's return: %g", sb->value[i]);
                 if (!strcmp(n, "sync"))
                     CHECK(sb->value[i] == 6, "a new send delay's sync: %g", sb->value[i]);
+                if (!strcmp(n, "mode"))     /* stereo, not the module's ping-pong (the owner, 2026-11-30) */
+                    CHECK(sb->value[i] == 2, "a new send delay's mode: %g", sb->value[i]);
             }
         }
         {                                   /* SEND B again pages the send, round to its first */
@@ -8393,9 +8395,10 @@ int main(int argc, char **argv)
             track_use(1), spy_on(sb, (unsigned)mi), slot_set(S_FX2, (unsigned)mi, 40), track_use(0);
             CHECK(spy_v == 100, "send: the effect's mix is %g, not 100", (double)spy_v);
             sb->desc = real;
+            sb->value[mi] = 0;              /* the dry alone: the last test's tail muted (stereo's is loud) */
             hr_key_down(0), hr_run(300);    /* one note: the next is another voice, its level too */
             hr_run(1000), base = hr_rms;
-            sb->value[mi] = 0, tracks[0].send2 = 100;
+            tracks[0].send2 = 100;
             hr_run(1000), sent = hr_rms;
             CHECK(fabsf(sent - base) < 0.03f * base, "send at return 0 moved the dry: %g, %g", (double)base, (double)sent);
             track_use(1), ui.bypass |= 1u << S_FX2, track_use(0);

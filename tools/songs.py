@@ -428,8 +428,8 @@ def screen_row0(port, sendapp):
 
 def on_unit(a, run):
     sys.path.insert(0, TOOLS)
-    import disk
-    import sendapp
+    import sendapp                              # puts Hako's tools on the path
+    from hako import disk
     dev = disk.block_device()
     where = disk.mounted_at(dev) if dev else None
     if where:                                   # mounted already (the launcher's, or by hand)

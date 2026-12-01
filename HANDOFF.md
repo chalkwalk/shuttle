@@ -116,7 +116,18 @@ Clear requests:
 - wavedrum's table headers are hard to read.
 - Hako's app list: a link to each app's site, ideally a screenshot; the site's text reads too terse
   (the app list page first).
-- Liquid Ember: the owner's new song for the demo set (saved on the unit).
+- Liquid Ember: the owner's new song for the demo set: done 2026-11-30 (songs/demo/DE000005.CFG), with
+  Iron Comet (DE00001A), the owner's playtest song on the patched compiler.
+- A delay new on a send starts in stereo (the owner, 2026-11-30): done (modfiles.h send_def; an insert
+  and every saved song keep their own mode).
+From the playtest on the patched compiler (2026-11-30): the load is much lower, but
+- the cost estimate is too cautious: at about 50 % it refused drone as a second track after wavedrum,
+  then acid as a third, then wavetable as a fourth. Revisit the governor and over prompt (table,
+  learned peaks, COST_BUDGET 750) after the next compiler work, as the owner asked.
+- Tempo, key and a new song are a long way off: hold TRACK, press the track already focused (five
+  choices), then OSCILLATOR for the feel and name page. Design a quicker way, with the menus made
+  consistent (talked of before); not now.
+- Saving a song may be too easy to do by accident; circle back.
 For the owner (design):
 - Record / overdub / play are easy to mix up and a take gets wiped: advertise the mode, make entering
   record deliberate and scoped to the focused track; the owner doesn't know when to press REC, how

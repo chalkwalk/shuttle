@@ -221,6 +221,7 @@ static void bend_send(void);
  * keeps the module's own defaults. */
 static const struct { const char *module, *param; float v; } send_def[] = {
     { "delay", "sync", 6 },                 /* 1/8., at the song's tempo, not 375 ms */
+    { "delay", "mode", 2 },                 /* stereo: the owner's choice for a send (2026-11-30) */
 };
 static void send_defaults(struct slot *sl)
 {
