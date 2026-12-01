@@ -626,29 +626,9 @@ static int rec_seq_in(void)
  * not after all; recording: the take ends on the grid (a first take at the end of its bar);
  * an end waiting: called off. A looper on VOICE records audio the same way (phase 7); stopped,
  * its take starts at once (free, from REC to REC). */
-static int rec_no_cycle;                    /* NO held + REC: a take ends, never dub -> replace */
-/* A seq dub's REC taps (the user, round 3): one tap is replace at once, a second within the double
- * tap ends the take now and gives back what that replace wiped in between, so one tap acts from
- * the moment it was pressed and two are "the end". */
+/* A dub's REC taps: one ends it on the grid, a second within the double tap ends it now. */
 static unsigned rec_tap_t;                  /* the track whose dub REC last tapped, + 1, and when */
 static uint32_t rec_tap_at;
-static unsigned rp_t;                       /* the steps before the replace that tap began, + 1 */
-static float rp_snap[2 * SEQ_MAX];
-static void rp_restore(unsigned t)
-{
-    unsigned i, was = (unsigned)(trk - tracks);
-    if (rp_t != t + 1)
-        return;
-    rp_t = 0;
-    track_use(t);
-    for (i = 0; i < SEQ_MAX && SEQ_CHORD + i < slots[S_MIDI].nvalues; i++)
-        if (((unsigned)slots[S_MIDI].value[SEQ_STEP + i] >> 7 & 3) == 1 && ((unsigned)rp_snap[i] >> 7 & 3) != 1) {
-            slots[S_MIDI].value[SEQ_STEP + i] = rp_snap[i], slot_set(S_MIDI, SEQ_STEP + i, rp_snap[i]);
-            slots[S_MIDI].value[SEQ_CHORD + i] = rp_snap[SEQ_MAX + i];
-            slot_set(S_MIDI, SEQ_CHORD + i, rp_snap[SEQ_MAX + i]);
-        }
-    track_use(was);
-}
 static void rec_here(void)
 {
     unsigned t = (unsigned)(trk - tracks), st;
@@ -661,17 +641,17 @@ static void rec_here(void)
     st = rec_state(t);
     dbl = rec_tap_t == t + 1 && ui.now - rec_tap_at < UI_DOUBLE;
     rec_tap_t = 0;
-    if (st == MOD_RS_DUBBING && rec_k(t) == S_MIDI && seq_rmode_of(t) >= 0 && !rec_no_cycle) {
-        if (dbl) {                          /* a seq dub double tapped: the end, now */
-            rp_restore(t);
-            seq_rmode(t, 0);
+    if (dbl && st != MOD_RS_RECORDING) {    /* a dub double tapped: the end, now (ended by the first tap
+                                             * already, the grid now: the second starts nothing) */
+        if (st == MOD_RS_DUBBING)
             rec_go(t, MOD_REC_END);
-            song_edit();
-            return;
-        }
-        rec_tap_t = t + 1, rec_tap_at = ui.now;
-        rp_t = 0;                           /* (only the tap that began a replace gives back) */
+        else
+            trk->rec_due = 0, rec_words(t, 0);
+        song_edit();
+        return;
     }
+    if (st == MOD_RS_DUBBING)
+        rec_tap_t = t + 1, rec_tap_at = ui.now;
     if (st == MOD_RS_RECORDING && rec_k(t) == S_MIDI && trk->dub_after) {
         trk->dub_after = 0;                 /* a first take's end waiting: again, no dub after it */
         rec_words(t, 2);
@@ -682,15 +662,6 @@ static void rec_here(void)
         trk->rec_due = 0;
         rec_verb(t, MOD_REC_END);
         rec_words(t, 0);
-    } else if (st == MOD_RS_DUBBING && seq_rmode_of(t) == 0 && !rec_no_cycle && !trk->replaced) {
-        unsigned i;
-        for (i = 0; i < SEQ_MAX && SEQ_CHORD + i < slots[S_MIDI].nvalues; i++)
-            rp_snap[i] = slots[S_MIDI].value[SEQ_STEP + i], rp_snap[SEQ_MAX + i] = slots[S_MIDI].value[SEQ_CHORD + i];
-        rp_t = t + 1;
-        seq_rmode(t, 1);                    /* seq dubbing: REC again replaces as it passes (the user,
-                                             * round 2, the review's 27); again: the end; a loop
-                                             * of it and seq dubs again itself (then REC ends) */
-        rec_words(t, 0);
     } else if (st >= MOD_RS_RECORDING) {
         if (st == MOD_RS_DUBBING && launch_grid && ui.running) {
             trk->rec_due = MOD_REC_END;
@@ -698,7 +669,7 @@ static void rec_here(void)
         } else {                            /* (a first take ends at the end of its bar itself) */
             unsigned now = (unsigned)rec_verb(t, MOD_REC_END) & 0xFFu;
             if (st == MOD_RS_RECORDING && rec_k(t) == S_MIDI && now == MOD_RS_RECORDING)
-                trk->dub_after = !rec_no_cycle; /* (seq's: a dub follows; REC again, none) */
+                trk->dub_after = 1;         /* (seq's: a dub follows; REC again, none) */
             rec_words(t, st == MOD_RS_RECORDING && now == MOD_RS_RECORDING ? 1 : 0);
         }                                   /* (a looper's first take goes on as a dub) */
     } else if (!ui.running) {
@@ -1540,34 +1511,17 @@ static void act(const struct ui_action *a)
         rec_here();
         track_use(focus_track);
         break;
-    case UI_REC_CLEAR: {                    /* NO + REC: clear all steps of seq (BACK undoes) */
-        unsigned i;
-        if (rec_state(focus_track) != MOD_RS_IDLE || trk->rec_due || rec_wiping == focus_track + 1) {
-            rec_no_cycle = 1, rec_here(), rec_no_cycle = 0;  /* a take on it (NO held: wiping): REC ends or calls off the
-                                             * take as it always did. Clearing under a take left seq
-                                             * recording, and its close put the length back (review
-                                             * 2026-11-22). */
-            break;
+    case UI_REC_MODE: {                     /* NO + REC: replace or dub, every take's, at once too */
+        unsigned t;
+        if (rec_wiping) {                   /* NO's wipe since it went down: given back */
+            rec_verb(rec_wiping - 1u, MOD_REC_RESTORE);
+            rec_wiping = 0;
         }
-        if (!slot_is_seq(S_MIDI)) {
-            snprintf(status, sizeof status, "T%u: no seq to clear", focus_track + 1);
-            break;
-        }
-        {
-            char what[20];
-            snprintf(what, sizeof what, "T%u clear", focus_track + 1);
-            bk_slot(focus_track, S_MIDI, what);
-        }
-        for (i = 0; i < SEQ_MAX; i++) {
-            seq_set(SEQ_STEP + i, 60 + 128 + 2048);
-            if (SEQ_CHORD + i < slots[S_MIDI].nvalues)
-                seq_set(SEQ_CHORD + i, 0);
-            if (SEQ_TIME + i < slots[S_MIDI].nvalues)
-                seq_set(SEQ_TIME + i, 0);
-        }
-        seq_set(SEQ_LEN, 0);
-        song_edit(), track_changed(focus_track);
-        snprintf(status, sizeof status, "T%u cleared  BACK: undo", focus_track + 1);
+        rec_replace = !rec_replace;
+        for (t = 0; t < NTRACKS; t++)
+            if (rec_state(t) == MOD_RS_DUBBING)
+                seq_rmode(t, (int)rec_replace);
+        snprintf(status, sizeof status, rec_replace ? "REC: replace (what passes goes)" : "REC: dub (adds)");
         break;
     }
     case UI_PLAY:                           /* play / stop (stop: back to bar 1) */

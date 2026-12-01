@@ -168,7 +168,7 @@ int main(void)
     CHECK(!release(KEEP), "KEEP used: no save on release");
 
     press(NO);
-    CHECK(press(REC) && a.type == UI_REC_CLEAR, "NO + REC: clear sequence");
+    CHECK(press(REC) && a.type == UI_REC_MODE, "NO + REC: replace or dub");
     release(REC);
     CHECK(release(NO) && a.type == UI_WIPE && a.delta == 0, "NO used by REC: no call_off on release");
     press(NO);

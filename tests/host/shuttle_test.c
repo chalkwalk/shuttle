@@ -3096,11 +3096,12 @@ static void knob_lane_test(void)
           trk->lanes_.tgt[0], slots[S_ENGINE].desc->name);
     /* replace clears a lane as it passes */
     play_stop(), hr_run(50);
-    hr_press(B_REC), hr_run(500), hr_press(B_REC), hr_run(5);  /* (slower than a double tap) */
-    CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "REPLACING"), "lanes: replace: %s", status);
+    hr_press(B_REC), hr_run(500), hr_down(B_NO), hr_press(B_REC), hr_up(B_NO), hr_run(5);  /* dub, NO + REC: replace */
+    CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "replace"), "lanes: replace: %s", status);
     hr_run(700);
     CHECK(lane_pts(0) == 0, "lanes: replace left %u points", lane_pts(0));
     hr_press(B_REC), hr_press(B_REC), hr_run(5);
+    hr_down(B_NO), hr_press(B_REC), hr_up(B_NO), hr_run(5);    /* (back to dub) */
     play_stop(), hr_run(50);
     mix[X_GRID] = 2;
     load_patch(a), hr_run(20);
@@ -7719,7 +7720,7 @@ int main(int argc, char **argv)
                 hr_key_down(5), hr_run(60), hr_key_up(5), hr_run(300);
                 hr_press(B_REC), hr_run(5);
                 UNTIL(rec_state(0) != MOD_RS_RECORDING, 3000);
-                CHECK(rec_state(0) == MOD_RS_DUBBING && sq->value[SEQ_RMODE] < 0.5f && strstr(status, "DUBBING | REC: replace")
+                CHECK(rec_state(0) == MOD_RS_DUBBING && sq->value[SEQ_RMODE] < 0.5f && strstr(status, "DUBBING | REC: end")
                       && ui.rec == 3, "after a first take: %s, %u, LED %u", status, rec_state(0), ui.rec);
                 hr_run(500);
                 hr_press(B_REC), hr_run(5), hr_press(B_REC), hr_run(5);
@@ -7740,12 +7741,9 @@ int main(int argc, char **argv)
                 seq_set(SEQ_STEP + 3, 64 + 2048);   /* with a step: an overdub */
                 hr_press(B_REC);
                 UNTIL(rec_state(0) != MOD_RS_ARMED, 3000);
-                CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "DUBBING | REC: replace") && !trk->rec_due, "at the bar: %s, %u",
+                CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "DUBBING | REC: end") && !trk->rec_due, "at the bar: %s, %u",
                       status, rec_state(0));
-                hr_press(B_REC), hr_run(5);     /* REC: replace; again: the end, on the grid; OK: now */
-                CHECK(strstr(status, "REPLACING | REC: end") && rec_state(0) == MOD_RS_DUBBING, "REC dubbing: %s", status);
-                hr_run(500);
-                hr_press(B_REC), hr_run(5);
+                hr_press(B_REC), hr_run(5);     /* REC: the end, on the grid; again quickly: now */
                 CHECK(trk->rec_due == MOD_REC_END && strstr(status, "DUBBING | ends at grid") && rec_state(0) == MOD_RS_DUBBING,
                       "REC dubbing: %s", status);
                 hr_press(B_REC), hr_run(5);     /* a double tap: now */
@@ -7782,91 +7780,59 @@ int main(int argc, char **argv)
                     n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
                 CHECK(n < 4, "wipe-armed cleared steps (%u left)", n);
                 play_stop(), hr_run(50);
-                /* REC's modes (the user, round 2, the review's 27): a take over steps starts as dub (the
-                 * status says it, REC's LED blinks slowly); REC again: replace (old steps wiped as the
-                 * playhead passes, the LED lit); REC again: the end. BACK restores. No knob for it. */
+                /* REC's mode (the owner, 2026-12-01): NO + REC flips replace / dub for every take,
+                 * recording or not (not saved: a start is dub); a take over steps records in it. Replace
+                 * wipes what passes, every pass, until REC ends it (it no longer turns to dub itself). */
                 seq_set(SEQ_LEN, 4);
                 for (i = 0; i < 4; i++)
                     seq_set(SEQ_STEP + i, 60 + i + 2048);
                 sq->param_page = 3;
                 CHECK(slot_cell(sq, 2) != SEQ_RMODE, "seq page 4 knob 3 still rec mode");
-                seq_set(SEQ_RMODE, 1);          /* (a song's old value: a take starts as dub all the same) */
+                seq_set(SEQ_RMODE, 1);          /* (a song's old value: the take is dub all the same) */
                 mix[X_GRID] = 0;
+                CHECK(!rec_replace, "REC's mode: a start is not dub");
                 play_stop(), hr_run(5);
                 hr_press(B_REC), hr_run(5);
-                CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "DUBBING | REC: replace") && sq->value[SEQ_RMODE] < 0.5f
+                CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "DUBBING | REC: end") && sq->value[SEQ_RMODE] < 0.5f
                       && ui.rec == 3, "dub start: %s (rmode %g, LED %u)", status, sq->value[SEQ_RMODE], ui.rec);
-                hr_press(B_REC), hr_run(5);
-                CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "REPLACING | REC: end") && sq->value[SEQ_RMODE] > 0.5f
-                      && ui.rec == 2, "replace: %s (rmode %g, LED %u)", status, sq->value[SEQ_RMODE], ui.rec);
-                hr_run(1000);                   /* let all 4 steps pass without playing */
-                hr_press(B_REC), hr_run(5);
-                CHECK(rec_state(0) == MOD_RS_IDLE, "replace: REC did not end it (%u) '%s'", rec_state(0), status);
+                hr_down(B_NO), hr_press(B_REC), hr_up(B_NO), hr_run(5);     /* NO + REC: replace, at once */
+                CHECK(rec_replace && rec_state(0) == MOD_RS_DUBBING && sq->value[SEQ_RMODE] > 0.5f && strstr(status, "replace")
+                      && ui.rec == 2, "NO + REC dubbing: replace (%u, rmode %g, LED %u, '%s')", rec_state(0), sq->value[SEQ_RMODE],
+                      ui.rec, status);
+                hr_run(1500);                   /* three loops of 0.5 s, nothing played: all wiped, still replace */
                 for (i = n = 0; i < 4; i++)
                     n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
-                CHECK(n == 0, "replace cleared all 4 steps (%u left)", n);
+                CHECK(n == 0 && sq->value[SEQ_RMODE] > 0.5f, "replace: %u steps left, rmode %g", n, sq->value[SEQ_RMODE]);
+                hr_press(B_REC), hr_run(5);
+                CHECK(rec_state(0) == MOD_RS_IDLE, "replace: REC did not end it (%u) '%s'", rec_state(0), status);
                 hr_down(B_TRACKS), hr_down(B_NO), hr_up(B_NO), hr_up(B_TRACKS), hr_run(5);
                 for (i = n = 0; i < 4; i++)
                     n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
                 CHECK(n == 4, "BACK restored after replace (%u)", n);
-                seq_set(SEQ_RMODE, 0);
-                play_stop(), hr_run(50);
-                /* Replace turns into dub after one whole loop from the bar of its first note: it went
-                 * on wiping, so what was played in it was gone a loop later ("a record mode where the
-                 * notes don't play": the owner, 2026-12-01). REC then ends the take. */
-                play_stop(), hr_run(5);
-                hr_press(B_REC), hr_run(5);
-                hr_press(B_REC), hr_run(50);
-                CHECK(rec_state(0) == MOD_RS_DUBBING && sq->value[SEQ_RMODE] > 0.5f, "replace once: %u %g",
-                      rec_state(0), sq->value[SEQ_RMODE]);
-                hr_key_down(5), hr_run(30), hr_key_up(5);
-                hr_run(1500);                   /* three loops of 0.5 s */
-                for (i = n = 0; i < 4; i++)
-                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
-                CHECK(sq->value[SEQ_RMODE] < 0.5f && n == 1 && strstr(status, "DUBBING"),
-                      "replace to dub after a loop: rmode %g, %u notes kept (%x %x %x %x), '%s'", sq->value[SEQ_RMODE], n,
-                      (unsigned)sq->value[SEQ_STEP], (unsigned)sq->value[SEQ_STEP + 1], (unsigned)sq->value[SEQ_STEP + 2],
-                      (unsigned)sq->value[SEQ_STEP + 3], status);
+                hr_run(UI_DOUBLE + 10), hr_press(B_REC), hr_run(5);         /* replace now: a take starts in it */
+                CHECK(rec_state(0) == MOD_RS_DUBBING && sq->value[SEQ_RMODE] > 0.5f && strstr(status, "REPLACING"),
+                      "a take in replace: %u %g '%s'", rec_state(0), sq->value[SEQ_RMODE], status);
                 hr_run(UI_DOUBLE + 10), hr_press(B_REC), hr_run(5);
-                CHECK(rec_state(0) == MOD_RS_IDLE, "after the replaced loop REC ends it: %u '%s'", rec_state(0), status);
-                hr_down(B_TRACKS), hr_down(B_NO), hr_up(B_NO), hr_up(B_TRACKS), hr_run(5);   /* BACK: the 4 again */
-                play_stop(), hr_run(50);
-                /* A dub's end is a double tap; one tap is replace, from that tap: the second tap gives
-                 * back what the replace wiped in between (the user, round 3). */
-                play_stop(), hr_run(5);
-                hr_press(B_REC), hr_run(300);
-                CHECK(rec_state(0) == MOD_RS_DUBBING, "double tap: dubbing (%u)", rec_state(0));
-                hr_press(B_REC), hr_run(300);   /* replace for 0.3 s: two or three steps wiped */
-                for (i = n = 0; i < 4; i++)
-                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
-                CHECK(n < 4, "double tap: the replace wiped nothing (%u)", n);
-                hr_press(B_REC), hr_run(5);
-                for (i = n = 0; i < 4; i++)
-                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
-                CHECK(rec_state(0) == MOD_RS_IDLE && n == 4 && sq->value[SEQ_RMODE] < 0.5f && strstr(status, "REC off"),
-                      "double tap from dub: %u, %u steps, rmode %g, %s", rec_state(0), n, sq->value[SEQ_RMODE], status);
-                play_stop(), hr_run(50);
-                /* NO + REC: one-shot clear of all steps, BACK restores */
-                hr_down(B_NO), hr_press(B_REC), hr_up(B_NO), hr_run(5);
-                for (i = n = 0; i < 4; i++)
-                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
-                CHECK(n == 0 && sq->value[SEQ_LEN] == 0 && strstr(status, "cleared"), "NO+REC clear: %u %g %s",
-                      n, sq->value[SEQ_LEN], status);
                 hr_down(B_TRACKS), hr_down(B_NO), hr_up(B_NO), hr_up(B_TRACKS), hr_run(5);
-                for (i = n = 0; i < 4; i++)
-                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
-                CHECK(n == 4 && sq->value[SEQ_LEN] == 4, "BACK after NO+REC: %u %g", n, sq->value[SEQ_LEN]);
-                /* NO held (wiping) + REC while recording: REC ends the take, as before NO+REC was a
-                 * clear; the sequence is not emptied (review 2026-11-22) */
-                mix[X_GRID] = 0;
-                play_stop(), hr_run(5);
+                hr_down(B_NO), hr_press(B_REC), hr_up(B_NO), hr_run(5);     /* stopped too: back to dub */
+                CHECK(!rec_replace && strstr(status, "dub"), "NO + REC: back to dub ('%s')", status);
+                play_stop(), hr_run(50);
+                /* NO held (wiping) + REC while dubbing: the mode flips, the take goes on, and what NO
+                 * wiped before REC came comes back (as BACK's pair); nothing cleared */
+                play_stop(), hr_run(UI_DOUBLE + 10);
                 hr_press(B_REC), hr_run(5);
                 CHECK(rec_state(0) == MOD_RS_DUBBING, "wipe+REC: recording (%u)", rec_state(0));
-                hr_down(B_NO), hr_run(5);
+                hr_down(B_NO), hr_run(300);
                 hr_press(B_REC), hr_run(5);
                 hr_up(B_NO), hr_run(5);
-                CHECK(rec_state(0) == MOD_RS_IDLE && !strstr(status, "cleared") && sq->value[SEQ_LEN] == 4,
-                      "wipe+REC ends the take, no clear: %u '%s' %g", rec_state(0), status, sq->value[SEQ_LEN]);
+                for (i = n = 0; i < 4; i++)
+                    n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
+                CHECK(rec_state(0) == MOD_RS_DUBBING && rec_replace && n == 4 && sq->value[SEQ_LEN] == 4,
+                      "wipe+REC: %u, replace %u, %u steps, length %g '%s'", rec_state(0), rec_replace, n, sq->value[SEQ_LEN], status);
+                hr_down(B_NO), hr_press(B_REC), hr_up(B_NO), hr_run(5);     /* (back to dub) */
+                hr_run(UI_DOUBLE + 10), hr_press(B_REC), hr_run(5);
+                CHECK(rec_state(0) == MOD_RS_IDLE, "wipe+REC: REC didn't end it (%u)", rec_state(0));
+                hr_run(UI_DOUBLE + 10);         /* (the next REC: not a double tap of that one) */
                 /* NO held + a knob, dubbing: that knob's lane cleared, and the notes the NO's wipe
                  * passed meanwhile come back (the user, 2026-11-30: it cleared the notes too) */
                 hr_press(B_REC), hr_run(5);

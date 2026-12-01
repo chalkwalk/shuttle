@@ -392,12 +392,8 @@ static void play_step(struct state *s, unsigned i, uint32_t abs)
     prev = s->step >= 0 ? (unsigned)ip(s, P_STEP + s->step) : 0;
     s->step = (int)i;
     (void)abs;
-    if (s->rep_until && s->rs == MOD_RS_DUBBING && ip(s, P_RMODE) && abs + 1 >= s->rep_until
-        && s->rep_first && abs + 1 >= s->rep_first + n) {   /* (and every step wiped once since it began) */
-        param_out(s, P_RMODE, 0);           /* replaced a whole loop: dub from here (it wiped on, so what
-                                             * was played in it was gone a loop later: the owner, 2026-12-01) */
-        s->rep_until = 0;
-    }
+    /* (replace goes on until REC ends the take or NO + REC turns it to dub: each pass is the loop,
+     * the owner, 2026-12-01, 10:30; it used to turn itself to dub after a loop) */
     if (s->rs == MOD_RS_DUBBING && ip(s, P_RMODE) && !s->rep_first)
         s->rep_first = abs + 1;             /* the replace's first step (wiped, or just written by hand) */
     if (s->wiping == 1) {                   /* NO held while recording: the steps it passes empty */

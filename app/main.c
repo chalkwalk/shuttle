@@ -997,9 +997,6 @@ struct track {
     unsigned rec_due;                       /* a record verb waiting for the grid (MOD_REC_START, END), 0 */
     unsigned rec_was;                       /* its recorder's state last block (the status line's) */
     unsigned dub_after;                     /* seq's first take ends with one REC: a dub follows it */
-    int rm_was;                             /* its seq's rec mode last block (-1 none): seq turns a replace
-                                             * into dub itself after a loop */
-    unsigned replaced;                      /* this take replaced a whole loop: REC ends it now */
     uint8_t mfx_ord[NMFX];                  /* its MIDI FX slots in the order added (as S_MFX + n; not a
                                              * permutation, as zeroed: S_MFX, S_MFX2, S_MFX3) */
     unsigned mfx_shown;                     /* the one MIDI FX shows, S_MFX + n */
@@ -1856,20 +1853,35 @@ static void bk_slot(unsigned t, unsigned k, const char *what);
 static unsigned rec_state(unsigned t);
 static void slot_set(unsigned s, unsigned i, float v);  /* (modfiles.h) */
 /* Track t's seq as its recorder: its rec mode (0 dub, 1 replace), -1 not a seq that records. */
-static int seq_rmode_of(unsigned t)
+/* REC's replace or dub, every take's over a loop (NO + REC flips it; not saved: a start is dub;
+ * the owner, 2026-12-01). The recorder's own `rec mode` follows it (seq's, seq2's). */
+static unsigned rec_replace;
+static int rmode_idx(unsigned t)            /* track t's notes recorder's `rec mode`, -1 none */
 {
     const struct slot *sm = &tracks[t].slots_[S_MIDI];
-    if (rec_k(t) != S_MIDI || !sm->mem || strcmp(sm->desc->name, "seq") || sm->nvalues <= SEQ_RMODE)
+    unsigned i;
+    if (rec_k(t) != S_MIDI || !sm->mem)
         return -1;
-    return sm->value[SEQ_RMODE] > 0.5f;
+    if (!strcmp(sm->desc->name, "seq"))
+        return sm->nvalues > SEQ_RMODE ? SEQ_RMODE : -1;
+    for (i = 0; i < sm->desc->nparams && i < sm->nvalues; i++)
+        if (!strcmp(sm->desc->params[i].name, "rec mode"))
+            return (int)i;
+    return -1;
+}
+static int seq_rmode_of(unsigned t)
+{
+    int i = rmode_idx(t);
+    return i < 0 ? -1 : tracks[t].slots_[S_MIDI].value[i] > 0.5f;
 }
 static void seq_rmode(unsigned t, int on)
 {
     unsigned was = (unsigned)(trk - tracks);
-    if (seq_rmode_of(t) < 0 || seq_rmode_of(t) == on)
+    int i = rmode_idx(t);
+    if (i < 0 || seq_rmode_of(t) == on)
         return;
     track_use(t);
-    slots[S_MIDI].value[SEQ_RMODE] = (float)on, slot_set(S_MIDI, SEQ_RMODE, (float)on);
+    slots[S_MIDI].value[i] = (float)on, slot_set(S_MIDI, (unsigned)i, (float)on);
     track_use(was);
 }
 static unsigned rec_dub_on;                 /* the dub after a first take: BACK's copy is the take's */
@@ -1882,7 +1894,8 @@ static int rec_verb(unsigned t, unsigned verb)
     if (!m)
         return 0;
     if ((verb == MOD_REC_ARM || verb == MOD_REC_START) && rec_state(t) < MOD_RS_RECORDING)
-        seq_rmode(t, 0), tracks[t].dub_after = 0;   /* every take starts as dub; REC again: replace (rec_here) */
+        seq_rmode(t, rec_dub_on ? 0 : (int)rec_replace), tracks[t].dub_after = 0;   /* REC's mode (a first
+                                             * take's dub after it: always a dub) */
     if (verb == MOD_REC_START && rec_state(t) < MOD_RS_RECORDING && k == S_MIDI && !rec_dub_on) {  /* a take: BACK's copy */
         char what[20];                      /* (audio's: the looper keeps its last layer itself) */
         snprintf(what, sizeof what, "T%u's take", t + 1);
@@ -1914,8 +1927,7 @@ static void rec_words(unsigned t, unsigned end)
                  : rec_k(t) == S_ENGINE ? "T%u RECORDING | REC: dub" : "T%u RECORDING | REC: end at bar", n);
     else if (st == MOD_RS_DUBBING)
         snprintf(status, sizeof status, tracks[t].rec_due == MOD_REC_END ? "T%u DUBBING | ends at grid OK: now"
-                 : rm > 0 ? "T%u REPLACING | REC: end" : rm == 0 && !tracks[t].replaced ? "T%u DUBBING | REC: replace"
-                 : "T%u DUBBING | REC: end", n);
+                 : rm > 0 ? "T%u REPLACING | REC: end" : "T%u DUBBING | REC: end", n);
     else
         snprintf(status, sizeof status, "T%u REC off", n);
 }
@@ -1985,16 +1997,6 @@ static void latch_records(void)
             tracks[t].dub_after = 0;
         }
         tracks[t].rec_was = st;
-        {                                   /* seq turned its replace into dub (a loop replaced): REC ends */
-            int rm = st == MOD_RS_DUBBING ? seq_rmode_of(t) : -1;
-            if (rm == 0 && tracks[t].rm_was > 0 && !tracks[t].replaced) {
-                tracks[t].replaced = 1;
-                rec_words(t, 0);
-            }
-            if (st != MOD_RS_DUBBING)
-                tracks[t].replaced = 0;
-            tracks[t].rm_was = rm;
-        }
     }
     if (any)
         track_use(focus_track);

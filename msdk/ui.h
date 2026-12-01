@@ -99,7 +99,8 @@ enum {
     UI_BACK,        /* TRACKS and NO held, in either order, let go with nothing else: BACK (the last
                      * destructive act; again: forward) (D23) */
     UI_REC,         /* REC: record on the focused track (aim 0) or on track aim - 1 (SET: one held) */
-    UI_REC_CLEAR,   /* NO held + REC: clear the focused track's sequence (BACK undoes) */
+    UI_REC_MODE,    /* NO held + REC: replace <-> dub, every take's (the owner, 2026-12-01); NO's wipe
+                     * since it went down undone, as BACK's */
     UI_PLAY,        /* PLAY tapped: play / stop */
     UI_RELAUNCH,    /* SET: track `stage` held + PLAY: its sequencers again */
     UI_SAVE,        /* KEEP held alone UI_KEEP_HOLD: save the song (ui_hold; the song list: on its release) */
@@ -183,7 +184,7 @@ static const struct ui_rule ui_grammar[] = {
     { "REC", "a track", "SET", "hold + press", "record on that track", "", "", UI_REC },
     { "REC", "PLAY", "any", "hold + press", "tap the tempo", "", "", UI_TEMPO },
     { "REC", "shift:KEEP", "any", "hold + press", "keep the last bars just played", "", "", UI_KEEP_LAST },
-    { "REC", "NO", "any", "hold + press", "clear the track's sequence (not taking)", "", "", UI_REC_CLEAR },
+    { "REC", "NO", "any", "hold + press", "replace or dub: how takes over a loop record", "", "", UI_REC_MODE },
     { "PLAY", "", "any", "tap", "play / stop", "", "", UI_PLAY },
     { "PLAY", "a track", "SET", "hold + press", "relaunch the track", "", "", UI_RELAUNCH },
     { "PLAY", "shift:TRACKS", "any", "hold + press", "the background song's view (again: out)", "", "", UI_DECK_VIEW },
@@ -526,9 +527,9 @@ static int ui_down(const struct event *e, struct ui_action *a)
         a->type = ui.notes_down ? UI_LATCH : UI_OK;
         return 1;
     case UI_BTN_REC:
-        if (ui.no_down) {                   /* NO held + REC: clear the track's sequence */
+        if (ui.no_down) {                   /* NO held + REC: replace or dub (its wipe given back) */
             ui_used();
-            a->type = UI_REC_CLEAR;
+            a->type = UI_REC_MODE, a->at = ui.no_at;
             return 1;
         }
         if (ui.keep_down) {

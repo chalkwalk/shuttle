@@ -324,7 +324,37 @@ int main(void)
         CHECK(d->save(mem, blk, sizeof blk) == 4 + 12, "keep last: RESTORE");
     }
 
+    /* replace (rec mode 1, set by the host's REC mode, the owner 2026-12-01): a dub wipes what
+     * passes, unheard, every pass until the take ends (each pass is the loop); what was played in a
+     * pass goes on the next unless played again; the mode back to dub keeps what is there now */
+    {
+        static const uint8_t four[4 + 24] = { 'S', '2', 1, 4,  0, 0, 24, 0, 60, 100,  96, 0, 24, 0, 62, 100,
+                                              192, 0, 24, 0, 64, 100,  32, 1, 24, 0, 65, 100 };
+        unsigned rm = param("rec mode");
+        fresh(mem);
+        d->set_param(mem, len, 16);
+        d->load(mem, four, sizeof four);
+        CHECK(d->params[rm].flags & MOD_P_NO_STATE, "replace: rec mode kept by states");
+        d->set_param(mem, rm, 1), value[rm] = 1;   /* (value[]: what the module sends back) */
+        rec(MOD_REC_ARM), rec(MOD_REC_START);
+        run(30);                            /* C4 and D4 passed: gone, unheard */
+        CHECK(find_on(60, 0) < 0 && find_on(62, 0) < 0, "replace: old notes heard");
+        key(1, 67), run(3), key(0, 67);     /* G4 at tick 30 */
+        run(96 - 33);                       /* E4 and F4 gone: G4 alone, the pass as played */
+        n = d->save(mem, blk, sizeof blk);
+        CHECK(n == 4 + 6 && blk[8] == 67 && u16(blk + 4) == 30 * 4, "replace: left %u bytes, key %u at %u", n, blk[8], u16(blk + 4));
+        CHECK(value[rm] == 1, "replace: turned itself to dub (%g)", value[rm]);
+        run(40);                            /* the next pass, G4 not played again: gone */
+        CHECK(d->save(mem, blk, sizeof blk) == 4, "replace: G4 not wiped on the next pass");
+        key(1, 69), run(3), key(0, 69);     /* A4, then dub: it stays */
+        d->set_param(mem, rm, 0);
+        run(96 * 2);
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 6 && blk[8] == 69, "replace then dub: A4 not kept");
+        rec(MOD_REC_END), rec(MOD_REC_RESTORE);
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 24, "replace: RESTORE: %u bytes", d->save(mem, blk, sizeof blk));
+    }
+
     printf("PASS: seq2: a first take sets the length at its bar's end and keeps timing as played; plays back on time; "
-           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor; wipe; KEEP + REC (%u checks)\n", checks);
+           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor; wipe; KEEP + REC; replace (%u checks)\n", checks);
     return 0;
 }

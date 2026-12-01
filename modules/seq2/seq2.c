@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: MIT */
 #include "module.h"
 
-enum { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_LOW, P_AT, P_KEY, P_NLEN, P_NVEL, NP };
+enum { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_LOW, P_AT, P_KEY, P_NLEN, P_NVEL, P_RMODE, NP };
 #define NNOTES          160
 #define U_STEP          24                  /* 96ths of a quarter in a 16th */
 #define MAX_STEPS       128
@@ -38,6 +38,8 @@ static const struct mod_param params[NP] = {
     { "key",      "",  0, 127, 60, MOD_INT, MOD_P_NO_STATE },
     { "note len", "",  0, 64, 0,  MOD_INT, MOD_P_NO_STATE },   /* the note under the cursor, 16ths */
     { "note vel", "",  1, 127, 100, MOD_INT, MOD_P_NO_STATE },
+    { "rec mode", "",  0, 1, 0, MOD_INT, MOD_P_NO_STATE | MOD_P_HIDDEN },  /* the host's REC mode: dub, replace
+                                             * (a dub wipes what passes, every pass); on no page */
 };
 
 struct note {
@@ -291,6 +293,12 @@ static void play_span(struct state *s, uint32_t a, uint32_t b)
                 s->wipe_seen++;
             for (k = s->nn; k-- > 0; )
                 if (q_start(s, s->n[k].start, L) == ph)
+                    drop(s, k);
+            continue;
+        }
+        if (s->rs == MOD_RS_DUBBING && ip(s, P_RMODE)) {   /* replace: what is there goes as it passes, */
+            for (k = s->nn; k-- > 0; )      /* every pass (by its own start: a note just played is added */
+                if (s->n[k].start == ph)    /* after the playhead passed it) */
                     drop(s, k);
             continue;
         }
@@ -587,6 +595,7 @@ static const char *label(unsigned i, float x)
         return buf;
     }
     case P_NLEN:   return v ? 0 : "-";
+    case P_RMODE:  return v ? "replace" : "dub";
     }
     return 0;
 }
