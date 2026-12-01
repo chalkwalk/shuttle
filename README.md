@@ -85,7 +85,7 @@ What that means when you plan a set:
      unit is a USB disk: copy the folder to its root and eject. `INSTALL.TXT` in the zip says how
      much room it takes.
    - **From a checkout:** `make install` (it uses `hako install`; see [Building](#building)).
-3. Pick **SHUTTLE** in the menu. It comes with five demo songs (the set's SONG, TYPE to one, OK).
+3. Pick **SHUTTLE** in the menu. It comes with six demo songs (the set's SONG, TYPE to one, OK).
 
 Shuttle keeps everything in its own folder: the app, `MODULES/`, `GM.FNT` (the General MIDI
 sounds) and `DATA/` (your songs and settings). Songs made with the app before it was called
