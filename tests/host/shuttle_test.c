@@ -136,6 +136,8 @@ static void sk_clear(void)
     }
     memset(sets, 0, sizeof sets), set_on = -1;
 }
+/* KEEP held 0.4 s alone: the save (a tap only says so: the owner, 2026-12-01) */
+static void hr_keep(void) { hr_down(B_KEEP), hr_run(UI_KEEP_HOLD / 48 + 20), hr_up(B_KEEP); }
 static void sk_keep(unsigned k) { hr_down(B_KEEP), hr_key_down(sk_kb[k]), hr_key_up(sk_kb[k]), hr_up(B_KEEP), hr_run(5); }
 static void sk_launch(unsigned k) { hr_down(B_TRACKS), hr_key_down(sk_kb[k]), hr_key_up(sk_kb[k]), hr_up(B_TRACKS), hr_run(5); }
 
@@ -1217,7 +1219,7 @@ static void bounce_test(void)
         CHECK(loops_unsaved() == 0x10, "bounce: unsaved loops %#x", loops_unsaved());
         CHECK(nb <= 200000, "bounce: the take too long for the test (%u)", nb);
         pool_read(ls->id, 0, nb, a0[0], a0[1]);
-        hr_press(B_KEEP), hr_run(5);        /* no stick: asked, as before */
+        hr_keep(), hr_run(5);        /* no stick: asked, as before */
         CHECK(save_asked == 2 && !strcmp(status, "no stick: skip loop T5? OK / NO") && hr_disk_writes == w,
               "bounce: SAVE with a loop, no stick: %d, %s", save_asked, status);
         hr_press(B_NO), hr_run(5);
@@ -1238,7 +1240,7 @@ static void bounce_test(void)
                                              * stopped for it (the review 2026-11-27, A5) */
             unsigned sil = hr_silences;
             CHECK(ui.running, "bounce: not playing at KEEP");
-            hr_press(B_KEEP), hr_run(5);
+            hr_keep(), hr_run(5);
             CHECK(!save_asked && hr_silences == sil && loops_unsaved() && strstr(status, "loops at the stop"),
                   "bounce: KEEP playing with a loop: %u silences, unsaved %#x (%s)", hr_silences - sil, loops_unsaved(), status);
             play_stop(), hr_run(20), keep_flush();  /* (the stop's flush, at once) */
@@ -1257,15 +1259,15 @@ static void bounce_test(void)
             f_close(&f);
         }
         w = hr_disk_writes;
-        hr_press(B_KEEP), hr_run(5);
+        hr_keep(), hr_run(5);
         CHECK(strstr(status, "saved") && !strstr(status, "loop"), "bounce: a second KEEP wrote the loop again: %s", status);
         pool.s[ls->id].saved = 0, loops_force_full = 1, w = hr_disk_writes;
-        hr_press(B_KEEP), hr_run(5);
+        hr_keep(), hr_run(5);
         CHECK(save_asked == 2 && !strcmp(status, "no room: skip loop T5? OK / NO") && hr_disk_writes == w,
               "bounce: SAVE with no room: %d, %s", save_asked, status);
         hr_press(B_NO), hr_run(5);
         CHECK(!save_asked && hr_disk_writes == w, "bounce: NO saved (%s)", status);
-        hr_press(B_KEEP), hr_run(5), hr_press(B_OK), hr_run(5);
+        hr_keep(), hr_run(5), hr_press(B_OK), hr_run(5);
         CHECK(!save_asked && (hr_disk_writes > w || keep_song || keep_take) && !strstr(status, "loop"), "bounce: OK did not go on to save (%s)", status);
         loops_force_full = 0, pool.s[ls->id].saved = 1;
         {                                   /* the power cycle: the take and its feed out of RAM */
@@ -1572,7 +1574,7 @@ static void stick_test(void)
         if (!ui.running)
             play_stop(), hr_run(20);
         q0 = audio_silences;
-        hr_press(B_KEEP), hr_run(5);
+        hr_keep(), hr_run(5);
         CHECK(audio_silences == q0 && strstr(status, "saved"), "stick: KEEP playing: %u gaps, '%s'", audio_silences - q0, status);
         play_stop(), hr_run(20), keep_flush();
         patch_path(path, patch);
@@ -2594,11 +2596,58 @@ static void mfx_three_test(void)
     mfx_chain_names(names, sizeof names);
     CHECK(!strcmp(names, "scale>arp>accent"), "mfx3: added after a gap '%s'", names);
     /* the song keeps them, in order, with their bypasses */
-    hr_press(B_KEEP), hr_run(50);
+    hr_keep(), hr_run(50);
     load_patch(patch), hr_run(50);
     mfx_chain_names(names, sizeof names);
     CHECK(!strcmp(names, "scale>arp>accent") && ui.bypass & slot_bypass_bit(mfx_slot_at(trk, 1)), "mfx3: loaded '%s' (bypass %x)",
           names, ui.bypass);
+}
+/* Saving (the owner, 2026-12-01): a KEEP tap only says how; held 0.4 s it saves; BACK right after a
+ * save puts the file as it was back (the work stays, unsaved), again: forward. */
+static void save_back_test(void)
+{
+    unsigned a, c;
+    a = cut_songs(&c);
+    if (ui.running)
+        play_stop(), hr_run(50);
+    load_patch(c), hr_run(20);
+    tracks[0].level = 40, song_edit(), hr_keep(), hr_run(20);
+    CHECK(!song_dirty && strstr(status, "saved"), "save: %s", status);
+    tracks[0].level = 70, song_edit(), hr_run(5);
+    hr_press(B_KEEP), hr_run(5);
+    CHECK(song_dirty && !strcmp(status, "hold KEEP to save"), "save: a KEEP tap saved (%s)", status);
+    hr_keep(), hr_run(20);
+    CHECK(!song_dirty && strstr(status, "BACK"), "save: no BACK offered (%s)", status);
+    with(B_TRACKS, B_NO), hr_run(5);
+    CHECK(song_dirty && tracks[0].level == 70 && strstr(status, "back"), "save BACK: dirty %u, level %g (%s)",
+          song_dirty, tracks[0].level, status);
+    load_patch(c), hr_run(20);
+    CHECK(tracks[0].level == 40, "save BACK: the file has level %g, not the one before the save (40)", tracks[0].level);
+    tracks[0].level = 70, song_edit(), hr_keep(), hr_run(20);
+    with(B_TRACKS, B_NO), hr_run(5);
+    with(B_TRACKS, B_NO), hr_run(5);        /* forward: the save again */
+    CHECK(!song_dirty && strstr(status, "forward"), "save BACK, forward: dirty %u (%s)", song_dirty, status);
+    load_patch(c), hr_run(20);
+    CHECK(tracks[0].level == 70, "save forward: the file has level %g (70)", tracks[0].level);
+    /* playing: the file waits for the stop; BACK before it calls the save off */
+    hr_press(B_PLAY), hr_run(100);
+    tracks[0].level = 55, song_edit(), hr_keep(), hr_run(200);
+    with(B_TRACKS, B_NO), hr_run(5);
+    CHECK(song_dirty && strstr(status, "back"), "save BACK playing: dirty %u (%s)", song_dirty, status);
+    play_stop(), hr_run(3000);
+    load_patch(c), hr_run(20);
+    CHECK(tracks[0].level == 70, "save BACK playing: the file has level %g (70: the save called off)", tracks[0].level);
+    /* saved playing, written at the stop; playing again, BACK: the old file back at the next stop */
+    hr_press(B_PLAY), hr_run(100);
+    tracks[0].level = 33, song_edit(), hr_keep(), hr_run(200);
+    play_stop(), hr_run(3000);
+    hr_press(B_PLAY), hr_run(100);
+    with(B_TRACKS, B_NO), hr_run(5);
+    CHECK(song_dirty && strstr(status, "back"), "save BACK after its stop: dirty %u (%s)", song_dirty, status);
+    play_stop(), hr_run(3000);
+    load_patch(c), hr_run(20);
+    CHECK(tracks[0].level == 70, "save BACK after its stop: the file has level %g (70)", tracks[0].level);
+    (void)a;
 }
 /* The mix in scenes (the user, round 3): every scene holds each track's level, pan and sends; a
  * launch (or a morph) sets them, under a mute too; a fader ridden after shows `Sc1*` until KEEP +
@@ -2651,7 +2700,7 @@ static void scene_mix_test(void)
     play_stop(), hr_run(20);
     mix[X_GLIDE] = 0;
     /* the song keeps them */
-    hr_press(B_KEEP), hr_run(50);
+    hr_keep(), hr_run(50);
     load_patch(c), hr_run(20), load_patch(a), hr_run(20);
     CHECK(sets[0].used && fabsf(sets[0].mix[1][0] - 67) < 0.01f && fabsf(sets[1].mix[1][1] + 40) < 0.01f,
           "scene mix: not kept by the song (%g %g)", sets[0].mix[1][0], sets[1].mix[1][1]);
@@ -2833,7 +2882,7 @@ static void knob_lane_test(void)
     scene_recall(1);
     CHECK(trk->lanes_.tgt[0] == tgt(S_ENGINE, (unsigned)ci) && lane_pts(0) >= 10, "lanes: a recall: %u", trk->lanes_.tgt[0]);
     /* the song keeps them */
-    hr_press(B_KEEP), hr_run(50);
+    hr_keep(), hr_run(50);
     load_patch(a), hr_run(20), load_patch(c), hr_run(20);
     track_use(0);
     n = lane_pts(0);
@@ -2998,11 +3047,11 @@ static void cut_save_test(void)
     if (!ui.running)
         play_stop(), hr_run(20);
     mix[X_TEMPO] = 101, set_tempo(101), song_edit();
-    hr_press(B_KEEP), hr_run(5);            /* c kept at 101: the file at the stop */
+    hr_keep(), hr_run(5);            /* c kept at 101: the file at the stop */
     cut_build(a);
     CHECK(patch == a, "saves: no cut to a (%u)", patch);
     mix[X_TEMPO] = 102, set_tempo(102), song_edit();
-    hr_press(B_KEEP), hr_run(5);            /* a kept at 102: c's text still waits */
+    hr_keep(), hr_run(5);            /* a kept at 102: c's text still waits */
     mix[X_TEMPO] = 104, set_tempo(104), song_edit();    /* then a changed, unsaved */
     cut_build(c);
     CHECK(patch == c, "saves: no cut to c (%u)", patch);
@@ -3959,7 +4008,7 @@ static void song_copy_test(void)
         hr_turn(ENC_TYPE, -1), hr_run(20);
     CHECK(empty_asked >= 0, "copy: no \"a new song\" (%s)", status);
     k = (unsigned)empty_asked;
-    hr_press(B_KEEP), hr_run(20);
+    hr_keep(), hr_run(20);
     CHECK(patch == k && patch_exists(k) && patch_exists(a) && song_id[k] && song_id[k] != song_id[a]
           && strcmp(song_names[k], song_names[a]) && !song_dirty && strstr(status, "copy"),
           "copy: patch %u (new %u, from %u), ids %08X %08X, '%s' '%s', dirty %u, '%s'", patch, k, a,
@@ -5457,7 +5506,7 @@ int main(int argc, char **argv)
         if (ran)
             play_stop(), hr_run(20);
         song_name[0] = 0;
-        hr_press(B_KEEP), hr_run(5);
+        hr_keep(), hr_run(5);
         CHECK(song_name[0] && strchr(song_name, ' ') && !strncmp(status, "saved ", 6) && strstr(status, song_name),
               "KEEP unnamed: named and saved: %s (%s)", song_name, status);
         snprintf(first, sizeof first, "%s", song_name);
@@ -5471,7 +5520,7 @@ int main(int argc, char **argv)
         CHECK(!strcmp(song_names[1], first), "the scan: P01 is %s", song_names[1]);
         load_patch(1), hr_run(20);
         CHECK(!strcmp(song_name, first) && strstr(status, first), "loaded: %s (%s)", song_name, status);
-        hr_press(B_KEEP), hr_run(5);        /* named: KEEP saves, the name kept */
+        hr_keep(), hr_run(5);        /* named: KEEP saves, the name kept */
         CHECK(!strcmp(song_name, first) && !strncmp(status, "saved ", 6), "KEEP named: %s", status);
         {                                   /* KEEP playing: no silence, no file till the stop (the
                                              * user, 2026-11-21: the music froze on a save) */
@@ -5482,7 +5531,7 @@ int main(int argc, char **argv)
             snprintf(want, sizeof want, "%s", "Mellow Quartz");
             snprintf(song_name, sizeof song_name, "%s", want);
             sil = hr_silences, wr = hr_disk_writes;
-            hr_press(B_KEEP), hr_run(5);
+            hr_keep(), hr_run(5);
             CHECK(ui.running && (keep_song == 2 || keep_take == 2) && hr_silences == sil && hr_disk_writes == wr && !strncmp(status, "saved Mellow", 12),
                   "KEEP playing: %u silences, %u writes, waits %u (%s)", hr_silences - sil, hr_disk_writes - wr, keep_song, status);
             hr_run(3000);                   /* the record, written while it plays */
@@ -5499,7 +5548,7 @@ int main(int argc, char **argv)
             CHECK(!keep_song && !keep_take && strstr(line, "N Mellow Quartz") && rec_read(got, sizeof got) <= 0,
                   "stopped: the file %.20s, waits %u, the record cleared", line, keep_song);
             snprintf(song_name, sizeof song_name, "%s", first);
-            hr_press(B_KEEP), hr_run(5);
+            hr_keep(), hr_run(5);
         }
         {                                   /* a record past flashbg's 64 blocks (a song with its
                                              * states full: 100 KB, the user): written in jobs, whole */
@@ -5570,7 +5619,7 @@ int main(int argc, char **argv)
     }
     if (!slots[S_ENGINE].mem)               /* (empty: a voice for what follows, as So01's) */
         slots[S_ENGINE].file = find_file("polysaw", MOD_ENGINE), slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
-    hr_press(B_KEEP), hr_run(5);
+    hr_keep(), hr_run(5);
     CHECK(patch == 2 && patch_exists(2), "KEEP on So02: patch %u (%s)", patch, status);
     hr_run(600);
     {                                       /* unsaved changes: "a new song" asks first (the user,
@@ -5746,7 +5795,7 @@ int main(int argc, char **argv)
         ph = lfos[0].phase - ph;
         ph -= (float)(int)(ph + 1.0f) - 1.0f;
         CHECK(fabsf(ph - 0.25f) < 0.03f, "4 Hz: %g of a cycle in 62 ms", ph);
-        hr_press(B_KEEP);                 /* the song it is on: no question */
+        hr_keep();                 /* the song it is on: no question */
         hr_run(10);
         CHECK(!strncmp(status, "saved ", 6), "LFO: SAVE: %s", status);
         mix[X_L1TO] = 0;
@@ -9576,6 +9625,7 @@ int main(int argc, char **argv)
     send_bypass_test();
     mfx_three_test();
     scene_mix_test();
+    save_back_test();
     lane_scale_test();
     knob_lane_test();
     seq2_app_test();

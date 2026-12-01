@@ -30,6 +30,8 @@
 
 #define UI_RATE         48000u
 #define UI_DOUBLE       (UI_RATE * 4 / 10)  /* two taps of one target this close: now */
+#define UI_KEEP_HOLD    (UI_RATE * 4 / 10)  /* KEEP held alone this long saves (a tap saved by accident:
+                                             * the owner, 2026-12-01) */
 #define UI_FLICK        (UI_RATE * 3 / 100) /* activity: a 30 ms pulse */
 #define UI_LOWEST       48                  /* the lowest key at octave 0: C3 */
 #define UI_SLOW         1                   /* encoder steps, in quarters of a normal one: */
@@ -98,7 +100,8 @@ enum {
     UI_REC_CLEAR,   /* NO held + REC: clear the focused track's sequence (BACK undoes) */
     UI_PLAY,        /* PLAY tapped: play / stop */
     UI_RELAUNCH,    /* SET: track `stage` held + PLAY: its sequencers again */
-    UI_SAVE,        /* KEEP tapped alone: save the song */
+    UI_SAVE,        /* KEEP held alone UI_KEEP_HOLD: save the song (ui_hold; the song list: on its release) */
+    UI_SAVE_HINT,   /* KEEP tapped alone: "hold KEEP to save" */
     UI_OCTAVE,      /* UP / DOWN: ui.octave moved, delta */
     UI_TRANSPOSE,   /* TRACKS held + UP / DOWN: ui.transpose moved, delta */
     UI_FACE,        /* TRACKS tapped alone: ui.face flipped */
@@ -133,7 +136,7 @@ static const struct ui_rule ui_grammar[] = {
     { "stage", "", "SOUND", "tap", "focus the stage", "", "", UI_STAGE },
     { "stage", "", "SOUND", "tap", "the focused one again: its next page", "", "", UI_STAGE },
     { "stage", "", "SET", "tap", "a mute, on the grid", "", "", UI_MUTE },
-    { "stage", "", "SET", "double tap", "a mute, now", "double 0.4 s", "", UI_MUTE },
+    { "stage", "", "SET", "double tap", "a mute, now", "0.4 s", "", UI_MUTE },
     { "TYPE", "", "SOUND", "turn", "choose the focused stage's module (OK confirms)", "", "", UI_TYPE },
     { "TYPE", "", "SET", "turn", "track 1's level", "", "", UI_LEVEL },
     { "TYPE", "a stage", "SOUND", "hold + turn", "that stage's pages, both ways", "", "", UI_PAGE },
@@ -148,11 +151,11 @@ static const struct ui_rule ui_grammar[] = {
     { "stage", "TRACKS", "any", "hold + press", "focus that track (the focused one: the set)", "", "", UI_FOCUS },
     { "stage", "TRACKS", "any", "hold + press", "one track held + another: a key group", "", "", UI_GROUP },
     { "black keys", "shift:TRACKS", "any", "hold + press", "low five: that track's mute, on the grid", "", "key", UI_MUTE },
-    { "black keys", "shift:TRACKS", "any", "double tap", "low five: the mute now", "double 0.4 s", "key", UI_MUTE },
+    { "black keys", "shift:TRACKS", "any", "double tap", "low five: the mute now", "0.4 s", "key", UI_MUTE },
     { "black keys", "shift:TRACKS", "any", "hold + press", "middle five: a state, on the grid", "", "key", UI_STATE },
-    { "black keys", "shift:TRACKS", "any", "double tap", "middle five: the state now", "double 0.4 s", "key", UI_STATE },
+    { "black keys", "shift:TRACKS", "any", "double tap", "middle five: the state now", "0.4 s", "key", UI_STATE },
     { "black keys", "shift:TRACKS", "any", "hold + press", "high five: a scene, on the grid", "", "key", UI_SCENE },
-    { "black keys", "shift:TRACKS", "any", "double tap", "high five: the scene now", "double 0.4 s", "key", UI_SCENE },
+    { "black keys", "shift:TRACKS", "any", "double tap", "high five: the scene now", "0.4 s", "key", UI_SCENE },
     { "black keys", "shift:KEEP", "any", "hold + press", "middle five: keep a state there", "", "key", UI_KEEP_STATE },
     { "black keys", "shift:KEEP", "any", "hold + press", "high five: keep what is heard as a scene", "", "key", UI_KEEP_SCENE },
     { "black keys", "shift:KEEP", "any", "hold + press", "low five: the track kept as audio", "", "key", UI_BOUNCE },
@@ -170,7 +173,7 @@ static const struct ui_rule ui_grammar[] = {
     { "NO", "", "recording", "hold + press", "held + a key: that note out of the take", "", "", UI_NOTE_OUT },
     { "NO", "shift:TRACKS", "any", "hold + press", "BACK: the last destructive act undone (again: redone)", "", "", UI_BACK },
     { "REC", "", "any", "tap", "record on the focused track", "", "", UI_REC },
-    { "REC", "", "any", "double tap", "a take's end, now (seq: no dub after it)", "double 0.4 s", "", UI_REC },
+    { "REC", "", "any", "double tap", "a take's end, now (seq: no dub after it)", "0.4 s", "", UI_REC },
     { "REC", "a track", "SET", "hold + press", "record on that track", "", "", UI_REC },
     { "REC", "PLAY", "any", "hold + press", "tap the tempo", "", "", UI_TEMPO },
     { "REC", "shift:KEEP", "any", "hold + press", "keep the last bars just played", "", "", UI_KEEP_LAST },
@@ -178,7 +181,8 @@ static const struct ui_rule ui_grammar[] = {
     { "PLAY", "", "any", "tap", "play / stop", "", "", UI_PLAY },
     { "PLAY", "a track", "SET", "hold + press", "relaunch the track", "", "", UI_RELAUNCH },
     { "PLAY", "shift:TRACKS", "any", "hold + press", "the background song's view (again: out)", "", "", UI_DECK_VIEW },
-    { "KEEP", "", "any", "tap", "save the song", "", "", UI_SAVE },
+    { "KEEP", "", "any", "hold", "save the song", "0.4 s", "", UI_SAVE },
+    { "KEEP", "", "any", "tap", "says to hold it", "", "", UI_SAVE_HINT },
     { "KEEP", "NO", "any", "hold + press", "throw away: the song the list shows, to the trash", "", "", UI_UNKEEP },
     { "UP / DOWN", "", "any", "tap", "octave", "", "", UI_OCTAVE },
     { "UP / DOWN", "shift:TRACKS", "any", "hold + press", "transpose", "", "", UI_TRANSPOSE },
@@ -631,7 +635,7 @@ static int ui_up(const struct event *e, struct ui_action *a)
         tap = !ui.keep_used, ui.keep_down = 0;
         if (!tap)
             return 0;
-        a->type = UI_SAVE, a->at = ui.keep_at;
+        a->type = ui.now - ui.keep_at >= UI_KEEP_HOLD ? UI_SAVE : UI_SAVE_HINT, a->at = ui.keep_at;
         return 1;
     case UI_BTN_NO:
         if (ui.no_quiet) {                  /* the end of a pair TRACKS let go of first */
@@ -649,6 +653,19 @@ static int ui_up(const struct event *e, struct ui_action *a)
         return 1;
     }
     return 0;
+}
+
+/* Call each pass: an action that comes of a hold alone (KEEP held UI_KEEP_HOLD: the save, at once,
+ * so it is seen as it happens). Not on the song list, where KEEP held shows the lists: there the
+ * save is on its release. */
+static int ui_hold(struct ui_action *a)
+{
+    if (!ui.keep_down || ui.keep_used || ui.list_keys || ui.now - ui.keep_at < UI_KEEP_HOLD)
+        return 0;
+    memset(a, 0, sizeof *a);
+    ui.keep_used = 1;                       /* (its release: nothing more) */
+    a->type = UI_SAVE, a->at = ui.keep_at;
+    return 1;
 }
 
 /* An event from controls.h into at most one action; returns 0 if nothing for the app. */

@@ -15,7 +15,7 @@ path = os.path.join(OUT, "keep_gap.wav")
 p = subprocess.Popen([sys.executable, os.path.join(TOOLS, "listen.py"), "--use", "1,2", "--seconds", "6",
                       "--wav", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1.5)
-u.tap("KEEP")
+u.down("KEEP"); time.sleep(0.5); u.up("KEEP")           # (a save is a hold: 2026-12-01)
 time.sleep(1.0)
 said = row(14)
 p.wait()

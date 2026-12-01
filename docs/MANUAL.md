@@ -227,7 +227,10 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   lists, and the title bar shows its short form. Each short form is one song's. On SONG's
   "feel & name" page each word's encoder offers ten words: the song's own first, then nine picked
   for that song (the same each visit); a pair another song has is passed over.
-- **Save**: KEEP. A song without a name gets the first free pair of its words first. It goes to
+- **Save**: **hold KEEP** (0.4 s; a tap only says `hold KEEP to save`, as KEEP is also the hand that
+  stores states, scenes and lists). On the song list the save comes as KEEP is let go (held there, it
+  shows the lists). **BACK** (TRACKS + NO) right after a save puts the file back as it was and leaves
+  your work as it is, unsaved (`back: FaWi as before the save`); again: saved. A song without a name gets the first free pair of its words first. It goes to
   `PATCH/<id>.CFG` (an id of eight hex digits, from a counter that only goes up; up to 1007 songs); a song with loops writes them to a USB stick (below). Playing, the music goes
   on: the song is kept at once in the unsaved work's copy (written without a gap), and its file
   is written when you stop (the flash's writes would stop the sound).
@@ -267,7 +270,7 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   brings the song you left back as it was. Playing, it is a cut on the grid like any other (the old
   song's tails ring on), at the tempo heard, and the panel lands on T1's VOICE to choose a sound
   (`a new song: T1 VOICE`); OK again before the bar: now.
-- **A copy**: SONG, TYPE to `a new song`, **KEEP**: the song as you hear it (unsaved changes too) is
+- **A copy**: SONG, TYPE to `a new song`, **KEEP** (held, let go): the song as you hear it (unsaved changes too) is
   saved as a new song with a name of its own (`copy of FaWi: Blue Kite`), and you go on with the
   copy; the song it came from keeps its file as last saved. Playing, it is written at the stop.
 - **The trash**: on the song list, TYPE to a song, then **NO held + KEEP**: it goes to the trash

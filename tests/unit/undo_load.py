@@ -26,7 +26,7 @@ def song():
 
 new_song(); u.focus(1)
 u.load("VOICE", "fm"); time.sleep(0.5)
-u.tap("KEEP"); time.sleep(2.0)
+u.down("KEEP"); time.sleep(0.5); u.up("KEEP"); time.sleep(1.5)
 said = row(14)
 kept, name = song(), said[6:].split("  ")[0] if said.startswith("saved ") else ""
 check("kept %s (%s)" % (kept, name), name and "*" not in row(0).split()[0], row(0) + " | " + said)

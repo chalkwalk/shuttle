@@ -100,7 +100,7 @@ check(m.startswith("tempo locked by loops"), "the taps ask: " + m)
 u.tap("NO"); time.sleep(0.4)
 check(abs(u.state()["bpm"] - base["bpm"]) < 0.2, "NO kept the tempo (%.1f)" % u.state()["bpm"])
 
-u.tap("KEEP"); time.sleep(0.4)             # no USB stick here: asked (with one, LOOPS/ on it)
+u.down("KEEP"); time.sleep(0.5); u.up("KEEP"); time.sleep(0.1)           # no USB stick here: asked (with one, LOOPS/ on it)
 m = row(14)
 check(m.startswith("no stick: save without loop T2?"), "KEEP asks: " + m)
 u.tap("NO"); time.sleep(0.4)

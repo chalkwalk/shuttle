@@ -2280,7 +2280,7 @@ static int shuttle_disk_sysex(int unit)
 }
 
 /* BACK's copy (PLAN 2.5, D3; below, at bk_back): what the last destructive act replaced. */
-enum { BK_NONE, BK_SLOT, BK_STATE, BK_SCENE, BK_SONG, BK_DROP, BK_TRASH, BK_CUT, BK_LEVELS };
+enum { BK_NONE, BK_SLOT, BK_STATE, BK_SCENE, BK_SONG, BK_DROP, BK_TRASH, BK_CUT, BK_LEVELS, BK_SAVE };
 static int deck_cue_cut(void), deck_cue(int setup);   /* (build.h) */
 static struct {
     unsigned kind, t, k;                    /* track t's slot k, or state k; scene k */
@@ -2313,6 +2313,45 @@ static unsigned bk_uns;                     /* BK_SONG: going back to this song 
 static int bk_saved_of(unsigned n);
 static void bk_drop_take(unsigned t);
 static void bk_note(void);
+
+/* BACK of a save (the owner, 2026-12-01): the file a save replaced, as text in bk_text, so BACK
+ * right after puts it back and the work stays, unsaved. Kept in RAM, not as a file beside the song:
+ * BACK reaches only the last act anyway. Playing, the save's file waits for the stop: the old one is
+ * read then (bk_text 0 until), and a BACK before it calls the save off. */
+static char *disk_text(const char *path, unsigned *n)
+{
+    FIL f;
+    UINT got = 0;
+    char *t = 0;
+    *n = 0;
+    if (f_open(&f, path, FA_READ) != FR_OK)
+        return 0;
+    if (f_size(&f) <= CFG_MAX && (t = text_alloc((uint32_t)f_size(&f) + 1)) != 0) {
+        if (f_read(&f, t, (UINT)f_size(&f), &got) != FR_OK || got != f_size(&f))
+            text_free(t), t = 0;
+        else
+            t[got] = 0, *n = got;
+    }
+    f_close(&f);
+    return t;
+}
+static void bk_save_take(unsigned n)        /* song n is being saved over its file */
+{
+    bk_drop();
+    bk.kind = BK_SAVE, bk.k = n;
+    bk_text_set(0, 0);
+    snprintf(bk.what, sizeof bk.what, "save of %s", song_short(n));
+}
+static void bk_save_old(unsigned n)         /* just before song n's file is written: the old kept */
+{
+    char p[PATH_LEN];
+    if (bk.kind != BK_SAVE || bk.k != n || bk.fwd || bk_text)
+        return;
+    patch_path(p, n);
+    bk_text = disk_text(p, &bk_n);
+    if (!bk_text)                           /* (none, or no room: nothing BACK can give) */
+        bk_drop();
+}
 
 /* Save the setup as patch n (and SHUTTLE.CFG). */
 static unsigned cue_song;                   /* the song whose file cue_text holds */
@@ -2443,6 +2482,7 @@ static void keep_flush(void)
         return;
     keep_song = 0, keep_quiet = 0;
     home_dirs();
+    bk_save_old(n);                         /* (BACK of this save: the file it replaces) */
     patch_path(path, n);
     k = cfg_write_text(path, keep_text, keep_n);
     keep_drop();
@@ -2576,11 +2616,15 @@ static void cfg_save(unsigned n)
         song_dirty = recover_kept = 0;
         if (bk.kind == BK_SONG)
             bk_dirty = 1;
+        if (had_on)                         /* over a file: BACK can give it back (read at the stop) */
+            bk_save_take(n), bk_note();
         return;
     }
     keep_song = keep_take = 0;              /* (this write is newer than one waiting) */
     wait_drop(n, 0);
     home_dirs();
+    if (had_on)                             /* over a file: the old one kept for BACK */
+        bk_save_take(n), bk_save_old(n);
     uns_path(path, n), f_unlink(path);      /* (its unsaved work: this, now kept) */
     patch_path(path, n);
     if (!cfg_write(path, 0)) {              /* the song stays the one it was: nothing moved */
@@ -2599,6 +2643,8 @@ static void cfg_save(unsigned n)
     song_dirty = recover_kept = 0;
     if (bk.kind == BK_SONG)                 /* the song as it was differs from this file, maybe */
         bk_dirty = 1;
+    if (bk.kind == BK_SAVE && bk.k == n)
+        bk_note();
     recover_clear();
 #undef SAVE_UNDONE
 }
@@ -3772,6 +3818,36 @@ static void bk_back(void)
         snprintf(status, sizeof status, "%s: %s %s", dir, song_short(bk.k), song_tr[bk.k] ? "to the trash" : "restored");
         bk.fwd ^= 1;
         return;                             /* (the song playing is as it was: not an edit) */
+    case BK_SAVE:                           /* a save: the file as it was, the work unsaved; again: saved */
+        if (bk.k != patch) {
+            snprintf(status, sizeof status, "nothing to take back");
+            return;
+        }
+        if (bk.fwd) {                       /* forward: the save again */
+            cfg_save(bk.k);
+            if (bk.kind == BK_SAVE)
+                snprintf(status, sizeof status, "forward: %s saved", song_short(bk.k));
+            return;
+        }
+        if (keep_take == bk.k + 1 || keep_song == bk.k + 1) {   /* playing, not yet written: off */
+            keep_undo_now();
+            keep_take = keep_song = 0, keep_drop();
+        } else if (bk_text) {               /* written: the old file back (playing: at the stop) */
+            char p[PATH_LEN];
+            patch_path(p, bk.k);
+            if (ui.running ? !wait_put(bk.k, WAIT_KEEP, bk_text, bk_n) : !cfg_write_text(p, bk_text, bk_n)) {
+                snprintf(status, sizeof status, "BACK: %s not written", song_short(bk.k));
+                return;
+            }
+            song_dirty = 1, recover_kept = 0;
+        } else {
+            snprintf(status, sizeof status, "nothing to take back");
+            return;
+        }
+        bk_text_set(0, 0);
+        bk.fwd = 1;
+        snprintf(status, sizeof status, "back: %s as before the save", song_short(bk.k));
+        return;
     case BK_CUT:                            /* after a cut: the cut back, on the grid (its song behind) */
         if (deck_bg_song() != bk.k || !decks[deck_bg()].ready || !deck_cue(0))   /* (as it was: no glide,
                                                                                   * no meet; another behind since: not that) */
@@ -6099,6 +6175,8 @@ static void shuttle_block(void)
         if (ui_event(&e, &a))
             act(&a), list_keys_now();
     }
+    if (ui_hold(&a))                    /* KEEP held alone: the save (msdk/ui.h) */
+        pwr_touch(), act(&a), list_keys_now();
     if (panic_rest && panic_skip)       /* (NO + OK: not in its own pass) */
         panic_skip = 0;
     else if (panic_rest) {              /* OK held's other tracks: one a pass */

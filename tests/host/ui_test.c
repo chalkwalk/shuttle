@@ -136,7 +136,22 @@ int main(void)
     press(PLAY);
     CHECK(turn(ENC_2, 1) && a.type == UI_TEMPO_TURN && a.delta == 1, "PLAY held + 2: the tempo");
     CHECK(!release(PLAY), "PLAY turned: no play on release");
-    CHECK(!press(KEEP) && release(KEEP) && a.type == UI_SAVE, "KEEP: save, on its release");
+    /* KEEP held 0.4 s alone saves, at once (the owner, 2026-12-01: a tap saved by accident); a tap
+     * only says how; on the song list (its keys) the hold shows the lists, so it saves on release */
+    CHECK(!press(KEEP) && release(KEEP) && a.type == UI_SAVE_HINT, "KEEP tapped: the hint, not a save (%d)", a.type);
+    press(KEEP), wait(UI_KEEP_HOLD - 640);
+    CHECK(!ui_hold(&a), "KEEP held less than 0.4 s: saved");
+    wait(1280);
+    CHECK(ui_hold(&a) && a.type == UI_SAVE, "KEEP held 0.4 s: no save");
+    CHECK(!ui_hold(&a), "KEEP held on: saved twice");
+    CHECK(!release(KEEP), "KEEP let go after its save: acted again");
+    ui.list_keys = 1;
+    press(KEEP), wait(UI_KEEP_HOLD + 640);
+    CHECK(!ui_hold(&a), "the song list: KEEP held saved before its release");
+    CHECK(release(KEEP) && a.type == UI_SAVE, "the song list: KEEP held and let go: no save");
+    press(KEEP), wait(UI_KEEP_HOLD + 640), kdown(16), kup(16);
+    CHECK(!release(KEEP), "the song list: KEEP + a white key, then let go: saved too");
+    ui.list_keys = 0;
     press(KEEP);
     CHECK(press(REC) && a.type == UI_KEEP_LAST, "KEEP + REC: keep the last bars");
     release(REC);

@@ -1569,11 +1569,14 @@ static void act(const struct ui_action *a)
             snprintf(status, sizeof status, "T%u relaunch%s", a->stage + 1,
                      tracks[a->stage].relaunch_due ? " at the grid  NO: off" : "");
         break;
-    case UI_SAVE:                           /* KEEP tapped: the song saved, at once */
+    case UI_SAVE:                           /* KEEP held 0.4 s: the song saved, at once */
         if (empty_asked >= 0 && set_focus && set_stage == 0)
             song_copy();                    /* on SONG's "a new song": saved as a new one */
         else
             save_now();
+        break;
+    case UI_SAVE_HINT:                      /* KEEP tapped: a save is a hold (the owner, 2026-12-01) */
+        snprintf(status, sizeof status, "hold KEEP to save");
         break;
     case UI_LIST_ADD:                       /* the song list: KEEP + white key k, into list k */
         list_key_add(a->k);

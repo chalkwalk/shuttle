@@ -38,7 +38,7 @@ if (m._web_lcd_writes() < 10000) fail('screen: ' + m._web_lcd_writes() + ' write
 
 // KEEP: the song given a name and saved; its files as text (localStorage's) onto a fresh one's disk: it starts with it
 const fx = text(4).trim().split(/\s+/)[1];
-m._web_event(3, 2, 0), rms(16), m._web_event(4, 2, 0), rms(64);    // KEEP (the web's id 2: PLUS)
+m._web_event(3, 2, 0), rms(400), m._web_event(4, 2, 0), rms(64);   // KEEP held 0.4 s (the web's id 2: PLUS)
 if (!/^saved /.test(text(14))) fail('KEEP: not saved: ' + text(14));
 const files = m.UTF8ToString(m._web_files());
 if (!/== 1:\/SHUTTLE\/DATA\/PATCH\/[0-9A-F]{8}\.CFG/.test(files) || !files.includes('== 1:/SHUTTLE/DATA/SHUTTLE.CFG')) fail('files: ' + files.split('\n').filter(l => l.startsWith('==')).join(' '));
