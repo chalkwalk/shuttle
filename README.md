@@ -131,11 +131,11 @@ What each control means, complete (docs/ux/PLAN.md 2.7):
 
 | Control | Alone | A thing held | TRACKS held | KEEP held |
 |---|---|---|---|---|
-| stage buttons | SOUND: the stage, again its next page. SET: as with TRACKS held | | tap: focus that track; hold one, tap others: a key group | |
+| stage buttons | SOUND: the stage, again its next page. SET: as with TRACKS held | | tap: focus that track; tapped twice: half select (again: full); hold one, tap others: a key group | |
 | TYPE | SOUND: the stage's module (OK loads it). SET: track 1's level | a stage: its pages, both ways | the SET face's | on the song list: move the song within the list shown |
 | 1-4 | SOUND: the page. SET: levels of tracks 2-5 | a stage: peek. A track: its sound (VOICE page 1). A scene key: morph. PLAY: tempo | the SET face's | |
-| black keys | notes (SET latched: as with TRACKS held) | | low five: that track's mute, on the grid (double tap: now); middle: its states; high: scenes | store a state or a scene; a track: bounce it in place |
-| white keys | notes | NO, on the song list: the song out of that key's list | on the song list: show only that key's list (again: all) | the song into that key's list (A-V) |
+| black keys | notes (SET latched or half select: as with TRACKS held) | | low five: that track's mute, on the grid (double tap: now); middle: its states; high: scenes | store a state or a scene; a track: bounce it in place |
+| white keys | notes (half select: the song's scale) | NO, on the song list: the song out of that key's list | on the song list: show only that key's list (again: all) | the song into that key's list (A-V) |
 | OK | yes; else now; else let the latch go | switch it (a stage: bypass; a track: solo; keys: latch) | the set, in (SONG page 1) or out | update the current scene |
 | NO | call off all that waits | recording: wipe (+ a key: that note) | BACK; + a waiting target: that one off | |
 | REC | record | a track: there. PLAY: tap the tempo. NO: clear the track's sequence | | keep the last bars |
@@ -150,7 +150,10 @@ No control means more than four things. Panic is NO held + OK.
 - **Two faces.** SOUND is the focused chain: the buttons are its five stages, the encoders its page.
   SET is all the tracks: the buttons pick tracks 1-5, the black keys are the grid (mutes, states,
   scenes), the encoders the levels. TRACKS held gives SET while held; tapped twice it latches (one
-  tap: back). The white keys always play.
+  tap: back). The white keys always play; with TRACKS held or latched they play the song's scale.
+- **Half select.** TRACKS held and a track tapped twice: the black keys are the grid and the white
+  keys the song's scale without holding anything, on any page (the black keys' strip stays on
+  screen). Again: full, every key its note. MIX's `keys` says which a start begins in.
 - **Record it, or set it going.** A track's material is a phrase you record (REC: `seq` for notes,
   `looper` for audio) or a generator (`melody`, `turing`, `euclid`...). Most sets mix the two.
 - **What is played is played; BACK is one step.** Shuttle keeps one copy of what the last
