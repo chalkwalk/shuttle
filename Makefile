@@ -140,6 +140,14 @@ GMOD_CFLAGS += -fmodulo-sched-allow-regmoves
 GMOD_OPT_weather += -fno-modulo-sched-allow-regmoves
 GMOD_OPT_rain += -fno-modulo-sched-allow-regmoves
 endif
+# hako/toolchain/gcc-sms.patch, where the compiler has it: the swing modulo scheduler empties a
+# loop latch of register copies (a filter's rotated state), so the loop pipelines: fire -17 %,
+# organism -14 %, fm -4 %, rain and weather -2 %, on by default. sms-mem-distance (off by default)
+# works out which iterations' loads and stores of one array can meet: fire -21 % in all, but most
+# others a little slower, so fire only. Unit, 2026-11-30, bit-identical.
+ifneq ($(shell $(GCC6X) --param sms-mem-distance=1 -E -x c /dev/null 2>/dev/null && echo y),)
+GMOD_OPT_fire += --param sms-mem-distance=1
+endif
 # tools/sweep.py builds them elsewhere with flags of its own, last so they win
 GMOD ?= work/modules
 GMOD_EXTRA ?=

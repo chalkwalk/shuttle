@@ -97,6 +97,22 @@ wavetables fit now). Host ALL PASS, the unit suite 23 of 23 (over_budget three t
 the unit for the owner's playtest: this build, app and modules, installed with `make install`.
 Not reached:
 surf's wash loop runs II 10 in SPLOOP against TI's 8 (the SPLOOP scheduler, greedy, gives up at 8 and 9).
+The outliers against TI 8.5 looked at again (2026-11-30, TI's `cl6x -mw` report beside GCC's SMS
+dumps): four gaps. (1) Out-of-SSA copies in a loop's latch (a biquad's rotated state) keep the loop
+from being one block, so SMS skipped it: fire's and rain's band loops. hako/toolchain/gcc-sms.patch
+moves them into the body (fire -17 %, organism -14 %, fm -4 %). (2) SMS took a store of x[i] to feed
+the next iteration's load of x[i+1] (weather's cut filters 22 cycles a sample against TI's 12;
+resonator 31 against 12); the same patch's --param sms-mem-distance=1 works it out from the
+offsets, but on most loops the lower bound then leads SMS to worse schedules, so fire only (-21 %
+in all). What still holds the weather filters is the auto-incremented pointer: its register can't
+take SMS's register moves. (3) -fmodulo-sched-allow-regmoves, stock GCC's, off by default: surf
+-17 %, organism -13 %, wind -8 %, resonator -7 %, in the Makefile now. (4) No conditional moves
+in the C6x port (no movsicc/movsfcc, no float min/max), so a loop with an `if` or a clamp can't
+be if-converted before pipelining and SMS skips it: pluck's string and limiter loops, chorus,
+resonator's output, the weather ceiling. Not started (a day or two in c6x.md; predicate registers
+are few). Everything measured with tools/modbench on the unit, every module's output hash the same.
+gcc-sms.patch is built in work/gcc only (`make HAKO_GCC=work/gcc/inst`); the shared toolchain
+waits for the owner's go to be rebuilt with it.
 
 Bugs:
 - A latched note the governor drops never returns: a drone track goes silent for good.
@@ -139,6 +155,10 @@ For the owner (design):
 
 ## Next
 
+0. The compiler: with the owner's go, the shared toolchain rebuilt with gcc-sms.patch (as on
+   2026-11-30, the old one kept beside it); then rain and weather tried with regmoves again (with
+   the patch: -5 and -1 %), the cost table measured again (tools/bench.py), and the governor and
+   over prompt eased (the owner: too cautious now). Then gap (4), conditional moves, if wanted.
 1. Public: the repository made public, Pages set to deploy from Actions with the custom domain,
    the first release tagged and its catalogue on Hako's Apps page (ROADMAP.md).
 2. Phase 10 of the grammar, with the owner (ROADMAP.md).
