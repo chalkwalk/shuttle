@@ -1,0 +1,188 @@
+/* Host test of modules/seq2 (docs/design/2026-12-01-seq2-design.md): a first take sets the length
+ * at the end of its bar and keeps the notes as played (start and length in 96ths); they play back
+ * on the next pass at their time; quantize moves a start as it plays and leaves it stored; a dub
+ * adds where it falls; RESTORE takes a take back; the block saves and loads (and takes any bytes);
+ * the keys pass through; labels fit a cell. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "module.h"
+extern const struct mod_desc seq2_desc;
+
+#define CHECK(c, ...) do { checks++; if (!(c)) { printf("FAIL: seq2: " __VA_ARGS__); puts(""); exit(1); } } while (0)
+#define TICK            1000                /* frames a tick: 120 BPM */
+#define BLOCK           50                  /* frames a call (a tick is 20 of them) */
+
+static const struct mod_desc *d = &seq2_desc;
+static struct { unsigned st, n, v; uint32_t at; } ev[512];
+static unsigned nev, checks;
+static uint32_t now;
+static float value[16];
+static struct mod_time tl = { 1, 0, TICK, 120, 4, 4 };
+static void midi_out(void *ctx, unsigned st, unsigned n, unsigned v)
+{
+    (void)ctx;
+    if (nev < 512)
+        ev[nev].st = st & 0xF0, ev[nev].n = n, ev[nev].v = v, ev[nev].at = now;
+    nev++;
+}
+static void param_out(void *ctx, unsigned i, float v)
+{
+    (void)ctx;
+    CHECK(i < 16, "param %u", i);
+    value[i] = v;
+}
+static const struct mod_host host = { MOD_ABI, MOD_RATE, 0, 0, midi_out, 0, param_out, &tl };
+static _Alignas(8) unsigned char mem[16384], mem2[16384];
+
+static unsigned param(const char *name)
+{
+    unsigned i;
+    for (i = 0; i < d->nparams && strcmp(d->params[i].name, name); i++)
+        ;
+    CHECK(i < d->nparams, "no %s", name);
+    return i;
+}
+static void fresh(void *m)
+{
+    CHECK(d->state_size <= sizeof mem, "state %u", d->state_size);
+    memset(m, 0, sizeof mem);
+    CHECK(d->create(m, &host), "create");
+    nev = 0, now = 0, tl.pos = 0;
+    memset(value, 0, sizeof value);
+    d->clock(m, MOD_CLK_START, 0);
+}
+/* n ticks of the host's clock, the frames before each first (as Shuttle calls them) */
+static void run(unsigned n)
+{
+    unsigned f;
+    while (n--) {
+        for (f = 0; f < TICK; f += BLOCK)
+            now += BLOCK, d->tick(mem, BLOCK);
+        tl.pos++;
+        d->clock(mem, MOD_CLK_TICK, TICK);
+    }
+}
+static void key(unsigned on, unsigned n) { d->midi_in(mem, on ? 0x90 : 0x80, n, on ? 100 : 0); }
+static int rec(unsigned verb) { return d->record(mem, verb) & 0xFF; }
+static int find_on(unsigned n, unsigned from)   /* the first note-on of n at or after event from */
+{
+    unsigned i;
+    for (i = from; i < nev && i < 512; i++)
+        if (ev[i].st == 0x90 && ev[i].n == n && ev[i].v)
+            return (int)i;
+    return -1;
+}
+static int find_off(unsigned n, unsigned from)
+{
+    unsigned i;
+    for (i = from; i < nev && i < 512; i++)
+        if (ev[i].n == n && (ev[i].st == 0x80 || (ev[i].st == 0x90 && !ev[i].v)))
+            return (int)i;
+    return -1;
+}
+static unsigned u16(const uint8_t *b) { return b[0] | (unsigned)b[1] << 8; }
+
+int main(void)
+{
+    unsigned len = param("length"), q = param("quantize");
+    uint8_t blk[1024], blk2[1024];
+    unsigned n, n2;
+    int i, j;
+
+    /* thru: a key is heard at once, recording or not */
+    fresh(mem);
+    key(1, 50);
+    CHECK(nev == 1 && ev[0].st == 0x90 && ev[0].n == 50, "the key didn't pass through (%u events)", nev);
+    key(0, 50);
+    CHECK(d->label(len, 0) && !strcmp(d->label(len, 0), "rec") && !strcmp(d->label(len, 16), "1 bar")
+          && !strcmp(d->label(len, 32), "2 bar"), "length labels %s %s", d->label(len, 0), d->label(len, 16));
+
+    /* a first take: from bar 1; C4 for a 16th at the start, E4 for an 8th on beat 2; END in beat 2
+     * closes it at the bar's end: 16 steps */
+    fresh(mem);
+    CHECK(rec(MOD_REC_ARM) == MOD_RS_ARMED, "arm");
+    CHECK(rec(MOD_REC_START) == MOD_RS_RECORDING, "a first take is RECORDING (%d)", rec(MOD_REC_STATE));
+    key(1, 60), run(6), key(0, 60);
+    run(18);
+    key(1, 64), run(12), key(0, 64);
+    rec(MOD_REC_END);
+    CHECK(rec(MOD_REC_STATE) == MOD_RS_RECORDING, "the first take ended before its bar");
+    nev = 0;                                /* (the bar's end is also the next pass's first note) */
+    run(96 - 36);
+    CHECK(rec(MOD_REC_STATE) == MOD_RS_IDLE && value[len] == 16, "the first take: state %d, length %g",
+          rec(MOD_REC_STATE), value[len]);
+    n = d->save(mem, blk, sizeof blk);
+    CHECK(n == 4 + 12 && blk[3] == 2, "saved %u bytes, %u notes", n, blk[3]);
+    CHECK(u16(blk + 4) == 0 && u16(blk + 6) == 24 && blk[8] == 60, "C4: start %u, length %u, key %u",
+          u16(blk + 4), u16(blk + 6), blk[8]);
+    CHECK(u16(blk + 10) == 96 && u16(blk + 12) == 48 && blk[14] == 64, "E4: start %u, length %u, key %u",
+          u16(blk + 10), u16(blk + 12), blk[14]);
+
+    /* the next pass plays them at their time: bar 2 begins at tick 96 */
+    run(96);
+    i = find_on(60, 0), j = find_on(64, 0);
+    CHECK(i >= 0 && ev[i].at + BLOCK >= 96 * TICK && ev[i].at <= 96 * TICK + BLOCK, "C4 played at frame %d (want %u)",
+          i >= 0 ? (int)ev[i].at : -1, 96 * TICK);
+    CHECK(j >= 0 && ev[j].at + BLOCK >= 120 * TICK && ev[j].at <= 120 * TICK + BLOCK, "E4 played at frame %d (want %u)",
+          j >= 0 ? (int)ev[j].at : -1, 120 * TICK);
+    i = find_off(60, (unsigned)i);
+    CHECK(i >= 0 && ev[i].at + BLOCK >= 102 * TICK && ev[i].at <= 102 * TICK + BLOCK, "C4 ended at frame %d (want %u)",
+          i >= 0 ? (int)ev[i].at : -1, 102 * TICK);
+
+    /* a dub: G4 played 2 ticks after beat 3 goes in there (timing as played) */
+    rec(MOD_REC_ARM);
+    CHECK(rec(MOD_REC_START) == MOD_RS_DUBBING, "a take over notes dubs");
+    run(48 + 2);                            /* bar 3, beat 3 and 2 ticks */
+    key(1, 67), run(6), key(0, 67);
+    rec(MOD_REC_END);
+    CHECK(rec(MOD_REC_STATE) == MOD_RS_IDLE && (d->record(mem, MOD_REC_STATE) & MOD_RS_TAKE), "the dub ended, a take");
+    n = d->save(mem, blk, sizeof blk);
+    CHECK(n == 4 + 18 && u16(blk + 16) == 4 * 50 && blk[20] == 67, "G4 dubbed at %u (want %u), key %u",
+          u16(blk + 16), 4 * 50, blk[20]);
+
+    /* quantize 1/16 moves it to beat 3's line as it plays (2 ticks late: back to it); not stored */
+    d->set_param(mem, q, 2);
+    run(96 - 56);                           /* to bar 4 */
+    nev = 0;
+    run(96);
+    i = find_on(67, 0);
+    CHECK(i >= 0 && ev[i].at + BLOCK >= (3 * 96 + 48) * TICK && ev[i].at <= (3 * 96 + 48) * TICK + BLOCK,
+          "G4 quantized played at %d (want %u)", i >= 0 ? (int)ev[i].at : -1, (3 * 96 + 48) * TICK);
+    n2 = d->save(mem, blk2, sizeof blk2);
+    CHECK(n2 == n && !memcmp(blk, blk2, n), "quantize changed what's stored");
+    d->set_param(mem, q, 0);
+
+    /* RESTORE: the dub taken back */
+    rec(MOD_REC_RESTORE);
+    n2 = d->save(mem, blk2, sizeof blk2);
+    CHECK(n2 == 4 + 12, "RESTORE left %u bytes", n2);
+
+    /* saved and loaded: the same notes; any bytes taken without harm */
+    memset(mem2, 0, sizeof mem2);
+    CHECK(d->create(mem2, &host), "create 2");
+    d->load(mem2, blk2, n2);
+    n = d->save(mem2, blk, sizeof blk);
+    CHECK(n == n2 && !memcmp(blk, blk2, n), "load then save differs");
+    for (n = 0; n < 200; n++) {
+        uint8_t junk[64];
+        unsigned k;
+        for (k = 0; k < sizeof junk; k++)
+            junk[k] = (uint8_t)(rand() & 0xFF);
+        junk[0] = 'S', junk[1] = '2', junk[2] = 1;
+        d->load(mem2, junk, (unsigned)(rand() % 64));
+    }
+    CHECK(d->save(mem2, blk, sizeof blk) <= 4 + 6 * 160, "junk: a block too long");
+
+    /* a first take stopped: END closes it at once */
+    fresh(mem);
+    rec(MOD_REC_ARM), rec(MOD_REC_START);
+    key(1, 72), run(3), key(0, 72);
+    d->clock(mem, MOD_CLK_STOP, 0);
+    rec(MOD_REC_END);
+    CHECK(rec(MOD_REC_STATE) == MOD_RS_IDLE && value[len] == 16, "stopped: state %d, length %g", rec(MOD_REC_STATE), value[len]);
+
+    printf("PASS: seq2: a first take sets the length at its bar's end and keeps timing as played; plays back on time; "
+           "quantize at playback only; dub; RESTORE; save/load and any bytes; thru; labels (%u checks)\n", checks);
+    return 0;
+}

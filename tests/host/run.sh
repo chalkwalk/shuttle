@@ -211,6 +211,10 @@ g++ -std=c++17 -O2 -Wall $SDK $( [ -f "$cw/chalkwalk/music/Melody.h" ] && echo -
 gcc -O1 -Wall $SDK -Dmodule_desc=seq_desc -o "$out/seq_test" "$here/seq_test.c" "$m/seq/seq.c"
 "$out/seq_test"
 
+# the piano roll's sequencer (modules/seq2): a first take sets the length, timing as played, quantize
+gcc -O1 -Wall $SDK -Dmodule_desc=seq2_desc -o "$out/seq2_test" "$here/seq2_test.c" "$m/seq2/seq2.c"
+"$out/seq2_test"
+
 # the master section (app/master.h): EQ bands, compressor, soft limiter, off untouched
 gcc -O1 -Wall -o "$out/master_test" "$here/master_test.c" -lm
 "$out/master_test"
