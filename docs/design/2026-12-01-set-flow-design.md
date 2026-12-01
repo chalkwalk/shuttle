@@ -225,3 +225,10 @@ that is easy to enter by accident (a single tap).
 - **The page on a track switch** (the owner's rule, to review): stay on the stage if it exists on the
   new track; otherwise, with no VOICE, go to VOICE; otherwise the first that exists of VOICE,
   SOURCE, INSERT, MIX, MIDI FX.
+- **Page rule, with the refinement** (the owner, same morning): if the stage you're on is empty on the
+  track you leave, you stay on that stage (filling it track by track); otherwise stay if it exists on
+  the new track, else VOICE if the new track has none, else the first that exists of VOICE, SOURCE,
+  INSERT, MIX, MIDI FX. The status shows `T2 VOICE` for a moment.
+- **Build order** (mine, by ROI): saving; VOICE landing and the page rule; A4 + B1; the power-off
+  question and low battery; seq/melody dotted and triplet rates; seq2 (editing, hardware scroll,
+  wipe/replace, scale columns).
