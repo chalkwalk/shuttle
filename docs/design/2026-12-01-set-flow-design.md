@@ -205,3 +205,23 @@ that is easy to enter by accident (a single tap).
   - tests/unit: lab_tracks and set_face updated, lone_presses re-run (a stray TRACKS tap).
 - Docs: MANUAL, CUJ (W2, W9, W12, M1), the UI table in ui.h, the overlay's legend if TRACKS is
   printed on it.
+
+## Decided by the owner (2026-12-01, morning)
+
+- **A4**: the stage buttons always pick the track, held or latched. On the latched face the black
+  keys are the grid: low five mutes, middle five states, high five scenes. A double tap of TRACKS
+  latches; one tap unlatches; a stray single tap on SOUND shows a hint. The stage LEDs keep showing
+  which tracks sound, and the focused track's LED flashes.
+- **B1**: TRACKS + OK goes into the set and out again, always landing on SONG page 1. The cut back
+  stays on BACK. The focused track's button no longer opens the set. No PLAY overlay for now.
+- **Saving, C1 + C2**: hold KEEP **0.4 s** to save, and BACK right after a save puts the old file
+  back (`.BAK`). A first save is the same, named by name_pick (the first free pair of the song's
+  own word offers).
+- **Power-off with unsaved changes** (power button or auto-off): ask `FaWi unsaved: hold KEEP
+  saves` for 5 s. With nothing pressed it powers off, keeping RECOVER as today. Pending writes are
+  already committed by recover_final.
+- **Low battery**: at BAT!, a warning; at a critical level, the power-off path (the same question).
+- **New song** (stopped too) lands on T1's VOICE. Power-on and song load land on VOICE, not SOURCE.
+- **The page on a track switch** (the owner's rule, to review): stay on the stage if it exists on the
+  new track; otherwise, with no VOICE, go to VOICE; otherwise the first that exists of VOICE,
+  SOURCE, INSERT, MIX, MIDI FX.
