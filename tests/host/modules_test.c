@@ -130,10 +130,10 @@ int main(void)
         CHECK(at == 18000, "delay: first echo at %u (want 18000)", at);
         printf("delay: first echo at frame %u (375 ms)\n", at);
     }
-    for (i = 0; i < delay_desc.nparams && strcmp(delay_desc.params[i].name, "sync"); i++)
+    for (i = 0; i < delay_desc.nparams && strcmp(delay_desc.params[i].name, "beat"); i++)
         ;
-    CHECK(i < delay_desc.nparams && !strcmp(delay_desc.label(i, 5), "1/8"), "delay: sync 5 isn't 1/8");
-    delay_desc.set_param(m, i, 5);          /* synced: an eighth at 96 BPM, 12 ticks of 1250 frames */
+    CHECK(i < delay_desc.nparams && !strcmp(delay_desc.label(i, 6), "1/8"), "delay: beat 6 isn't 1/8");
+    delay_desc.set_param(m, i, 6);          /* synced: an eighth at 96 BPM, 12 ticks of 1250 frames */
     memset(l, 0, sizeof l);
     memset(r, 0, sizeof r);
     for (i = 0; i < n; i += MOD_BLOCK)      /* the old echoes away first */

@@ -20,17 +20,21 @@
  * which is what a send asks for. */
 enum { P_TIME, P_FEEDBACK, P_TONE, P_MIX, P_SYNC, P_HOLD, P_WARP, P_MODE, NP };   /* (new ones last: a set's order) */
 
-#define NSYNC           10                  /* off, then note values in ticks (24 a quarter) */
-static const unsigned sync_ticks[NSYNC] = { 0, 3, 4, 6, 8, 12, 18, 24, 36, 48 };
-static const char *const sync_names[NSYNC] = { "off", "1/32", "1/16T", "1/16", "1/8T", "1/8", "1/8.", "1/4",
-                                               "1/4.", "1/2" };
+/* beat: off, then note values in ticks (24 a quarter), in order of length. More of them since
+ * 2026-12-01 (the owner: "no 1/4 triplets"); a song from before saved "sync", the old list of
+ * ten, which the host turns into beat as it loads (remapped[] in app/modfiles.h). 1/2. is the
+ * longest: the line holds 1.5 s. */
+#define NSYNC           14
+static const unsigned sync_ticks[NSYNC] = { 0, 3, 4, 6, 8, 9, 12, 16, 18, 24, 32, 36, 48, 72 };
+static const char *const sync_names[NSYNC] = { "off", "1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T",
+                                               "1/8.", "1/4", "1/2T", "1/4.", "1/2", "1/2." };
 
 static const struct mod_param params[NP] = {
     { "time",     "ms", 10, 1500, 375, MOD_EXP },
     { "feedback", "%",  0, 95, 45,     MOD_LIN },
     { "tone",     "%",  0, 100, 60,    MOD_LIN },
     { "mix",      "%",  0, 100, 30,    MOD_LIN },
-    { "sync",     "",   0, NSYNC - 1, 0, MOD_INT },
+    { "beat",     "",   0, NSYNC - 1, 0, MOD_INT },
     { "hold",     "",   0, 1, 0,       MOD_INT, MOD_P_HOLD },
     { "warp",     "%",  0, 100, 0,     MOD_LIN },   /* the time moved by its own output */
     { "mode",     "",   0, 3, 0,       MOD_INT },   /* ping L, ping R, stereo, mono */

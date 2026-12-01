@@ -34,6 +34,7 @@ static unsigned cfg_uints(const char *p, unsigned *v, unsigned n, int *used, int
 }
 
 /* Up to n numbers after a line's letter into v: how many were read (sscanf's count) */
+static int cfg_lfo_old;                     /* this track's "O" line had no list: rates in the old one */
 static unsigned cfg_nums(const char *p, float *v, unsigned n)
 {
     unsigned k;
@@ -296,6 +297,7 @@ static int cfg_load_lines(unsigned max)
         if (*p == 'T') {                    /* a track's lines from here */
             float lv, pn, sd, vl, sd2, mo, mc, pg, tv[10];
             unsigned ch;
+            cfg_lfo_old = 1;                /* (until its "O" says which list) */
             if (cfg_nums(p, tv, 10) == 10 && tv[0] >= 0 && tv[0] < NTRACKS && tv[4] >= 0
                 && (s = (unsigned)tv[0], ch = (unsigned)tv[4], lv = tv[1], pn = tv[2], sd = tv[3], vl = tv[5],
                     sd2 = tv[6], mo = tv[7], mc = tv[8], pg = tv[9], 1)) {   /* (a value out of range: the track's default) */
@@ -326,11 +328,12 @@ static int cfg_load_lines(unsigned max)
                               : l[i] > mix_params[x[i]].max ? mix_params[x[i]].max : l[i];
             continue;
         }
-        if (*p == 'O') {                    /* this track's LFO: to, amount, rate, wave */
-            float o[NLFOV];
+        if (*p == 'O') {                    /* this track's LFO: to, amount, rate, wave; the list */
+            float o[NLFOV + 1];
             unsigned i;
-            if (cfg_nums(p, o, NLFOV) == NLFOV)
-                for (i = 0; i < NLFOV; i++) {
+            if (cfg_nums(p, o, NLFOV + 1) >= NLFOV)
+                for (cfg_lfo_old = cfg_nums(p, o, NLFOV + 1) == NLFOV || o[NLFOV] != LFO_LIST,
+                     o[2] = cfg_lfo_old ? lfo_rate_old(o[2]) : o[2], i = 0; i < NLFOV; i++) {
                     const struct mod_param *q = &mix_params[X_L1TO + i];
                     mix[X_L1TO + i] = lfo_is_to(i) ? (o[i] >= 0 && o[i] <= TGT_MAX ? o[i] : 0)
                                     : o[i] < q->min ? q->min : o[i] > q->max ? q->max : o[i];
@@ -432,6 +435,8 @@ static int cfg_load_lines(unsigned max)
             }
             if (d != scenes[j].mix)
                 scenes[j].nv[sl2] = (uint8_t)k2;
+            else if (cfg_lfo_old && k2 > SCENE_L1RATE)   /* (its LFO rate in the old list) */
+                d[SCENE_L1RATE] = lfo_rate_old(d[SCENE_L1RATE]);
             continue;
         }
         if (*p == 'B' && cfg_uints(p, &s, 1, 0, 0) == 1) {

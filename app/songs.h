@@ -207,7 +207,7 @@ the_tracks:
             n += snprintf(CB, CR, "O");
             for (i = 0; i < NLFOV; i++)
                 n += cfg_val(CB, CR, mix[X_L1TO + i]);
-            n += snprintf(CB, CR, "\n");
+            n += snprintf(CB, CR, " %d\n", LFO_LIST);   /* (the rates' list: an older song has none) */
         }
         if (CFG_LINE) {
             if (full)

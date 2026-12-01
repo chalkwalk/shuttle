@@ -220,7 +220,7 @@ static void bend_send(void);
  * song); and what else a send wants, per module. Shuttle's opinion, as the shelf is: an insert
  * keeps the module's own defaults. */
 static const struct { const char *module, *param; float v; } send_def[] = {
-    { "delay", "sync", 6 },                 /* 1/8., at the song's tempo, not 375 ms */
+    { "delay", "beat", 8 },                 /* 1/8., at the song's tempo, not 375 ms (beat: 2026-12-01) */
     { "delay", "mode", 2 },                 /* stereo: the owner's choice for a send (2026-11-30) */
 };
 static void send_defaults(struct slot *sl)
@@ -481,6 +481,16 @@ static uint32_t pname_hash(const char *n, unsigned max)
 /* The slot's values (and its states') put back by name, when the song saved them under names
  * in another order or another set than the module has now: those it lost are dropped, those it
  * gained take their defaults. Nothing moves when the names match (the usual case). */
+/* A parameter renamed with a new list of values: a song from before has the old name, and its
+ * values are turned into the new list's (delay's sync of ten became beat of fourteen, 2026-12-01). */
+static const struct { const char *mod, *from; uint8_t n, to[12]; } remapped[] = {
+    { "delay", "sync", 10, { 0, 1, 2, 3, 4, 6, 8, 9, 11, 12 } },
+};
+static float remap_value(const uint8_t *to, unsigned n, float v)
+{
+    unsigned k = v < 0 ? 0 : (unsigned)(v + 0.5f);
+    return to[k < n ? k : n - 1];
+}
 static void slot_by_name(unsigned s)
 {
     struct slot *sl = &slots[s];
@@ -513,6 +523,18 @@ static void slot_by_name(unsigned s)
     }
     if (same)
         return;
+    for (i = 0; i < sl->nfname && i < n; i++) { /* a renamed list: the old values in the new */
+        unsigned r, j2;
+        for (r = 0; r < sizeof remapped / sizeof *remapped; r++)
+            if (map[i] >= 0 && !strcmp(d->name, remapped[r].mod)
+                && pname_hash(remapped[r].from, sizeof d->params[0].name) == sl->fname[i]) {
+                if (i < sl->nvalues)
+                    sl->value[i] = remap_value(remapped[r].to, remapped[r].n, sl->value[i]);
+                for (j2 = 0; j2 < NSCENES; j2++)
+                    if (i < scenes[j2].nv[s])
+                        scenes[j2].v[s][i] = remap_value(remapped[r].to, remapped[r].n, scenes[j2].v[s][i]);
+            }
+    }
     for (j = 0; j < n; j++)
         tmp[j] = d->params[j].def;
     for (i = 0; i < sl->nvalues && i < sl->nfname; i++)

@@ -192,11 +192,22 @@ enum { LOCAL_OFF, LOCAL_ON, LOCAL_REMOTE };   /* MIX local; remote: the keys onl
 #define MIDI_MPE        17                  /* MIX midi: 0 omni, 1-16 that channel, 17 MPE */
 /* LFO rates: synced (quarter notes a cycle; a bar is the meter's) then free (Hz) */
 /* (the slowest, 64 bar and 200 s, for slow music: docs/ux/LFO_AMBIENT.md b) */
-#define LFO_NSYNC       13
-#define LFO_NRATE       32
-static const float lfo_q[LFO_NSYNC] = { -64, -32, -16, -8, -4, -2, -1, 2, 1, 2.0f / 3, 0.5f, 1.0f / 3, 0.25f };  /* < 0: bars */
+/* (the dotted values and 1/16T since 2026-12-01: a song saved before has the old list's, which
+ * its track's "O" line says, and lfo_rate_old() turns them into these) */
+#define LFO_NSYNC       19
+#define LFO_NRATE       38
+static const float lfo_q[LFO_NSYNC] = { -64, -32, -16, -8, -4, -2, -1, 3, 2, 1.5f, 4.0f / 3, 1, 0.75f, 2.0f / 3, 0.5f,
+                                        0.375f, 1.0f / 3, 0.25f, 1.0f / 6 };  /* < 0: bars */
 static const char *const lfo_sync_name[LFO_NSYNC] = { "64 bar", "32 bar", "16 bar", "8 bar", "4 bar", "2 bar", "1 bar",
-                                                      "1/2", "1/4", "1/4T", "1/8", "1/8T", "1/16" };
+                                                      "1/2.", "1/2", "1/4.", "1/2T", "1/4", "1/8.", "1/4T", "1/8",
+                                                      "1/16.", "1/8T", "1/16", "1/16T" };
+#define LFO_LIST        2                   /* the list's version, in each "O" line */
+static float lfo_rate_old(float v)          /* the list before (13 synced, 32 in all) in this one */
+{
+    static const uint8_t to[13] = { 0, 1, 2, 3, 4, 5, 6, 8, 11, 13, 14, 16, 17 };
+    unsigned k = v < 0 ? 0 : (unsigned)(v + 0.5f);
+    return k < 13 ? to[k] : k < 32 ? (float)(k + LFO_NSYNC - 13) : LFO_NRATE - 1;
+}
 static const float lfo_hz[LFO_NRATE - LFO_NSYNC] = { 0.005f, 0.01f, 0.02f, 0.05f, 0.1f, 0.2f, 0.3f, 0.5f, 0.7f, 1, 1.5f, 2,
                                                      3, 4, 6, 8, 12, 16, 20 };
 #define LFO_NWAVE       6                   /* drift: a smooth random walk (LFO_AMBIENT.md c) */
@@ -610,6 +621,7 @@ static int slot_cell(const struct slot *sl, unsigned k)
 static const uint8_t scene_mix[] = { X_MASTER, X_TEMPO, X_SRC, X_VOICE, X_FXA, X_FXB,
                                      X_L1AMT, X_L1RATE, X_PGM };   /* older patches: the first 6 */
 #define NSCENE_MIX      (sizeof scene_mix)
+#define SCENE_L1RATE    7                   /* X_L1RATE's place in it */
 /* Kept in a state, but the set's: a track's state doesn't bring them back. States were
  * the song's scenes once; a track's state changing the tempo, the master or send B's return
  * broke "each setting has one home" (seen on the unit, 2026-11-05: 84.2 BPM to 120 on T1's

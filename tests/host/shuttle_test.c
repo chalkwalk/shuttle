@@ -778,6 +778,80 @@ static void state_block(void)
     track_use(focus_track);
 }
 
+/* delay's beat: more note values, in order of length (the owner, 2026-12-01: "no 1/4 triplets");
+ * a song from before has "sync" (the old list), kept hidden and turned into beat as it's set. */
+static void delay_beats(void)
+{
+    unsigned t, i, ib = 99, nf;
+    float was;
+    struct slot *sl = 0;
+    for (t = 0; t < 2 && !sl; t++)
+        if (tracks[t].slots_[S_FX2].mem && !strcmp(tracks[t].slots_[S_FX2].desc->name, "delay"))
+            track_use(t), sl = &slots[S_FX2];
+    CHECK(sl != 0, "delay beats: no send delay");
+    for (i = 0; i < sl->desc->nparams; i++)
+        if (!strcmp(sl->desc->params[i].name, "beat"))
+            ib = i;
+    CHECK(ib < 99, "delay beats: no beat");
+    for (i = 0; i <= (unsigned)sl->desc->params[ib].max && strcmp(sl->desc->label(ib, (float)i), "1/4T"); i++)
+        ;
+    CHECK(i <= (unsigned)sl->desc->params[ib].max, "delay beats: no 1/4T");
+    was = sl->value[ib], nf = sl->nfname;   /* a song from before: "sync" there, the old list's 8 (1/4.) */
+    for (i = 0; i < sl->desc->nparams; i++)
+        sl->fname[i] = pname_hash(i == ib ? "sync" : sl->desc->params[i].name, 12);
+    sl->nfname = sl->desc->nparams, sl->value[ib] = 8;
+    slot_by_name(S_FX2);
+    CHECK(!strcmp(sl->desc->label(ib, sl->value[ib]), "1/4."), "delay beats: an old 1/4. read as %s",
+          sl->desc->label(ib, sl->value[ib]));
+    sl->nfname = nf, sl->value[ib] = was;
+    track_use(focus_track);
+}
+
+/* The LFO's rates gained the dotted values and 1/16T (2026-12-01): a song saves the list's version
+ * in each track's "O" line; one from before has none, and its rates are moved into the new list. */
+static char lfo_buf[65536];
+static void file_put(const char *path, const char *t);
+static void lfo_list(void)
+{
+    FIL f;
+    UINT got = 0;
+    char *o, *e, line[96];
+    float a, b, r, w;
+    float was;
+    unsigned q;
+    focus_track = 0, track_use(0);
+    was = mix[X_L1RATE];
+    for (q = 0; q < LFO_NSYNC && strcmp(mix_label(X_L1RATE, (float)q), "1/4T"); q++)
+        ;
+    CHECK(q < LFO_NSYNC, "LFO list: no 1/4T");
+    CHECK(!strcmp(mix_label(X_L1RATE, 7), "1/2.") && !strcmp(mix_label(X_L1RATE, LFO_NSYNC - 1), "1/16T"),
+          "LFO list: 1/2. and 1/16T: %s, %s", mix_label(X_L1RATE, 7), mix_label(X_L1RATE, LFO_NSYNC - 1));
+    mix[X_L1RATE] = (float)q;
+    CHECK(cfg_write("1:/LFONEW.CFG", 0), "LFO list: save");
+    CHECK(f_open(&f, "1:/LFONEW.CFG", FA_READ) == FR_OK, "LFO list: open");
+    f_read(&f, lfo_buf, sizeof lfo_buf - 1, &got), f_close(&f);
+    lfo_buf[got] = 0;
+    o = strstr(lfo_buf, "\nO ");
+    CHECK(o && (e = strchr(o + 1, '\n')) && sscanf(o + 3, "%g %g %g %g", &a, &b, &r, &w) == 4 && r == (float)q
+          && !strncmp(e - 2, " 2", 2), "LFO list: the O line %.40s", o ? o + 1 : "-");
+    snprintf(line, sizeof line, "\nO %g %g 9 %g", a, b, w);   /* the old list's 9: 1/4T; no version */
+    {
+        static char out[65536];
+        size_t n0 = (size_t)(o - lfo_buf);
+        snprintf(out, sizeof out, "%.*s%s%s", (int)n0, lfo_buf, line, e);
+        file_put("1:/LFOOLD.CFG", out);
+    }
+    CHECK(cfg_load("1:/LFOOLD.CFG"), "LFO list: load the old");
+    reload_all(), hr_run(5), track_use(0);
+    CHECK(!strcmp(mix_label(X_L1RATE, mix[X_L1RATE]), "1/4T"), "LFO list: an old 1/4T read as %s",
+          mix_label(X_L1RATE, mix[X_L1RATE]));
+    mix[X_L1RATE] = was;
+    CHECK(cfg_load("1:/LFONEW.CFG"), "LFO list: load back");
+    reload_all(), hr_run(5), track_use(0);
+    mix[X_L1RATE] = was;
+    f_unlink("1:/LFONEW.CFG"), f_unlink("1:/LFOOLD.CFG");
+}
+
 /* A drone engine chosen: its whole cost "with no notes", never a voice's (wind's row measures a
  * note 0.1 % under none, and the difference wrapped round: "429496729.5%/voice", 2026-11-11). */
 static void drone_cost(void)
@@ -8303,8 +8377,8 @@ int main(int argc, char **argv)
                 const char *n = sb->desc->params[i].name;
                 if (!strcmp(n, "mix"))
                     CHECK(sb->value[i] == 100, "a new send's return: %g", sb->value[i]);
-                if (!strcmp(n, "sync"))
-                    CHECK(sb->value[i] == 6, "a new send delay's sync: %g", sb->value[i]);
+                if (!strcmp(n, "beat"))
+                    CHECK(sb->value[i] == 8 && !strcmp(sb->desc->label(i, 8), "1/8."), "a new send delay's beat: %g", sb->value[i]);
                 if (!strcmp(n, "mode"))     /* stereo, not the module's ping-pong (the owner, 2026-11-30) */
                     CHECK(sb->value[i] == 2, "a new send delay's mode: %g", sb->value[i]);
             }
@@ -9379,6 +9453,8 @@ int main(int argc, char **argv)
     param_flags();
     state_block();
     panic_quiet();
+    delay_beats();
+    lfo_list();
     drone_cost();
     peak_steps();
     wiring_in_setup();
