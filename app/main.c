@@ -4844,6 +4844,7 @@ static unsigned list_target(void);        /* (actions.h: the song the list keys 
 
 /* Start: the disk, the modules, the setup, the audio. */
 #include "snapshot.h"                    /* what a crash leaves: the set as text in RAM, a line at a time */
+static void power_last(void);            /* (below: the power-off question) */
 
 /* Back from the launcher's menu as it was (sdk/resume.h; app.h's app_back has set up the board,
  * panel, keys and disk again): the audio as at start, the disk's FAT read again (the computer may
@@ -4939,7 +4940,7 @@ static void shuttle_start(void)
     }
     reload_leave_hook = recover_final;
     resume_hook = shuttle_back;
-    power_off_hook = recover_final;
+    power_off_hook = power_last;            /* (the question, then recover_final) */
     if (snap_recover()) {
         song_edit();
         crash_skip();
@@ -5721,6 +5722,27 @@ static void pwr_touch(void)
     }
 }
 
+/* The battery at BAT!, its lowest reading (there is none below it, so "critical" is BAT! for
+ * PWR_BAT_CRIT_S): a warning at once and each minute, then off, the question first (the owner,
+ * 2026-12-01). Called once a second; level -1 outside power, 0 BAT! .. 3. Once begun, a flicker to
+ * B1 keeps the count; B2 or outside power ends it. 1: warn, 2: off. */
+#define PWR_BAT_CRIT_S  600u
+static int pwr_low(int level, uint32_t now_s, uint32_t *since)
+{
+    uint32_t d;
+    if (level < 0 || level >= 2 || (level == 1 && !*since)) {
+        if (level != 1)
+            *since = 0;
+        return 0;
+    }
+    if (!*since) {
+        *since = now_s + 1;
+        return 1;
+    }
+    d = now_s + 1 - *since;
+    return d >= PWR_BAT_CRIT_S ? 2 : d % 60 == 0;
+}
+
 static void pwr_service(void)
 {
     int on_bat = 0, want_off = 0;
@@ -5736,6 +5758,17 @@ static void pwr_service(void)
     idle_s = (blk_n - pwr_act_blk) / 750;
     quiet_s = (blk_n - pwr_out_blk) / 750;
     want = pwr_step(on_bat, idle_s, quiet_s, &want_off);
+#ifdef _TMS320C6X
+    static uint32_t low_since;
+    switch (pwr_low(on_bat ? controls_battery() : -1, blk_n / 750, &low_since)) {
+    case 1:
+        snprintf(status, sizeof status, "battery low%s", song_dirty ? ": hold KEEP to save" : "");
+        break;
+    case 2:
+        want_off = 1;
+        break;
+    }
+#endif
     if (want != pwr_duty) {
         pwr_duty = want;
 #ifdef _TMS320C6X
@@ -5747,6 +5780,59 @@ static void pwr_service(void)
         power_off();
 #endif
     }
+}
+
+/* Off with unsaved changes (the owner, 2026-12-01; the power button, auto-off, a flat battery):
+ * `FaWi unsaved: hold KEEP saves` for PWR_ASK_MS; KEEP held 0.4 s saves; nothing pressed: off, the
+ * work in RECOVER as before. pwr_answer is the rule: 1 save, -1 time's up, 0 still asking. */
+#define PWR_ASK_MS      5000u
+static int pwr_answer(uint32_t ms, int keep, uint32_t *held_at)
+{
+    if (!keep)
+        *held_at = 0;
+    else if (!*held_at)
+        *held_at = ms + 1;
+    else if (ms + 1 - *held_at >= UI_KEEP_HOLD / (UI_RATE / 1000))
+        return 1;
+    return ms >= PWR_ASK_MS ? -1 : 0;
+}
+
+/* power_off's hook: the loop has stopped, so this scans the keys and sends the screen itself (the
+ * output silenced first: the DMA would replay its last blocks). Mounted by a computer: no save, no
+ * question (as auto-off waits). */
+static void power_last(void)
+{
+#ifdef _TMS320C6X
+    if (song_dirty && !msc.mounted) {
+        uint32_t t0 = TSCL, held = 0;
+        int r = 0;
+        char q[48];
+        struct event e;
+        audio_silence();
+        snprintf(q, sizeof q, "%s unsaved: hold KEEP saves", song_short(patch));
+        fb_rect(0, H / 2 - 20, W, 40, S_BG);
+        fb_text_centre(W / 2, H / 2 - 8, q, S_AMBER, FB_CLEAR, 1);
+        while (!r) {
+            controls_scan();
+            while (controls_event(&e))
+                ;
+            r = pwr_answer((TSCL - t0) / CYCLES_PER_MS, buttons_down >> UI_BTN_KEEP & 1, &held);
+            fb_flush(CYCLES_PER_MS / 2);
+            lcd_dma_busy();
+            wd_kick();
+            delay_ms(1);
+        }
+        if (r > 0) {
+            save_asked = 1;                 /* (asked once: the loops a save can't hold are skipped) */
+            save_now();                     /* (playing: written by keep_flush, below) */
+            fb_rect(0, H / 2 - 20, W, 40, S_BG);
+            fb_text_centre(W / 2, H / 2 - 8, "saved", S_TEXT, FB_CLEAR, 1);
+            for (t0 = TSCL; TSCL - t0 < 300u * CYCLES_PER_MS;)
+                fb_flush(CYCLES_PER_MS / 2), lcd_dma_busy();
+        }
+    }
+#endif
+    recover_final();
 }
 
 static void shuttle_block(void)

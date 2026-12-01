@@ -2605,6 +2605,39 @@ static void mfx_three_test(void)
 /* The page on a track switch (the owner, 2026-12-01): the stage you are on, if the new track has
  * it; leaving an empty stage (filling it track by track): that stage; else VOICE. A song loaded:
  * VOICE. */
+/* Off with unsaved changes (the owner, 2026-12-01): the question waits 5 s; KEEP held 0.4 s saves,
+ * a tap doesn't; nothing pressed: off (the work in RECOVER as before) */
+static void power_ask_test(void)
+{
+    uint32_t held = 0, ms;
+    int r = 0;
+    for (ms = 0; ms < 4999 && !r; ms++)
+        r = pwr_answer(ms, 0, &held);
+    CHECK(!r && pwr_answer(PWR_ASK_MS, 0, &held) < 0, "power off: the question didn't end at 5 s (%d)", r);
+    held = 0;
+    for (ms = 1000; ms < 1300; ms++)        /* a tap of KEEP: no save */
+        CHECK(!pwr_answer(ms, 1, &held), "power off: KEEP for %u ms saved", ms - 1000);
+    CHECK(!pwr_answer(1300, 0, &held), "power off: a tap let go");
+    for (ms = 2000, r = 0; ms < 3000 && !r; ms++)
+        r = pwr_answer(ms, 1, &held);
+    CHECK(r > 0 && ms - 2000 >= 400 && ms - 2000 <= 402, "power off: KEEP held saved after %u ms (%d)", ms - 2000, r);
+    held = 0;                               /* held into the last moment: still saves */
+    CHECK(!pwr_answer(4700, 1, &held) && pwr_answer(5100, 1, &held) > 0, "power off: a hold across the end not taken");
+    {   /* the battery at BAT! (its lowest reading): warned at once and each minute; off (the question
+         * first) after PWR_BAT_CRIT_S; a flicker to B1 keeps the count, B2 or outside power ends it */
+        uint32_t since = 0, t, warns = 0, off = 0;
+        CHECK(pwr_low(3, 10, &since) == 0 && pwr_low(-1, 11, &since) == 0, "battery: warned while full");
+        CHECK(pwr_low(0, 100, &since) == 1, "battery: BAT! not warned at once");
+        for (t = 101; t < 100 + PWR_BAT_CRIT_S && !off; t++) {
+            int w = pwr_low(t % 7 ? 0 : 1, t, &since);
+            warns += w == 1, off = w == 2;
+        }
+        CHECK(!off && warns == PWR_BAT_CRIT_S / 60 - 1 + (PWR_BAT_CRIT_S % 60 != 0), "battery: %u warnings, off %u before the end", warns, off);
+        CHECK(pwr_low(0, 100 + PWR_BAT_CRIT_S, &since) == 2, "battery: not off after %u s at BAT!", PWR_BAT_CRIT_S);
+        CHECK(pwr_low(2, 2000, &since) == 0 && pwr_low(0, 2001, &since) == 1, "battery: B2 didn't end it");
+    }
+}
+
 static void page_rule_test(void)
 {
     int fm = find_file("fm", MOD_ENGINE), seq = find_file("seq", MOD_MIDI);
@@ -9672,6 +9705,7 @@ int main(int argc, char **argv)
     scene_mix_test();
     save_back_test();
     page_rule_test();
+    power_ask_test();
     lane_scale_test();
     knob_lane_test();
     seq2_app_test();

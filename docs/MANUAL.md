@@ -291,6 +291,12 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   start Shuttle offers it back (OK); NO means "not now" and drops nothing: a saved song's work
   becomes its unsaved copy (`PATCH/<id>.UNS`), back as you left it when you next load that song
   (a song never saved: asked again next start). KEEP clears it.
+- **Powering off with unsaved changes** (the power button, auto-off, or a flat battery): the screen
+  asks `FaWi unsaved: hold KEEP saves` for 5 s. Hold KEEP to save; do nothing and it goes off, the
+  work kept in `RECOVER.CFG` as above.
+- **The battery**: at `BAT!` (its lowest reading) the status line says `battery low` (with unsaved
+  changes: `hold KEEP to save`), once a minute. After 10 minutes at `BAT!` Shuttle powers off,
+  asking first as above.
 - **A song cut away from with unsaved changes** keeps them the same way, as its `.UNS`, written
   when you stop: loaded again, it comes back as you left it, marked unsaved (`FaWi: as left
   BACK: as saved`); KEEP makes it the song's file, BACK gives the song as saved and drops the copy
