@@ -378,11 +378,13 @@ static void tempo_after(void);
 static const char *name_offered(unsigned side, unsigned k);
 static int name_taken(const char *name);
 static void name_base_take(void);
+static int focus_one_voice(void);
 static const char *mix_label(unsigned i, float x)
 {
     static const char *const outs[4] = { "off", "USB", "SYNC", "both" };
     unsigned v = (unsigned)(x + 0.5f);
     switch (i) {
+    case X_VOICES:  return focus_one_voice() ? "one" : 0;
     case X_TEMPO:                           /* the loops' lock shown where the tempo is */
         if (tempo_locked()) {
             static char lk[12];
@@ -1619,10 +1621,23 @@ static void route(uint8_t st, uint8_t d1, uint8_t d2)
     route_voice(st, d1, d2);
 }
 
+/* An engine that is one voice (MOD_F_ONE_VOICE): MIX's voices means nothing to it */
+static int one_voice(const struct slot *e)
+{
+    return e->mem && e->desc->flags & MOD_F_ONE_VOICE;
+}
+static int focus_one_voice(void) { return one_voice(&slots[S_ENGINE]); }
+/* Track t's voice limit: MIX's (the focused track's live value), one for a one-voice engine */
+static unsigned track_lim(unsigned t)
+{
+    if (one_voice(&tracks[t].slots_[S_ENGINE]))
+        return 1;
+    return (unsigned)((&tracks[t] == trk ? mix[X_VOICES] : tracks[t].vlim) + 0.5f);
+}
 /* MIX's voices, or fewer while the governor holds the track down (cost.h) */
 static unsigned voice_lim(void)
 {
-    unsigned lim = (unsigned)(mix[X_VOICES] + 0.5f);
+    unsigned lim = track_lim((unsigned)(trk - tracks));
     return trk->gov_cap && trk->gov_cap < lim ? trk->gov_cap : lim;
 }
 static void route_voice(uint8_t st, uint8_t d1, uint8_t d2)    /* route()'s part for the engine */
@@ -4595,6 +4610,10 @@ static void turn(unsigned st, unsigned k, int d, unsigned step)
         snprintf(status, sizeof status, "%s: %s", msrc_name[m], lfo_target_name((unsigned)*val, 1));
         return;
     }
+    if (mixp && i == X_VOICES && one_voice(&slots[S_ENGINE])) {
+        snprintf(status, sizeof status, "%.9s is one voice", slots[S_ENGINE].desc->name);
+        return;                             /* (the track's own count kept for the next engine) */
+    }
     v = knob_step(p, v, d, step);
     *val = v;
     if (v != v0 && (mixp ? !set_paged && (i == X_SRC || i == X_VOICE || i == X_FXA || i == X_L1AMT || i == X_L1RATE
@@ -5242,7 +5261,7 @@ static void view_cols(struct shuttle_view *v)
             for (c = 0; c < 128; c++)
                 n += q->sounding_[c] != 0;
         o->name = e->mem ? e->desc->name : q->slots_[S_MIDI].mem || q->slots_[S_MFX].mem || q->slots_[S_MFX2].mem || q->slots_[S_MFX3].mem ? "midi" : "-";
-        o->voices = n, o->limit = (unsigned)((q == trk ? mix[X_VOICES] : q->vlim) + 0.5f);
+        o->voices = n, o->limit = track_lim(t);
         o->level = (unsigned)(q->level + 0.5f), o->state = q->scenes_[q->scene_].used ? q->scene_ + 1 : 0;
         o->deviated = q->deviated, o->changed = q->changed;
         o->muted = q->muted, o->focus = t == focus_track, o->group = key_group >> t & 1;

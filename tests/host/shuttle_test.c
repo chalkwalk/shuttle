@@ -698,6 +698,13 @@ static void param_flags(void)
     CHECK(cost_engine(&d, 4) == COST_UNKNOWN * 4, "flags: cost with no row nor cost_m");
     d.cost_m[0] = 10, d.cost_m[1] = 20, d.cost_m[2] = 30, d.cost_m[3] = 50, d.cost_m[4] = 90;
     CHECK(cost_engine(&d, 4) == 50 && cost_engine(&d, 3) == 40, "flags: cost_m not used: %u", cost_engine(&d, 4));
+    /* a row that dips (drone's 52 52 53 52 53): unsigned, 3 voices wrapped to 2^31 and every
+     * song with a drone went yellow (the owner, 2026-11-30) */
+    d.cost_m[0] = 52, d.cost_m[1] = 52, d.cost_m[2] = 53, d.cost_m[3] = 52, d.cost_m[4] = 53;
+    CHECK(cost_engine(&d, 3) >= 52 && cost_engine(&d, 3) <= 53, "flags: a dipping row at 3: %u", cost_engine(&d, 3));
+    d.flags |= MOD_F_MONO, d.cost_m[1] = 40;
+    CHECK(cost_engine(&d, 2) >= 40 && cost_engine(&d, 2) <= 52, "flags: a mono row that falls: %u", cost_engine(&d, 2));
+    d.flags &= ~MOD_F_MONO;
     d.cost_m[0] = 33;
     CHECK(cost_fx(&d) == 33, "flags: an effect's cost_m");
     sl->desc = was;
@@ -786,6 +793,21 @@ static void drone_cost(void)
     CHECK(load_named("weather"), "drone cost: no weather to load");     /* its default: rain alone, */
     hr_run(5);                              /* its share of the four's row (cost(), 467) */
     CHECK(strstr(status, "weather 8.6% with no notes"), "drone cost: weather (rain alone): %s", status);
+    {                                       /* what it takes is learned with no notes: it sounds
+                                             * whole (five drones were 88 % on a table's 26 %, 2026-11-30) */
+        unsigned t = focus_track, t0 = cost_table(t, 1), pn = poly_n;
+        poly_n = 0, tracks[t].seen = 0, tracks[t].seen_n = 0;
+        tcyc[t] = (uint32_t)((uint64_t)BLOCK_CYCLES * (t0 + 300) / 1000);
+        tracks[t].muted = 1, cost_learn(t);
+        CHECK(cost_track(t, 1) == t0, "drone cost: learned while muted: %u, table %u", cost_track(t, 1), t0);
+        tracks[t].muted = 0, cost_learn(t);
+        {                                   /* (a send's track: its effect on top, run after the tracks) */
+            unsigned sx = t < 2 && tracks[t].slots_[S_FX2].mem ? cost_fx(tracks[t].slots_[S_FX2].desc) : 0;
+            CHECK(cost_track(t, 1) >= t0 + 295 + sx && cost_track(t, 1) <= t0 + 305 + sx,
+                  "drone cost: not learned with no notes: %u, table %u", cost_track(t, 1), t0);
+        }
+        poly_n = pn, tracks[t].seen = 0, tracks[t].seen_n = 0;
+    }
 }
 
 /* A song change keeps a send's instance when the new song names the same module there (the
@@ -4934,7 +4956,7 @@ int main(int argc, char **argv)
         hr_run(300);
         for (w = 0; w < 20 && hr_rms <= 0.005f; w++)   /* a slow one rises (drone: no send helps now) */
             hr_run(100);
-        CHECK(slots[S_ENGINE].mem && held_sounding() == 3 && hr_rms > 0.005f,
+        CHECK(slots[S_ENGINE].mem && held_sounding() == (one_voice(&slots[S_ENGINE]) ? 1u : 3u) && hr_rms > 0.005f,
               "VOICE swap to %s: %u sounding, rms %.4f (%s)", name, held_sounding(), hr_rms, status);
     }
     while (strcmp(slots[S_ENGINE].desc->name, "polysaw"))

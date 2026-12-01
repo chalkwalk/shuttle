@@ -39,12 +39,13 @@ static unsigned sc_pal;                     /* 1: the background view's, as last
 /* The title bar, by the load (the owner, 2026-11-30): green all fits; yellow the estimate over
  * (every track at its limit) but what runs is fine; orangey yellow what runs at 65 %; reddy
  * orange at 85 %; red for a second when something was dropped (a late block, or the governor
- * cut a voice). Dark, for the text. */
+ * cut a voice). The text on them white. The first dark ones read green (the yellow) and brown on
+ * the panel (the owner, 2026-11-30): the warm ones brighter, the red well over the green. */
 #define S_BAR_OK        (sc_pal ? SC_BG_OK : SC(18, 72, 42))
-#define S_BAR_EST       SC(92, 88, 12)
-#define S_BAR_NEAR      SC(116, 74, 8)
-#define S_BAR_HIGH      SC(140, 50, 14)
-#define S_BAR_OVER      SC(150, 20, 20)
+#define S_BAR_EST       SC(176, 132, 0)
+#define S_BAR_NEAR      SC(214, 110, 0)
+#define S_BAR_HIGH      SC(222, 64, 16)
+#define S_BAR_OVER      SC(200, 16, 16)
 
 enum { VIEW_EMPTY, VIEW_EUCLID, VIEW_KEYS, VIEW_FX, VIEW_MIX, VIEW_SEQ, VIEW_SETUP, VIEW_GRID, VIEW_MASTER, VIEW_LIST, VIEW_SOURCE,
        VIEW_LANES, VIEW_SONGS };
@@ -468,11 +469,13 @@ static int sc_status(const struct shuttle_view *v)
     if (strcmp(sc_sig[0], sig)) {
         if (!sc_changed(0, sig))
             return 0;
-        fb_rect(0, 0, W, 21, bar);
+        /* up to the right's text only: that stays, on the old colour, until it has room to
+         * redraw (painted over, it was gone for good at 89 %: no room came, 2026-11-30) */
+        fb_rect(0, 0, sc_rx, 18, bar);
+        fb_rect(0, 18, W, 3, bar);
         sc_latch_block(v);
         fb_text(4 + SC_LB, 3, l, S_TEXT, FB_CLEAR, 1);
         sc_sig[37][0] = 0;                  /* the right, on the new bar */
-        sc_rx = W;
         return 1;
     }
     snprintf(sig, sizeof sig, "%s|%u|%u|%u", r, cpu, v->estimate, v->battery);
@@ -491,12 +494,12 @@ static int sc_status(const struct shuttle_view *v)
         int x = W - 4 - bw - fb_text_width(r, 1), from = x < sc_rx ? x : sc_rx;
         fb_rect(from, 0, W - from, 18, bar);
         fb_rect(0, 18, W, 3, bar);
-        fb_rect(0, 19, W * (int)cpu / 100, 2, cpu > 80 ? S_RED : S_TEXT);
+        fb_rect(0, 19, W * (int)cpu / 100, 2, S_TEXT);    /* (the bar's colour says how much) */
         if (v->estimate) {
             unsigned e = v->estimate > 1000 ? 1000 : v->estimate;
             fb_rect((int)(W * e / 1000) - 1, 18, 2, 3, S_AMBER);
         }
-        fb_text(x, 3, r, cpu > 80 ? S_RED : S_AMBER, FB_CLEAR, 1);
+        fb_text(x, 3, r, S_TEXT, FB_CLEAR, 1);  /* white: red on the red bar couldn't be read */
         if (bw)
             fb_text(W - 4 - bw, 3, bat, v->battery == 1 ? S_RED : v->battery == 2 ? S_AMBER : S_MUTED, FB_CLEAR, 1);
         sc_rx = x;

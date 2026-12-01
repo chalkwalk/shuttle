@@ -830,10 +830,10 @@ int main(int argc, char **argv)
             struct shuttle_view u = t;             /* 2026-11-08: the right went empty and covered LATCH) */
             u.dirty = 1, u.latch_on = 1, u.bpm10 = 704;
             status_all(&u);
-            for (x = 0; x < W && amber == W; x++) {
-                unsigned y;
-                for (y = 3; y < 17; y++)
-                    if (fb[x + y * W] == S_AMBER)
+            for (x = 4 + SC_LB + (unsigned)fb_text_width("T1 MiFo*", 1) + 1; x < W && amber == W; x++) {
+                unsigned y;                     /* (the right's text, white since 2026-11-30: the */
+                for (y = 3; y < 17; y++)        /* first ink past the left's) */
+                    if (fb[x + y * W] == S_TEXT)
                         amber = x;
             }
             CHECK(amber > 4 + SC_LB + (unsigned)fb_text_width("T1 MiFo*", 1) && amber < W - 4 - fb_text_width("9/99%", 1) - 50,

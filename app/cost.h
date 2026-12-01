@@ -76,6 +76,13 @@ static unsigned cost_row_n(const char *name, char kind, unsigned *v, unsigned ma
 
 static unsigned cost_row(const char *name, char kind, unsigned *v) { return cost_row_n(name, kind, v, 5); }
 
+/* a + (b - a) * num / den, never below 0 */
+static unsigned cost_lerp(unsigned a, unsigned b, int num, int den)
+{
+    int c = (int)a + ((int)b - (int)a) * num / den;
+    return c > 0 ? (unsigned)c : 0;
+}
+
 /* An engine with n notes (or instances), tenths of a %: between the measured 0, 1, 2, 4, 8. */
 static unsigned cost_engine(const struct mod_desc *d, unsigned n)
 {
@@ -87,13 +94,15 @@ static unsigned cost_engine(const struct mod_desc *d, unsigned n)
         for (k = 0; k < 5; k++)
             v[k] = d->cost_m[k];
     }
+    /* (signed: a row may dip, drone's 53 at 2 and 52 at 4, and unsigned 52 - 53 at 3 voices
+     * wrapped to 2^31: every song with a drone went yellow, 2026-11-30) */
     if (d->flags & MOD_F_MONO)              /* measured as 4 instances: each a quarter */
-        return v[0] + (v[1] - v[0]) * n / 4;
+        return cost_lerp(v[0], v[1], (int)n, 4);
     if (n >= 8)
         return v[4] * n / 8;
     for (k = 1; at[k] < n; k++)
         ;
-    return v[k - 1] + (v[k] - v[k - 1]) * (n - at[k - 1]) / (at[k] - at[k - 1]);
+    return cost_lerp(v[k - 1], v[k], (int)(n - at[k - 1]), (int)(at[k] - at[k - 1]));
 }
 
 /* The same for what is in a slot: an M line gives a mono engine's cost by its first parameter,
@@ -111,7 +120,7 @@ static unsigned cost_slot_full(const struct slot *s, unsigned n)
     unsigned v[32], k = cost_row_n(s->desc->name, 'M', v, 32), i = (unsigned)(s->value[0] + 0.5f), e[5];
     if (i >= k || cost_row(s->desc->name, 'E', e) < 5)
         return cost_engine(s->desc, n);
-    return e[0] + (v[i] - e[0]) * n / 4;
+    return cost_lerp(e[0], v[i], (int)n, 4);
 }
 
 static unsigned cost_fx(const struct mod_desc *d)
@@ -126,7 +135,7 @@ static unsigned cost_fx(const struct mod_desc *d)
 static unsigned cost_table(unsigned t, int engine)
 {
     const struct slot *sl = tracks[t].slots_;
-    unsigned c = 0, lim = (unsigned)((&tracks[t] == trk ? mix[X_VOICES] : tracks[t].vlim) + 0.5f);
+    unsigned c = 0, lim = track_lim(t);
     if (sl[S_ENGINE].mem && engine)
         c += cost_slot(&sl[S_ENGINE], lim);
     if (sl[S_FX1].mem)
@@ -147,7 +156,7 @@ static unsigned cost_track(unsigned t, int engine)
     unsigned c = cost_table(t, engine), v = (unsigned)q->seen;
     const struct slot *sl = q->slots_;
     if (!engine || !sl[S_ENGINE].mem || sl[S_ENGINE].desc != q->seen_d || !q->seen_n
-        || q->seen_lim != (unsigned)((q == trk ? mix[X_VOICES] : q->vlim) + 0.5f))
+        || q->seen_lim != track_lim(t))
         return c;
     if (t < 2 && sl[S_FX2].mem)             /* a send runs after the tracks, outside what's timed */
         v += cost_fx(sl[S_FX2].desc);
@@ -195,10 +204,15 @@ static struct {
 static unsigned gov_why;
 static void cost_learn(unsigned t)
 {
-    unsigned lim = (unsigned)(mix[X_VOICES] + 0.5f), n = poly_n, i;
+    unsigned lim = track_lim(t), n = poly_n, i;
     float v;
     if (!slots[S_ENGINE].mem)
         return;
+    if (slots[S_ENGINE].desc->flags & MOD_F_DRONE) {   /* it sounds whole with no notes: learned */
+        if (trk->muted)                     /* whenever it's heard (five drones were 88 % on the */
+            return;                         /* table's 26 %: notes never came, 2026-11-30) */
+        n = lim;
+    }
     if (trk->seen_d != slots[S_ENGINE].desc || trk->seen_lim != lim)
         trk->seen_d = slots[S_ENGINE].desc, trk->seen_lim = lim, trk->seen = 0, trk->seen_n = 0;
     if (!poly_n)

@@ -326,6 +326,11 @@ enum { MOD_RS_IDLE = 0, MOD_RS_ARMED, MOD_RS_RECORDING, MOD_RS_DUBBING };
  * (2026-11-23: cutting drum hits under load saved nothing; a bit only, no new field, so a
  * host that doesn't know it loses nothing). */
 #define MOD_F_ONESHOT   128u
+/* An engine that is one voice whatever it's given: notes only steer it (drone's move its root),
+ * so the host offers no voice count, gives it one note at a time and counts its cost once
+ * (the owner, 2026-11-30: "drone isn't really polyphonic"). A bit only: an older host runs it
+ * as before. */
+#define MOD_F_ONE_VOICE 256u
 
 #define MOD_MAGIC       0x646F6D65u         /* "emod" */
 
