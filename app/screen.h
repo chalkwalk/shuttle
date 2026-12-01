@@ -161,6 +161,7 @@ struct shuttle_view {
     unsigned trk_on;                        /* keystrip: the tracks that sound (bits 0-4), lit as the SET LEDs */
     unsigned estimate;                      /* every track at its voice limit, tenths of a % (0: none) */
     unsigned dropped;                       /* a late block or a governor's cut, this last second */
+    unsigned rec_mode;                      /* REC's mode after the track: 'R' replace, 'D' dub, 0 none */
     unsigned rec, blink;                    /* the focused track's recording (ui.rec: 1 armed, 2 recording,
                                              * 3 dubbing), and the armed blink's phase (1 shown) */
     unsigned bg;                            /* the background song's view (its palette) */
@@ -384,6 +385,11 @@ static void sc_message(const char *m)
         }
         return;
     }
+    if (m[0] == 2) {                        /* an alert (a take's last bar before its most): amber across */
+        fb_rect(0, 204, W, 12, S_AMBER);
+        fb_text(4, 206, m + 1, S_BG, S_AMBER, 1);
+        return;
+    }
     if (fb_text_width(m, 1) > W - 8 && !sc_msg_over++)
         snprintf(sc_msg_long, sizeof sc_msg_long, "%s", m);
     fb_text(4, 206, m, S_CYAN, FB_CLEAR, 1);
@@ -424,7 +430,8 @@ static int sc_status(const struct shuttle_view *v)
     char l[40], r[28], sig[80], st[8] = "", sc[8] = "", tail[20] = "";
     uint16_t bar;
     unsigned cpu = v->cpu > 99 ? 99 : v->cpu, tcpu = v->tcpu > 99 ? 99 : v->tcpu;
-    snprintf(l, sizeof l, "%s%s%s%s%s%s", v->rec ? "  " : "", v->track ? (v->tscope ? "[T1] " : "T1 ") : "", v->song,
+    snprintf(l, sizeof l, "%s%s%s%s%s%s%s", v->rec ? "  " : "", v->track ? (v->tscope ? "[T1] " : "T1 ") : "",
+             v->rec_mode == 'R' ? "R " : v->rec_mode == 'D' ? "D " : "", v->song,
              v->dirty ? "*" : "", v->setst[0] ? " " : "", v->setst);   /* (the song heard, always: the review C18) */
     if (v->track)
         l[(v->rec ? 2 : 0) + (v->tscope ? 2 : 1)] = (char)('0' + v->track);

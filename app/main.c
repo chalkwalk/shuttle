@@ -997,6 +997,8 @@ struct track {
     unsigned rec_due;                       /* a record verb waiting for the grid (MOD_REC_START, END), 0 */
     unsigned rec_was;                       /* its recorder's state last block (the status line's) */
     unsigned dub_after;                     /* seq's first take ends with one REC: a dub follows it */
+    uint32_t take_at;                       /* a first take: the song position it began at (ticks) */
+    unsigned count_was;                     /* its last bar's countdown last said (beats left), 0 none */
     uint8_t mfx_ord[NMFX];                  /* its MIDI FX slots in the order added (as S_MFX + n; not a
                                              * permutation, as zeroed: S_MFX, S_MFX2, S_MFX3) */
     unsigned mfx_shown;                     /* the one MIDI FX shows, S_MFX + n */
@@ -1968,6 +1970,30 @@ static int track_records(unsigned t)
  * number, and BACK takes back the later (a layer, then a module swapped: BACK put back the layer,
  * not the swap; the review 2026-11-19) */
 static unsigned bk_gen_n, loop_gen[NTRACKS];
+#include "steprate.h"                       /* (step lengths: rec_most, phrase_steps) */
+static unsigned beat_ticks(void);
+/* The most a first take of track t's notes recorder can be, in ticks (seq 64 steps of its step
+ * length, seq2 128 16ths), 0 none known; and a parameter of it by name */
+static float rec_param(unsigned t, const char *name, float def)
+{
+    const struct slot *sm = &tracks[t].slots_[S_MIDI];
+    unsigned i;
+    for (i = 0; sm->mem && i < sm->desc->nparams && i < sm->nvalues; i++)
+        if (!strcmp(sm->desc->params[i].name, name))
+            return sm->value[i];
+    return def;
+}
+static uint32_t rec_most(unsigned t)
+{
+    const struct slot *sm = &tracks[t].slots_[S_MIDI];
+    if (rec_k(t) != S_MIDI || !sm->mem)
+        return 0;
+    if (!strcmp(sm->desc->name, "seq"))
+        return 64u * step_len((int)(rec_param(t, "step len", STEP_LEN_DEF) + 0.5f));
+    if (!strcmp(sm->desc->name, "seq2"))
+        return 128u * 6u;
+    return 0;
+}
 /* Each block: a track whose source starts recording lets its latch go (a state recalled
  * with one while it records: the same); a take that ended by itself (a first take at its bar,
  * or at 64 steps) is said. Shuttle owns the status line (PLAN 2.4). */
@@ -1984,8 +2010,19 @@ static void latch_records(void)
         }
         if (tracks[t].rec_was >= MOD_RS_RECORDING && st < MOD_RS_RECORDING && rec_k(t) == S_ENGINE)
             loop_gen[t] = ++bk_gen_n;       /* a looper's take or layer ended: BACK's, if latest */
+        if (st == MOD_RS_RECORDING && tracks[t].rec_was != MOD_RS_RECORDING)
+            tracks[t].take_at = host_time.pos, tracks[t].count_was = 0;
+        if (st == MOD_RS_RECORDING && clk.running && !tracks[t].dub_after) {   /* left open: its last bar */
+            uint32_t most = rec_most(t), gone = host_time.pos - tracks[t].take_at, beat = beat_ticks();
+            uint32_t bar = (host_time.meter ? host_time.meter : 4) * beat;
+            if (most && gone < most && most - gone <= bar) {    /* before the most, counted down (the owner) */
+                unsigned b = (most - gone + beat - 1) / beat;
+                if (b != tracks[t].count_was)
+                    tracks[t].count_was = b, snprintf(status, sizeof status, "\2T%u LAST BAR: %u", t + 1, b);
+            }
+        }
         if (tracks[t].rec_was == MOD_RS_RECORDING && st == MOD_RS_IDLE && rec_k(t) == S_MIDI) {
-            unsigned len = (unsigned)(tracks[t].slots_[S_MIDI].value[SEQ_LEN] + 0.5f);
+            unsigned len = (unsigned)(rec_param(t, "length", 0) + 0.5f);
             if (tracks[t].dub_after && clk.running) {   /* one REC ended it: a dub on, like the looper
                                                          * (the user, round 3); BACK takes both back */
                 rec_dub_on = 1, rec_go(t, MOD_REC_START), rec_dub_on = 0;
@@ -4084,7 +4121,6 @@ static struct {
 static unsigned beat_ticks(void);
 
 /* seq's step lengths (its "step len"): msdk/steprate.h's list */
-#include "steprate.h"
 
 /* the phrase into seq's steps on the track worked on: seq loaded, its values set. The grid:
  * 1/16 if every note is on one, else 1/16T, else 1/32 (rounded); a gate from how long the

@@ -324,6 +324,8 @@ static void tick(void *mem, unsigned frames)
         s->sub -= s->tick_len, s->pos++;
     }
     now = now_u(s);
+    if (s->rs == MOD_RS_RECORDING && !s->end && now >= s->origin + MAX_STEPS * U_STEP)
+        s->end = s->origin + MAX_STEPS * U_STEP;    /* left open: it ends itself at the most */
     if (s->rs == MOD_RS_RECORDING && s->end && now >= s->end)
         close_first(s);
     if (now + 1 > s->last)                  /* (last: the next 96th to play) */
@@ -365,6 +367,8 @@ static void clock(void *mem, unsigned ev, unsigned arg)
         if (s->running && s->last > s->pos * 4 + 4)
             back(s, s->last - s->pos * 4);
         s->sub = 0, s->running = 1;
+        if (s->rs == MOD_RS_RECORDING && !s->end && now_u(s) >= s->origin + MAX_STEPS * U_STEP)
+            s->end = s->origin + MAX_STEPS * U_STEP;
         if (s->rs == MOD_RS_RECORDING && s->end && now_u(s) >= s->end)
             close_first(s);
         if (now_u(s) + 1 > s->last)

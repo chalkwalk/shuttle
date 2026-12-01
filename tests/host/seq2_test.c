@@ -354,7 +354,14 @@ int main(void)
         CHECK(d->save(mem, blk, sizeof blk) == 4 + 24, "replace: RESTORE: %u bytes", d->save(mem, blk, sizeof blk));
     }
 
+    /* a first take left open ends itself at the most (128 steps: 8 bars), no dub after it */
+    fresh(mem);
+    rec(MOD_REC_ARM), rec(MOD_REC_START);
+    key(1, 60), run(6), key(0, 60);
+    run(8 * 96);
+    CHECK(rec(MOD_REC_STATE) == MOD_RS_IDLE && value[len] == 128, "the most: state %d, length %g", rec(MOD_REC_STATE), value[len]);
+
     printf("PASS: seq2: a first take sets the length at its bar's end and keeps timing as played; plays back on time; "
-           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor; wipe; KEEP + REC; replace (%u checks)\n", checks);
+           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor; wipe; KEEP + REC; replace; a first take ends at the most (%u checks)\n", checks);
     return 0;
 }

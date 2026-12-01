@@ -481,6 +481,20 @@ int main(int argc, char **argv)
             ppm(dir, "roll_cursor");
             rv.roll_cur = -1;
         }
+        {   /* the status line's alert ("\2": the last bar before a take's most): amber across, dark
+             * text; and REC's mode after the track on the top line (R replace, D dub) */
+            struct shuttle_view av = v;
+            static uint16_t d0[W * 16];
+            av.message = "\2T1 LAST BAR: 3";
+            screen_draw_all(&av), flush_all();
+            CHECK(fb[210 * W + W - 6] == S_AMBER, "alert: no amber bar (%04x)", fb[210 * W + W - 6]);
+            av.message = "", av.track = 1, av.rec_mode = 0;
+            screen_draw_all(&av), flush_all();
+            memcpy(d0, fb, sizeof d0);
+            av.rec_mode = 'R';
+            screen_draw_all(&av), flush_all();
+            CHECK(memcmp(d0, fb, sizeof d0), "top line: no R for REC's mode");
+        }
         {   /* the lanes out of the song's scale dark (item 6, 2026-12-01): D major's F dark, its F# not;
              * none given, the piano's (C major's) */
             int yl = ROLL_K - 1 - (int)(36 * (float)(ROLL_K - 1 - ROLL_T) / 384.0f);

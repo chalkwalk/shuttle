@@ -7732,6 +7732,24 @@ int main(int argc, char **argv)
                 hr_down(B_TRACKS), hr_down(B_NO), hr_up(B_NO), hr_up(B_TRACKS), hr_run(5);
                 CHECK(strstr(status, "back: T1's take") && sq->value[SEQ_LEN] == 0, "BACK after take + dub: %s, length %g",
                       status, sq->value[SEQ_LEN]);
+                {   /* a first take left open: its last bar before the most (64 steps) counts down in
+                     * the status line's alert, then it ends with no dub (the owner, 2026-12-01) */
+                    unsigned seen = 0, last = 0;
+                    hr_run(UI_DOUBLE + 10);
+                    hr_press(B_REC), hr_run(5);
+                    CHECK(rec_state(0) == MOD_RS_RECORDING, "the most: a first take (%u)", rec_state(0));
+                    hr_key_down(5), hr_run(60), hr_key_up(5);
+                    for (i = 0; i < 20000 && rec_state(0) == MOD_RS_RECORDING; i++) {
+                        hr_run(1);
+                        if (status[0] == 2 && strstr(status, "LAST BAR"))
+                            seen++, last = (unsigned)(status[strlen(status) - 1] - '0');
+                    }
+                    hr_run(5);
+                    CHECK(seen && last == 1 && rec_state(0) == MOD_RS_IDLE && sq->value[SEQ_LEN] == 64 && strstr(status, "64 steps"),
+                          "the most: countdown seen %u (last %u), state %u, length %g, '%s'", seen, last, rec_state(0),
+                          sq->value[SEQ_LEN], status);
+                    hr_down(B_TRACKS), hr_down(B_NO), hr_up(B_NO), hr_up(B_TRACKS), hr_run(5);
+                }
                 mix[X_GRID] = 2;                /* playing, on the bar: REC waits for it */
                 hr_press(B_REC), hr_run(5);
                 CHECK(strstr(status, "ARMED | at the grid") && trk->rec_due == MOD_REC_START && ui.rec == 1 && ui.waits,
