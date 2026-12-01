@@ -152,6 +152,9 @@ From the playtest on the patched compiler (2026-11-30): the load is much lower, 
   orangey yellow at 65 %, reddy orange at 85 %, red for a second after a late block or a governor's
   cut (a late block flashes now even when the governor has nothing to cut). To see at the unit:
   whether yellow and orangey yellow read apart, and the text on each.
+  The owner (same day): 20 % headroom may be enough not to have to cut; the estimate's budget
+  (COST_BUDGET, 75 %: voice limits and the over prompt) perhaps to 80 %, settled by testing at the
+  unit (the governor itself cuts only on a late block or a slow panel, not at a percentage).
 For the owner (design):
 - Record / overdub / play are easy to mix up and a take gets wiped: advertise the mode, make entering
   record deliberate and scoped to the focused track; the owner doesn't know when to press REC, how
