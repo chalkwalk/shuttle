@@ -236,7 +236,61 @@ int main(void)
         CHECK(!strcmp(d->label(nl, 0), "-"), "edit: no note says -");
     }
 
+    /* wipe (item 6, 2026-12-01; as seq): NO held while dubbing, what passes is wiped and not
+     * heard; a tap (RESTORE while wiping) brings it back; a key meanwhile takes only its note out
+     * (what was wiped comes back) and isn't heard; once a 16th after the press's own has passed,
+     * the state says WIPED; the take's RESTORE brings back the notes as the take began. */
+    {
+        static const uint8_t four[4 + 24] = { 'S', '2', 1, 4,  0, 0, 24, 0, 60, 100,  96, 0, 24, 0, 62, 100,
+                                              192, 0, 24, 0, 64, 100,  32, 1, 24, 0, 65, 100 };
+        int st;
+        fresh(mem);
+        d->set_param(mem, len, 16);
+        d->load(mem, four, sizeof four);   /* C4 D4 E4 F4 on the four beats */
+        rec(MOD_REC_ARM), rec(MOD_REC_START);
+        run(20);                            /* beat 1 and 20 ticks (80 96ths: late in step 3) */
+        st = d->record(mem, MOD_REC_WIPE);
+        CHECK(!(st & MOD_RS_WIPED), "wipe: WIPED at the press");
+        nev = 0;
+        run(25);                            /* past beat 2, not 3: D4 wiped, unheard */
+        CHECK(find_on(62, 0) < 0, "wipe: D4 heard while wiping");
+        CHECK(d->record(mem, MOD_REC_STATE) & MOD_RS_WIPED, "wipe: held over a 16th, not WIPED");
+        rec(MOD_REC_WIPE_END);
+        n = d->save(mem, blk, sizeof blk);
+        CHECK(n == 4 + 18 && blk[8] == 60 && blk[14] != 62 && blk[20] != 62, "wipe: D4 not wiped (%u bytes)", n);
+        nev = 0;
+        run(96);                            /* the next pass: C4 E4 F4, no D4 */
+        CHECK(find_on(60, 0) >= 0 && find_on(64, 0) >= 0 && find_on(65, 0) >= 0 && find_on(62, 0) < 0,
+              "wipe: the next pass");
+
+        /* a tap: RESTORE while wiping brings back what it took */
+        run(75);                            /* the next bar, 24 ticks in (beat 2) */
+        d->record(mem, MOD_REC_WIPE);
+        run(30);
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 12, "wipe 2: E4 not wiped");
+        rec(MOD_REC_RESTORE);
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 18, "wipe: a tap left %u bytes", d->save(mem, blk, sizeof blk));
+        CHECK(rec(MOD_REC_STATE) == MOD_RS_DUBBING, "wipe: the tap ended the take (%d)", rec(MOD_REC_STATE));
+
+        /* a key while wiping: only that note out, what was wiped back; the key not heard */
+        run(112);                           /* the next bar, 70 ticks in (late in step 11): F4 ahead */
+        d->record(mem, MOD_REC_WIPE);
+        run(20);                            /* F4 (beat 4) wiped */
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 12, "wipe 3: F4 not wiped");
+        nev = 0;
+        key(1, 60);
+        CHECK(find_on(60, 0) < 0, "wipe: the key was heard");
+        key(0, 60);
+        rec(MOD_REC_WIPE_END);
+        n = d->save(mem, blk, sizeof blk);
+        CHECK(n == 4 + 12 && blk[8] != 60 && blk[14] != 60, "wipe: a key: %u bytes, C4 left (%u %u)", n, blk[8], blk[14]);
+        rec(MOD_REC_END);
+        CHECK(d->record(mem, MOD_REC_STATE) & MOD_RS_TAKE, "wipe: the take not undoable");
+        rec(MOD_REC_RESTORE);
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 24, "wipe: the take's RESTORE: %u bytes", d->save(mem, blk, sizeof blk));
+    }
+
     printf("PASS: seq2: a first take sets the length at its bar's end and keeps timing as played; plays back on time; "
-           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor (%u checks)\n", checks);
+           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor; wipe (%u checks)\n", checks);
     return 0;
 }

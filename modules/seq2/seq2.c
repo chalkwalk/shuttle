@@ -8,7 +8,7 @@
  *     take keeps the notes from where it began and END closes it at the end of its bar, which
  *     sets the length; the notes are then turned so the loop's first step is that bar's. On one
  *     with notes a take dubs: notes go in where they fall. RESTORE puts back the notes from
- *     before the take. No wipe yet;
+ *     before the take. NO held while dubbing wipes what passes (as seq); a key meanwhile only its note;
  *   - the keys pass through, recording or not;
  *   - quantize moves each start to the nearest line as it plays; nothing stored changes;
  *   - zoom, octaves and low are the page's (Shuttle draws the roll from save() and pos());
@@ -52,6 +52,9 @@ struct state {
     unsigned nn;
     struct note undo[NNOTES];               /* the notes when a take began (RESTORE) */
     unsigned nundo, take_open, take_changed;
+    struct note wipe[NNOTES];               /* the notes as a wipe began (NO tapped: back) */
+    unsigned nwipe, wiping;                 /* MOD_REC_WIPE: 1 what passes, 2 a key's note only */
+    unsigned wipe_seen, wipe_need;          /* 16th lines the wipe has passed; how many make it a hold */
     unsigned gen;                           /* moves with every change to the notes */
     unsigned running, ext;
     uint32_t pos;                           /* the clock's last tick */
@@ -159,6 +162,23 @@ static void all_off(struct state *s)
             emit(s, 0x80, k, 0), s->off_at[k] = 0;
 }
 
+/* note k out of the list (ended if it sounds): the take changed */
+static void drop(struct state *s, unsigned k)
+{
+    unsigned key = s->n[k].key;
+    if (s->off_at[key])
+        emit(s, 0x80, key, 0), s->off_at[key] = 0;
+    s->n[k] = s->n[--s->nn], s->gen++, s->take_changed = 1;
+}
+/* the notes as the wipe began, back (NO tapped, or a key that narrows it) */
+static void wipe_back(struct state *s)
+{
+    unsigned k;
+    for (k = 0; k < s->nwipe; k++)
+        s->n[k] = s->wipe[k];
+    s->nn = s->nwipe, s->gen++;
+}
+
 /* A note into the list (a dub or a first take); full: dropped */
 static void add(struct state *s, uint32_t start, uint32_t len, unsigned key, unsigned vel)
 {
@@ -203,7 +223,18 @@ static void close_first(struct state *s)
 static void midi_in(void *mem, unsigned st, unsigned d1, unsigned d2)
 {
     struct state *s = mem;
-    unsigned type = st & 0xF0;
+    unsigned type = st & 0xF0, k;
+    if (s->wiping && d1 < 128 && (type == 0x90 || type == 0x80)) {  /* NO held + a key: only that note */
+        if (type == 0x90 && d2) {           /* (not heard, not recorded) */
+            if (s->wiping == 1)             /* what the wipe took before it comes back */
+                wipe_back(s), s->wiping = 2;
+            for (k = s->nn; k-- > 0; )
+                if (s->n[k].key == d1)
+                    drop(s, k);
+        } else if (s->held[d1])             /* held from before the wipe: its off goes */
+            s->held[d1] = 0, emit(s, st, d1, d2);
+        return;
+    }
     emit(s, st, d1, d2);                    /* the keys are heard as played */
     if (d1 < 128 && (type == 0x90 || type == 0x80))
         s->held[d1] = type == 0x90 ? (uint8_t)d2 : 0;
@@ -241,6 +272,14 @@ static void play_span(struct state *s, uint32_t a, uint32_t b)
         a = b - L;
     for (u = a; u < b; u++) {               /* (a block is a few 96ths at most) */
         uint32_t ph = u % L;
+        if (s->wiping == 1) {               /* NO held: what passes goes, unheard */
+            if (u % U_STEP == 0)
+                s->wipe_seen++;
+            for (k = s->nn; k-- > 0; )
+                if (q_start(s, s->n[k].start, L) == ph)
+                    drop(s, k);
+            continue;
+        }
         for (k = 0; k < s->nn; k++)
             if (q_start(s, s->n[k].start, L) == ph) {
                 unsigned key = s->n[k].key;
@@ -358,11 +397,36 @@ static int record(void *mem, unsigned verb)
             for (k = 0; k < 128; k++)
                 if (s->on_at[k])
                     rec_off(s, k, now_u(s));
-            s->rs = MOD_RS_IDLE;
+            s->rs = MOD_RS_IDLE, s->wiping = 0;
         } else
             s->rs = MOD_RS_IDLE;
         break;
+    case MOD_REC_WIPE:                      /* (a dub only: a first take has no loop to pass) */
+        if (s->rs != MOD_RS_DUBBING || s->wiping || !loop_u(s))
+            break;
+        {
+            uint32_t L = loop_u(s), ph = now_u(s) % L, a = ph / U_STEP * U_STEP;
+            unsigned k;
+            int ahead = ph - a >= U_STEP / 2;
+            for (k = 0; k < s->nn; k++)
+                s->wipe[k] = s->n[k];
+            s->nwipe = s->nn, s->wiping = 1, s->wipe_seen = 0, s->wipe_need = ahead ? 2 : 1;
+            if (!ahead)                     /* the nearest 16th, just heard: wiped at once */
+                for (k = s->nn; k-- > 0; ) {
+                    uint32_t q = q_start(s, s->n[k].start, L);
+                    if (q >= a && q <= ph)
+                        drop(s, k);
+                }
+        }
+        break;
+    case MOD_REC_WIPE_END:
+        s->wiping = 0;
+        break;
     case MOD_REC_RESTORE:
+        if (s->wiping) {                    /* NO tapped: nothing wiped after all */
+            wipe_back(s), s->wiping = 0;
+            break;
+        }
         if (!s->take_open || (!s->take_changed && s->rs < MOD_RS_RECORDING))
             break;
         {
@@ -378,7 +442,8 @@ static int record(void *mem, unsigned verb)
         }
         break;
     }
-    return s->rs | (s->take_open && s->take_changed ? MOD_RS_TAKE : 0);
+    return s->rs | (s->take_open && s->take_changed ? MOD_RS_TAKE : 0)
+           | (s->wiping == 1 && s->wipe_seen >= s->wipe_need ? MOD_RS_WIPED : 0);
 }
 
 static int pos(void *mem, unsigned what)
