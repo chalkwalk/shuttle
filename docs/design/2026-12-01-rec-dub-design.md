@@ -39,3 +39,18 @@ be easy to see. This note says what is there today and lays out three ways.
 It needs no new gesture, keeps NO + REC as clear, and the LED already tells record from dub.
 If the owner wants the mode chosen before the take (1), the chord should be TRACKS-free and the
 clear needs a new home first.
+
+## Decided by the owner (2026-12-01, 10:30)
+
+- **REC is record on/off.** **NO then REC flips a global replace / dub mode**, recording or not
+  (the sliver NO wiped before REC comes back, as with BACK). Not saved: every start is dub.
+- **Clearing is the wipe**: NO held while dubbing, timed to the beat. NO + REC no longer clears
+  (anything with a delay can't be timed).
+- **A length set (cases B, C)**: replace replaces each pass until REC (in B the last pass played is
+  the loop); dub layers. Flipping mid-take switches at once. seq no longer turns itself to dub
+  after a replaced loop. REC's old cycle (REC again: replace) goes: REC again ends.
+- **A first take (case A, length `rec`)**: ended by REC, it goes on as a **dub** (never replace);
+  ended by the maximum length, it **stops recording**. During the last bar before the maximum, a
+  prominent countdown.
+- **Shown**: REC's LED (playing: 85 % of the beat replacing, 55 % dubbing) and `R` / `D` after the
+  track on the top line.
