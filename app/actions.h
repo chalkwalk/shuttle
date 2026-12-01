@@ -744,8 +744,8 @@ static void rec_key(const struct ui_action *a)
         unsigned r, half, to;
         if (!(go >> t & 1) || tracks[t].rec_due != MOD_REC_START || !launch_grid)
             continue;
-        r = (unsigned)((int)(v[2] + 4.5f));     /* seq's rate: its step's ticks, half of them */
-        half = (r < 10 ? seq_rate_ticks[r] : 6) / 2;
+        r = (unsigned)((int)(v[2] + 0.5f));     /* seq's step len: its step's ticks, half of them */
+        half = step_len((int)r) / 2;
         to = grid_ticks() - clk.pos % grid_ticks();
         if (to <= half)
             rec_go(t, MOD_REC_START);

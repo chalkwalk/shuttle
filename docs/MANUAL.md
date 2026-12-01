@@ -116,6 +116,9 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 - **seq's pages**: press SOURCE: the grid (sixteen steps a page, the playing one lit), then the
   edit page (encoder 1 the step, 2 its note, 3 its kind: rest, note, accent, slide, both, tie; 4 the
   length: up doubles and copies the steps on, down halves), then the feel.
+- **Step length** (`step len`, seq and melody): 4/1 to 1/32 in order of length, with the dotted ones
+  (1/2. 1/4. 1/8. 1/16.) and the triplets (1/2T 1/4T 1/8T 1/16T). A song from before keeps its
+  steps (its old `rate` is read into the new list).
 - **Step entry**: stopped, on the edit page, with REC lit: a key (or a chord, written as its last
   key is let go) writes the step under the cursor and moves on; encoder 1 forward is a rest, and
   with keys held, ties. With REC unlit the keys only sound (audition).

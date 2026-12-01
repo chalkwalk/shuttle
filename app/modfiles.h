@@ -482,13 +482,17 @@ static uint32_t pname_hash(const char *n, unsigned max)
  * in another order or another set than the module has now: those it lost are dropped, those it
  * gained take their defaults. Nothing moves when the names match (the usual case). */
 /* A parameter renamed with a new list of values: a song from before has the old name, and its
- * values are turned into the new list's (delay's sync of ten became beat of fourteen, 2026-12-01). */
-static const struct { const char *mod, *from; uint8_t n, to[12]; } remapped[] = {
-    { "delay", "sync", 10, { 0, 1, 2, 3, 4, 6, 8, 9, 11, 12 } },
+ * values (from lo) are turned into the new list's (delay's sync of ten became beat of fourteen;
+ * seq's and melody's rate, -4..5, became step len, steprate.h's sixteen: 2026-12-01). */
+static const struct { const char *mod, *from; int8_t lo; uint8_t n, to[12]; } remapped[] = {
+    { "delay", "sync", 0, 10, { 0, 1, 2, 3, 4, 6, 8, 9, 11, 12 } },
+    { "seq", "rate", -4, 10, { 0, 1, 2, 4, 7, 10, 12, 13, 14, 15 } },
+    { "melody", "rate", -4, 10, { 0, 1, 2, 4, 7, 10, 12, 13, 14, 15 } },
 };
-static float remap_value(const uint8_t *to, unsigned n, float v)
+static float remap_value(const uint8_t *to, int lo, unsigned n, float v)
 {
-    unsigned k = v < 0 ? 0 : (unsigned)(v + 0.5f);
+    float x = v - (float)lo;
+    unsigned k = x < 0 ? 0 : (unsigned)(x + 0.5f);
     return to[k < n ? k : n - 1];
 }
 static void slot_by_name(unsigned s)
@@ -529,10 +533,10 @@ static void slot_by_name(unsigned s)
             if (map[i] >= 0 && !strcmp(d->name, remapped[r].mod)
                 && pname_hash(remapped[r].from, sizeof d->params[0].name) == sl->fname[i]) {
                 if (i < sl->nvalues)
-                    sl->value[i] = remap_value(remapped[r].to, remapped[r].n, sl->value[i]);
+                    sl->value[i] = remap_value(remapped[r].to, remapped[r].lo, remapped[r].n, sl->value[i]);
                 for (j2 = 0; j2 < NSCENES; j2++)
                     if (i < scenes[j2].nv[s])
-                        scenes[j2].v[s][i] = remap_value(remapped[r].to, remapped[r].n, scenes[j2].v[s][i]);
+                        scenes[j2].v[s][i] = remap_value(remapped[r].to, remapped[r].lo, remapped[r].n, scenes[j2].v[s][i]);
             }
     }
     for (j = 0; j < n; j++)

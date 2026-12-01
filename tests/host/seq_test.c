@@ -48,6 +48,17 @@ static unsigned param(const char *name)
     return i;
 }
 static void set(const char *name, float v) { d->set_param(mem, param(name), v); }
+/* the step length by its word ("1/16", "1/8.", "1/4T"): the list's index (msdk/steprate.h) */
+static float len_of(const char *w)
+{
+    unsigned p = param("step len");
+    int i;
+    for (i = (int)d->params[p].min; i <= (int)d->params[p].max; i++)
+        if (d->label(p, (float)i) && !strcmp(d->label(p, (float)i), w))
+            return (float)i;
+    CHECK(0, "no step length %s", w);
+    return 0;
+}
 
 static void fresh(void)
 {
@@ -228,18 +239,34 @@ int main(void)
     {                                       /* slow rates: 1/1 is a step a bar */
         unsigned i, ons = 0;
         fresh();
-        set("rate", -2), set("length", 4);
+        set("step len", len_of("1/1")), set("length", 4);
         run(96 * 4);
         for (i = 0; i < nev && i < 256; i++)
             ons += ev[i].st == 0x90 && ev[i].v;
         CHECK(ons == 4, "1/1: %u notes in four bars", ons);
-        CHECK(!strcmp(d->label(param("rate"), -2), "1/1") && !strcmp(d->label(param("rate"), 0), "1/4")
-              && !strcmp(d->label(param("rate"), -4), "4/1"), "rate words");
+        CHECK(d->params[param("step len")].def == len_of("1/16"), "the default step: not 1/16");
+    }
+    {                                       /* dotted and triplet steps (the owner, 2026-12-01): 1/8. is 18
+                                             * ticks, 1/4T 16; in order of length */
+        static const char *const order[] = { "4/1", "2/1", "1/1", "1/2.", "1/2", "1/4.", "1/2T", "1/4", "1/8.",
+                                             "1/4T", "1/8", "1/16.", "1/8T", "1/16", "1/16T", "1/32" };
+        static const struct { const char *w; unsigned ticks; } two[2] = { { "1/8.", 18 }, { "1/4T", 16 } };
+        unsigned i, k, ons;
+        for (i = 0; i < sizeof order / sizeof *order; i++)
+            CHECK(len_of(order[i]) == (float)i, "step lengths: %s at %g, want %u", order[i], len_of(order[i]), i);
+        for (k = 0; k < 2; k++) {
+            fresh();
+            set("step len", len_of(two[k].w)), set("length", 4);
+            run(two[k].ticks * 8);
+            for (i = ons = 0; i < nev && i < 256; i++)
+                ons += ev[i].st == 0x90 && ev[i].v;
+            CHECK(ons == 8, "%s: %u notes in eight of its steps", two[k].w, ons);
+        }
     }
     {                                       /* a long step's beats (pos 1, of pos 2): a 1-step 4/1 seq
                                              * in a polymeter can be timed (the user, 2026-11-30) */
         fresh();
-        set("rate", -4), set("length", 1);
+        set("step len", len_of("4/1")), set("length", 1);
         run(1);
         CHECK(d->pos(mem, 0) == 0 && d->pos(mem, 1) == 0 && d->pos(mem, 2) == 16, "4/1: step %d beat %d of %d",
               d->pos(mem, 0), d->pos(mem, 1), d->pos(mem, 2));
@@ -299,7 +326,7 @@ int main(void)
         unsigned one = param("step 1");
         fresh();
         rests();
-        set("rate", -3), set("length", 2);
+        set("step len", len_of("2/1")), set("length", 2);
         rec(MOD_REC_START);
         d->clock(mem, MOD_CLK_START, 0);
         d->clock(mem, MOD_CLK_TICK, TICK);
@@ -310,7 +337,7 @@ int main(void)
         CHECK(value[one] == (float)(72 + 2048 * 2), "2/1, held 3/4 of a step: step 1 = %g, want %u", value[one], 72 + 2048 * 2);
         fresh();                            /* and a quarter: shorter than the half a step it had */
         rests();
-        set("rate", -3), set("length", 2);
+        set("step len", len_of("2/1")), set("length", 2);
         rec(MOD_REC_START);
         d->clock(mem, MOD_CLK_START, 0);
         d->clock(mem, MOD_CLK_TICK, TICK);

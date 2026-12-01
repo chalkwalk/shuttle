@@ -30,7 +30,7 @@ status("T2 euclid chordN -> drums")
 
 # T3: fm, seq of four 3-note chords a bar each, through arp
 u.focus(3); load("VOICE", "fm"); load("SOURCE", "seq"); load("MFX", "arp")
-u.set("SOURCE", "rate", "1/1"); u.set("SOURCE", "rec gate", "full")
+u.set("SOURCE", "step len", "1/1"); u.set("SOURCE", "rec gate", "full")
 u.play([[21, 24, 28], [17, 21, 24], [12, 16, 19], [19, 23, 26]])   # Am F C G, around C4
 u.set("SOURCE", "length", 4, tol=0.1)
 status("T3 seq chords -> arp -> fm")
@@ -41,7 +41,7 @@ u.set("VOICE", "attack", 1000, tol=40); u.set("VOICE", "decay", 2000, tol=80)
 u.set("VOICE", "sustain", 30, tol=1); u.set("VOICE", "release", 500, tol=20)
 u.set("MIX", "voices", 8)
 load("SOURCE", "seq")
-u.set("SOURCE", "rate", "2/1"); u.set("SOURCE", "rec gate", "full")
+u.set("SOURCE", "step len", "2/1"); u.set("SOURCE", "rec gate", "full")
 u.play([[9, 12, 16, 19], [5, 9, 12, 16], [0, 4, 7, 12], [7, 11, 14, 17]])  # Am7 Fmaj7 C G7
 u.set("SOURCE", "length", 4, tol=0.1)
 status("T4 seq chords -> wavetable")

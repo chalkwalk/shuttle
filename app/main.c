@@ -4071,27 +4071,26 @@ static struct {
 } prt;
 static unsigned beat_ticks(void);
 
-/* seq's rates (its "rate" -4..5) as ticks, and their names */
-static const unsigned seq_rate_ticks[10] = { 384, 192, 96, 48, 24, 12, 8, 6, 4, 3 };
-static const char *const seq_rate_name[10] = { "4/1", "2/1", "1/1", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+/* seq's step lengths (its "step len"): msdk/steprate.h's list */
+#include "steprate.h"
 
 /* the phrase into seq's steps on the track worked on: seq loaded, its values set. The grid:
  * 1/16 if every note is on one, else 1/16T, else 1/32 (rounded); a gate from how long the
  * note sounded; an accent over the phrase's usual velocity, a chord as seq keeps one. */
 static void phrase_steps(const char *what)
 {
-    static const unsigned infer[3] = { 7, 8, 9 };   /* 1/16, 1/16T, 1/32: seq's rate indexes */
+    static const unsigned infer[3] = { 13, 14, 15 };    /* 1/16, 1/16T, 1/32: steprate.h's indexes */
     float step_frames;
     unsigned g = 0, gt, ri, i, k, len, vel = 0, nv = 0, acc, unlatched;
     int f = find_file("seq", MOD_MIDI);
     for (k = 0; k < 3 && !g; k++) {         /* the coarsest grid every note is on */
-        for (i = 0; i < prt.n && prt.note[i].at % seq_rate_ticks[infer[k]] == 0; i++)
+        for (i = 0; i < prt.n && prt.note[i].at % step_len_ticks[infer[k]] == 0; i++)
             ;
         if (i == prt.n)
             g = k + 1;
     }
     ri = infer[g ? g - 1 : 2];
-    gt = seq_rate_ticks[ri];
+    gt = step_len_ticks[ri];
     len = prt.span / gt;
     len = len < 1 ? 1 : len > SEQ_MAX ? SEQ_MAX : len;
     step_frames = gt * clk.tick_len;
@@ -4111,7 +4110,7 @@ static void phrase_steps(const char *what)
     if (!slot_is_seq(S_MIDI))
         return;
     seq_set(SEQ_LEN, (float)len);
-    seq_set(2, (float)ri - 4);              /* (seq's rate: -4 4/1 .. 3 1/16, 4 1/16T, 5 1/32) */
+    seq_set(2, (float)ri);                  /* (seq's step len: steprate.h's index) */
     seq_set(7, (float)(vel < 1 ? 1 : vel > 127 ? 127 : vel));
     for (k = 0; k < len; k++) {
         unsigned lo = 128, hi = 0, gate = 1, a = 0, chord = 0;
@@ -4146,7 +4145,7 @@ static void phrase_steps(const char *what)
             seq_set(SEQ_CHORD + k, (float)chord);
     }
     snprintf(status, sizeof status, "T%u %s: %u x %s%s", (unsigned)(trk - tracks) + 1, what, len,
-             seq_rate_name[ri], unlatched ? ", latch off" : "");
+             step_len_name[ri], unlatched ? ", latch off" : "");
     song_edit(), track_changed((unsigned)(trk - tracks));
 }
 

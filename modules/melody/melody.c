@@ -1,5 +1,5 @@
 /* melody: a melody (and chord) generator MIDI module (msdk/module.h), for Shuttle's SOURCE
- * slot. On the host's timeline it plays a line, one step a `rate`, in a key:
+ * slot. On the host's timeline it plays a line, one step a `step len` (steprate.h), in a key:
  *   - a phrase shape (contour: a random walk, rising, falling, an arch or a wave over the
  *     phrase) says where the line wants to be, round `centre` within `range`;
  *   - the place in the bar says which notes may play there: on the downbeat only chord
@@ -26,6 +26,7 @@
  * checks it against them. SPDX-License-Identifier: MIT */
 #include "module.h"
 #include "modtime.h"
+#include "steprate.h"
 
 #define MAXHELD         16
 #define MAXCAND         64
@@ -50,7 +51,7 @@ static const struct mod_param params[NP] = {
     { "range",    "st",  5, 24, 12,  MOD_INT },
     { "smooth",   "",    0, 4, 2,    MOD_INT },
     { "density",  "%",   0, 100, 80, MOD_LIN },
-    { "rate",     "",    -4, 5, 3,   MOD_INT },  /* 4/1 2/1 1/1 1/2, then 1/4 1/8 1/8T 1/16 1/16T 1/32 */
+    { "step len", "",    0, STEP_LENS - 1, STEP_LEN_DEF, MOD_INT },  /* steprate.h ("rate" until 2026-12-01) */
     { "gate",     "%",   5, 100, 70, MOD_LIN },
     { "velocity", "",    1, 127, 96, MOD_INT },
     { "phrase",   "bar", 0, 16, 4,   MOD_INT },  /* 0: never repeats */
@@ -58,7 +59,6 @@ static const struct mod_param params[NP] = {
     { "hits",     "",    0, 7, 0,    MOD_INT },  /* held, or 1 2 3 4 6 8 16 a bar */
 };
 
-static const unsigned rate_ticks[] = { 384, 192, 96, 48, 24, 12, 8, 6, 4, 3 };   /* from -4 */
 static const char *const mode_names[] = { "off", "melody", "chords", "both" };
 static const unsigned hits_bar[8] = { 0, 1, 2, 3, 4, 6, 8, 16 };
 static const char *const hits_names[8] = { "held", "1/bar", "2/bar", "3/bar", "4/bar", "6/bar", "8/bar", "16/bar" };
@@ -66,7 +66,6 @@ static const char *const root_names[] = { "C", "C#", "D", "Eb", "E", "F", "F#", 
 static const char *const scale_names[] = { "Diaton", "Penta", "Triad", "Whole", "Dimin", "Chroma" };
 static const char *const bright_names[] = { "Lydian", "Ionian", "Mixo", "Dorian", "Aeol", "Phryg", "Locr" };
 static const char *const contour_names[] = { "walk", "rise", "fall", "arch", "wave" };
-static const char *const rate_names[] = { "4/1", "2/1", "1/1", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
 struct chord { int root; unsigned tones; int pcs[5]; unsigned npcs; };   /* root < 0: none; tones the triad
                                              * (the line's chord tones), pcs its stacked thirds */
 
@@ -361,7 +360,7 @@ static void step(struct state *s, uint32_t pos)
     uint32_t phrase = (uint32_t)ip(s, P_PHRASE), span = (phrase ? phrase : 2) * bar_ticks;
     int centre = ip(s, P_CENTRE), range = ip(s, P_RANGE), lo = centre - range / 2, hi = lo + range;
     int cand[MAXCAND], rank[MAXCAND], w[4], aim, str, k, smooth = ip(s, P_SMOOTH), changed, note, vel;
-    unsigned n = 0, i, step_ticks = rate_ticks[ip(s, P_RATE) + 4];
+    unsigned n = 0, i, step_ticks = step_len(ip(s, P_RATE));
     struct chord c;
     float x;
 
@@ -549,7 +548,7 @@ static void clock(void *mem, unsigned ev, unsigned arg)
     if (!ip(s, P_MODE))
         return;
     chords_step(s, pos);
-    if (ip(s, P_MODE) & M_MELODY && pos % rate_ticks[ip(s, P_RATE) + 4] == 0)
+    if (ip(s, P_MODE) & M_MELODY && pos % step_len(ip(s, P_RATE)) == 0)
         step(s, pos);
 }
 
@@ -564,7 +563,7 @@ static const char *label(unsigned i, float x)
     case P_CHORDS:  return v == 1 ? "held" : v >= 2 && v <= 7 ? mt_prog_names[v - 1] : v == 0 ? "off" : 0;
     case P_HITS:    return v >= 0 && v <= 7 ? hits_names[v] : 0;
     case P_CONTOUR: return v >= 0 && v <= 4 ? contour_names[v] : 0;
-    case P_RATE:    return v >= -4 && v <= 5 ? rate_names[v + 4] : 0;
+    case P_RATE:    return v >= 0 && v < STEP_LENS ? step_len_name[v] : 0;
     case P_PHRASE:  return v ? 0 : "free";
     case P_CENTRE: {
         static const char *const nm[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };

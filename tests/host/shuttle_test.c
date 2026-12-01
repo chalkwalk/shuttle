@@ -815,6 +815,43 @@ static void delay_beats(void)
     track_use(focus_track);
 }
 
+/* seq's and melody's step lengths: dotted and triplet values, in order (the owner, 2026-12-01); a
+ * song from before has "rate" (-4..5: 4/1 2/1 1/1 1/2 1/4 1/8 1/8T 1/16 1/16T 1/32), turned into
+ * "step len" as it loads, in its states too. Loaded on an empty track's SOURCE and taken away. */
+static void step_lens(void)
+{
+    static const char *const mods[2] = { "seq", "melody" };
+    static const struct { float old; const char *w; } cases[4] = { { -4, "4/1" }, { -1, "1/2" }, { 2, "1/8T" }, { 5, "1/32" } };
+    unsigned m, t, i, c, ib, nf;
+    for (t = NTRACKS; t-- > 0 && !track_empty(t);)
+        ;
+    CHECK(t < NTRACKS, "step lens: no empty track");
+    track_use(t);
+    for (m = 0; m < 2; m++) {
+        struct slot *sl = &slots[S_MIDI];
+        sl->file = find_file(mods[m], MOD_MIDI), sl->nvalues = 0;
+        CHECK(sl->file >= 0 && load_slot(S_MIDI), "step lens: %s not loaded", mods[m]);
+        for (ib = 0; ib < sl->desc->nparams && strcmp(sl->desc->params[ib].name, "step len"); ib++)
+            ;
+        CHECK(ib < sl->desc->nparams, "step lens: %s has no step len", mods[m]);
+        for (c = 0; c < 4; c++) {
+            nf = sl->nfname;
+            for (i = 0; i < sl->desc->nparams; i++)
+                sl->fname[i] = pname_hash(i == ib ? "rate" : sl->desc->params[i].name, 12);
+            sl->nfname = sl->nvalues = sl->desc->nparams, sl->value[ib] = cases[c].old;
+            scenes[1].nv[S_MIDI] = sl->desc->nparams, scenes[1].v[S_MIDI][ib] = cases[c].old;
+            slot_by_name(S_MIDI);
+            CHECK(sl->desc->label(ib, sl->value[ib]) && !strcmp(sl->desc->label(ib, sl->value[ib]), cases[c].w),
+                  "step lens: %s's old rate %g read as %s, want %s", mods[m], cases[c].old, sl->desc->label(ib, sl->value[ib]), cases[c].w);
+            CHECK(!strcmp(sl->desc->label(ib, scenes[1].v[S_MIDI][ib]), cases[c].w), "step lens: %s's state kept the old rate", mods[m]);
+            sl->nfname = nf;
+        }
+        scenes[1].nv[S_MIDI] = 0;
+        sl->file = -1, load_slot(S_MIDI);
+    }
+    track_use(focus_track);
+}
+
 /* The LFO's rates gained the dotted values and 1/16T (2026-12-01): a song saves the list's version
  * in each track's "O" line; one from before has none, and its rates are moved into the new list. */
 static char lfo_buf[65536];
@@ -2901,7 +2938,7 @@ static void knob_lane_test(void)
     en = &slots[S_ENGINE], en->param_page = 0;
     ci = slot_cell(en, 0);
     CHECK(en->mem && ci >= 0 && slot_is_seq(S_MIDI), "lanes: no engine knob (%d) or seq", ci);
-    seq_set(SEQ_LEN, 4), seq_set(2, 3);     /* 4 steps of 1/16 */
+    seq_set(SEQ_LEN, 4), seq_set(2, STEP_LEN_DEF);  /* 4 steps of 1/16 */
     for (i = 0; i < 4; i++)
         seq_set(SEQ_STEP + i, 60 + i + 2048);
     mix[X_GRID] = 0;
@@ -9657,6 +9694,7 @@ int main(int argc, char **argv)
     state_block();
     panic_quiet();
     delay_beats();
+    step_lens();
     lfo_list();
     drone_cost();
     peak_steps();

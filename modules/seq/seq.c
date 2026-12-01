@@ -34,7 +34,8 @@
  *     octaves fits, and two hands any way apart. A note in the middle, more than an octave from
  *     both, folds by octaves into the nearer hand (its note name kept). A step from before
  *     chords is the same with no chord: its second note is the top;
- *   - rate: steps a beat (the host's clock, 24 ticks a beat, the step the song position's
+ *   - step len: a step's note value, 4/1 to 1/32 with the dotted ones and triplets (steprate.h;
+ *     "rate" until 2026-12-01, converted by the host); the steps follow the host's clock ( 24 ticks a beat, the step the song position's
  *     with the host's timeline; 120 BPM without a clock); gate scales every step's; an accent
  *     plays at 127, other notes at `velocity`;
  *   - timing as played (2026-11-15): a key recorded in time keeps how far off its step it fell
@@ -46,6 +47,7 @@
  * SPDX-License-Identifier: MIT */
 #include <stdint.h>
 #include "module.h"
+#include "steprate.h"
 
 #define NSTEPS          64
 #define MAXHELD         8
@@ -70,7 +72,6 @@ enum { K_NOTE, K_REST, K_TIE };
 #define ST_N2_MASK      (255u << 13)        /* a chord's top note + 1 */
 #define ST_DEF          (60 + 128 * K_REST + ST_GATE(1))    /* a rest: a new seq is silent until recorded */
 
-static const unsigned rate_ticks[10] = { 384, 192, 96, 48, 24, 12, 8, 6, 4, 3 };   /* from -4: 4/1 2/1 1/1 1/2 1/4 1/8 1/8T 1/16 1/16T 1/32 */
 
 #define STEP(n)         { "step " #n, "", 0, STEP_MAX, ST_DEF, MOD_INT }
 #define CHORD(n)        { "chord " #n, "", 0, STEP_MAX, 0, MOD_INT }
@@ -78,7 +79,7 @@ static const unsigned rate_ticks[10] = { 384, 192, 96, 48, 24, 12, 8, 6, 4, 3 };
 static const struct mod_param params[NP] = {
     { "mode",      "",  0, M_RUN, M_RUN, MOD_INT },
     { "length",    "",  0, NSTEPS, 0, MOD_INT },    /* 0 "rec": the first take sets it (the user, 2026-11-20) */
-    { "rate",      "",  -4, 5, 3,     MOD_INT },
+    { "step len",  "",  0, STEP_LENS - 1, STEP_LEN_DEF, MOD_INT },
     { "gate",      "%", 10, 100, 100, MOD_LIN },
     { "rec gate",  "",  0, 31, 1,     MOD_INT },
     { "rec acc",   "",  0, 1, 0,      MOD_INT },
@@ -157,8 +158,7 @@ struct state {
 static int ip(const struct state *s, int i) { return mod_round(s->p[i]); }
 static unsigned step_ticks(const struct state *s)
 {
-    int r = ip(s, P_RATE);
-    return rate_ticks[r < -4 || r > 5 ? 7 : r + 4];
+    return step_len(ip(s, P_RATE));
 }
 
 static void emit(struct state *s, unsigned st, unsigned d1, unsigned d2)
@@ -934,8 +934,7 @@ static void clock(void *mem, unsigned ev, unsigned arg)
 
 static const char *label(unsigned i, float x)
 {
-    static const char *const modes[2] = { "off", "run" }, *const rates[10] = { "4/1", "2/1", "1/1", "1/2", "1/4", "1/8", "1/8T", "1/16",
-        "1/16T", "1/32" }, *const gates[4] = { "1/4", "1/2", "3/4", "full" }, *const names[12] = { "C", "C#", "D", "D#",
+    static const char *const modes[2] = { "off", "run" }, *const gates[4] = { "1/4", "1/2", "3/4", "full" }, *const names[12] = { "C", "C#", "D", "D#",
         "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     static char buf[8];                     /* the host copies it at once */
     unsigned v = (unsigned)mod_round(x), n, k = 0;
@@ -945,7 +944,7 @@ static const char *label(unsigned i, float x)
     case P_MODE:   return v < 2 ? modes[v] : 0;
     case P_RATE: {
         int r = mod_round(x);
-        return r >= -4 && r < 6 ? rates[r + 4] : 0;
+        return r >= 0 && r < STEP_LENS ? step_len_name[r] : 0;
     }
     case P_RGATE:                           /* up to a step as before, then in steps */
         if (v < 4)

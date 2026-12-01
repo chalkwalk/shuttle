@@ -53,6 +53,19 @@ static void set(const char *name, float v)
     CHECK(i < d.nparams, "no %s", name);
     d.set_param(mem, i, v);
 }
+// the step length by its word ("1/16", "1/8.", "1/4T"): the list's index (msdk/steprate.h)
+static float len_of(const char *w)
+{
+    unsigned p;
+    for (p = 0; p < d.nparams && strcmp(d.params[p].name, "step len"); p++)
+        ;
+    CHECK(p < d.nparams, "no step len");
+    for (int i = (int)d.params[p].min; i <= (int)d.params[p].max; i++)
+        if (d.label(p, (float)i) && !strcmp(d.label(p, (float)i), w))
+            return (float)i;
+    CHECK(0, "no step length %s", w);
+    return 0;
+}
 
 static void fresh(void)
 {
@@ -154,7 +167,7 @@ int main(void)
     {                                       // slow rates: a note each bar; the chords still change each bar at 2/1
         fresh();
         T.pos = 0;
-        set("rate", -2), set("density", 100), set("chords", 2), set("mode", 1);
+        set("step len", len_of("1/1")), set("density", 100), set("chords", 2), set("mode", 1);
         start();
         run_to(96 * 4);
         unsigned ons = 0;
@@ -164,10 +177,10 @@ int main(void)
                 ons++;
             }
         CHECK(ons == 4, "1/1: %u notes in four bars", ons);
-        CHECK(!strcmp(d.label(12, -2), "1/1") && !strcmp(d.label(12, -4), "4/1") && !strcmp(d.label(12, 0), "1/4"), "rate words");
+        CHECK(len_of("1/4T") < len_of("1/8") && len_of("1/8.") < len_of("1/4T"), "step words: no dotted or triplet in order");
         fresh();
         T.pos = 0;
-        set("rate", -3), set("density", 0), set("mode", 3);
+        set("step len", len_of("2/1")), set("density", 0), set("mode", 3);
         start();
         run_to(96 * 4);
         unsigned bars = 0, last = ~0u;
@@ -232,7 +245,7 @@ int main(void)
     }
 
     fresh();                                // both: the chords, held from change to change
-    set("mode", 3), set("rate", 0);
+    set("mode", 3), set("step len", len_of("1/4"));
     start();
     run_to(96 * 4 + 1);
     {
@@ -308,7 +321,7 @@ int main(void)
         for (k = 0; k < 128; k++)
             CHECK(sounding[k] == 0, "hits: note %u left on at the stop", k);
         fresh();                            // melody alone: one note at a time, no chord
-        set("mode", 1), set("rate", 3);
+        set("mode", 1), set("step len", len_of("1/16"));
         start();
         for (T.pos = 0; T.pos < 96 * 4; T.pos++) {
             d.tick(mem, TICK), d.clock(mem, MOD_CLK_TICK, TICK);
