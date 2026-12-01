@@ -481,6 +481,23 @@ int main(int argc, char **argv)
             ppm(dir, "roll_cursor");
             rv.roll_cur = -1;
         }
+        {   /* the lanes out of the song's scale dark (item 6, 2026-12-01): D major's F dark, its F# not;
+             * none given, the piano's (C major's) */
+            int yl = ROLL_K - 1 - (int)(36 * (float)(ROLL_K - 1 - ROLL_T) / 384.0f);
+            unsigned fx = 17 * W / 37 + 3, fsx = 18 * W / 37 + 3;
+            rv.roll_pos = -1, rv.roll_scale = 1u << 2 | 1u << 4 | 1u << 6 | 1u << 7 | 1u << 9 | 1u << 11 | 1u << 1;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            flush_all();
+            CHECK(fb[yl * W + fx] == S_ROLL_BLK && fb[yl * W + fsx] == S_BG, "roll: D major's lanes: F %04x, F# %04x",
+                  fb[yl * W + fx], fb[yl * W + fsx]);
+            ppm(dir, "roll_scale");
+            rv.roll_scale = 0;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            flush_all();
+            CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == S_ROLL_BLK, "roll: no scale: the piano's lanes");
+        }
         rv.roll_pos = 200;                  /* E3 sounds now */
         for (k = 0; screen_draw(&rv) && k < 80; k++)
             ;

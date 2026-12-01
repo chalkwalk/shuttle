@@ -136,6 +136,7 @@ struct shuttle_view {
     const uint8_t *roll_held;               /* the keys held (velocity a key, 128) */
     int roll_cur;                           /* the edit page's cursor: its 16th's start (96ths; -1 none), */
     unsigned roll_cur_key, roll_from;       /* its key, and where the window starts when stopped (96ths) */
+    unsigned roll_scale;                    /* the song's scale: bit n pitch class n (0: the piano's) */
     const uint8_t *mv_v[4];                 /* VIEW_MOVES (the knob moves, app/lanes.h): each lane's points, */
     const char *mv_names[4];                /* its knob's name; */
     unsigned mv_n, mv_npts, mv_sel;         /* how many (also on VIEW_LIST's line), points a loop, the one picked; */
@@ -933,6 +934,11 @@ static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsig
 #define S_KEY_W         SC(206, 210, 218)
 #define S_KEY_B         SC(78, 86, 104)
 static int roll_black(unsigned n) { return (0x54Au >> (n % 12)) & 1; }     /* C# D# F# G# A# */
+/* a lane dark: out of the song's scale (none given: a black key's, C major's) */
+static int roll_dark(const struct shuttle_view *v, unsigned n)
+{
+    return v->roll_scale ? !(v->roll_scale >> (n % 12) & 1) : roll_black(n);
+}
 static int roll_sounds(const struct shuttle_view *v, const struct sc_note *n, int pos)
 {
     uint32_t L = v->roll_len, p;
@@ -953,7 +959,7 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
         unsigned n = v->roll_low + k, lit = 0;
         int x = RX(k), w = RX(k + 1) - x;
         if (y0 < ROLL_K)
-            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_black(n) ? S_ROLL_BLK : S_BG);
+            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_dark(v, n) ? S_ROLL_BLK : S_BG);
         if (y1 > ROLL_K) {
             for (i = 0; i < v->roll_n && !lit; i++)
                 lit = v->roll[i].key == n && roll_sounds(v, &v->roll[i], pos) ? 1 : 0;
@@ -1036,8 +1042,8 @@ static int sc_roll(const struct shuttle_view *v)
         px = v->roll_pos < 0 ? -1 : (int)((float)v->roll_pos * (float)(ROLL_K - 1 - ROLL_T) / (float)win);
         for (i = 0; v->roll_held && i < 128; i++)
             held = held * 31 + (v->roll_held[i] ? i + 1 : 0);
-        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%x|%d|%u|%u", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
-                 v->roll_low, v->roll_bar, v->roll_gen, held, v->roll_cur, v->roll_cur_key, v->roll_from);
+        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%x|%d|%u|%u|%x", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
+                 v->roll_low, v->roll_bar, v->roll_gen, held, v->roll_cur, v->roll_cur_key, v->roll_from, v->roll_scale);
         if (!strcmp(sc_sig[11], sig))
             return 0;
         if (sc_sig[11][0] && sc_too_soon(at, v->cpu, 60, 250))

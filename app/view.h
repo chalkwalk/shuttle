@@ -221,6 +221,11 @@ static void view_roll(struct shuttle_view *v, unsigned ss)
     v->roll_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
     v->roll_held = keys_vel;
     v->roll_cur = -1, v->roll_cur_key = 0, v->roll_from = 0;
+    {                                       /* the song's scale as heard (key_land's, half select's) */
+        unsigned i;
+        for (i = 0, v->roll_scale = 0; i < 7; i++)
+            v->roll_scale |= 1u << (ui.white_semi[i] % 12);
+    }
     if (sl->param_page == 1 && sl->desc->npages >= 2) {    /* the edit page: the cursor; stopped, the */
         unsigned win = v->roll_zoom ? v->roll_zoom * 24 : 384;  /* window holds it (a window at a time) */
         v->roll_cur = (int)param_named(ss, "at", 0) * 24, v->roll_cur_key = (unsigned)param_named(ss, "key", 60);
