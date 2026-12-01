@@ -652,43 +652,41 @@ static void rec_here(void)
     }
     if (st == MOD_RS_RECORDING && rec_k(t) == S_MIDI && trk->dub_after) {
         trk->dub_after = 0;                 /* a first take's end waiting: again, no dub after it */
-        snprintf(status, sizeof status, "T%u take ends with the bar, no dub", t + 1);
+        rec_words(t, 2);
     } else if (trk->rec_due == MOD_REC_END) {   /* an end waiting: it records on */
         trk->rec_due = 0;
-        snprintf(status, sizeof status, "T%u REC: on", t + 1);
+        rec_words(t, 0);                    /* (an end waiting: called off, it records on) */
     } else if (st == MOD_RS_ARMED) {        /* armed: not after all */
         trk->rec_due = 0;
         rec_verb(t, MOD_REC_END);
-        snprintf(status, sizeof status, "T%u REC off", t + 1);
-    } else if (st == MOD_RS_DUBBING && seq_rmode_of(t) == 0 && !rec_no_cycle) {
+        rec_words(t, 0);
+    } else if (st == MOD_RS_DUBBING && seq_rmode_of(t) == 0 && !rec_no_cycle && !trk->replaced) {
         unsigned i;
         for (i = 0; i < SEQ_MAX && SEQ_CHORD + i < slots[S_MIDI].nvalues; i++)
             rp_snap[i] = slots[S_MIDI].value[SEQ_STEP + i], rp_snap[SEQ_MAX + i] = slots[S_MIDI].value[SEQ_CHORD + i];
         rp_t = t + 1;
         seq_rmode(t, 1);                    /* seq dubbing: REC again replaces as it passes (the user,
-                                             * round 2, the review's 27); again: the end */
-        snprintf(status, sizeof status, "T%u REC: replace  REC: the end", t + 1);
+                                             * round 2, the review's 27); again: the end; a loop
+                                             * of it and seq dubs again itself (then REC ends) */
+        rec_words(t, 0);
     } else if (st >= MOD_RS_RECORDING) {
         if (st == MOD_RS_DUBBING && launch_grid && ui.running) {
             trk->rec_due = MOD_REC_END;
-            snprintf(status, sizeof status, "T%u REC ends at the grid  OK: now", t + 1);
+            rec_words(t, 0);
         } else {                            /* (a first take ends at the end of its bar itself) */
             unsigned now = (unsigned)rec_verb(t, MOD_REC_END) & 0xFFu;
             if (st == MOD_RS_RECORDING && rec_k(t) == S_MIDI && now == MOD_RS_RECORDING)
                 trk->dub_after = !rec_no_cycle; /* (seq's: a dub follows; REC again, none) */
-            snprintf(status, sizeof status, now == MOD_RS_DUBBING && st == MOD_RS_RECORDING ? "T%u REC: dub  REC: the end"
-                     : st == MOD_RS_DUBBING ? "T%u REC off" : "T%u REC: ends with the bar", t + 1);
+            rec_words(t, st == MOD_RS_RECORDING && now == MOD_RS_RECORDING ? 1 : 0);
         }                                   /* (a looper's first take goes on as a dub) */
     } else if (!ui.running) {
         st = (unsigned)rec_verb(t, MOD_REC_ARM) & 0xFFu;
         if (st != MOD_RS_IDLE)              /* (not taken: the recorder said why) */
-            snprintf(status, sizeof status, st == MOD_RS_ARMED ? "T%u REC armed: PLAY or key starts"
-                 : st != MOD_RS_DUBBING ? (rec_k(t) == S_ENGINE ? "T%u REC: record  REC: dub" : "T%u REC: record  REC: the end")
-                 : seq_rmode_of(t) == 0 ? "T%u REC: dub  REC: replace" : "T%u REC: dub  REC: the end", t + 1);
+            rec_words(t, 0);
     } else if (launch_grid) {
         rec_verb(t, MOD_REC_ARM);
         trk->rec_due = MOD_REC_START;
-        snprintf(status, sizeof status, "T%u REC at the grid  OK: now", t + 1);
+        rec_words(t, 0);
     } else
         rec_go(t, MOD_REC_START);
     if (looper_waits(t))                    /* a looper's `start` at a level: the sound starts it, not

@@ -146,6 +146,9 @@ struct state {
     unsigned wipe_seen, wipe_need;          /* steps the wipe has passed; how many make it a hold (MOD_RS_WIPED) */
     unsigned rep_step;                      /* replace mode: step + 1 already written at rep_abs (chord) */
     uint32_t rep_abs;
+    uint32_t rep_until;                     /* replace: the song step (+ 1) where it turns into dub, a whole
+                                             * loop from its first note's bar (0: no note yet) */
+    uint32_t rep_first;                     /* replace: the song step (+ 1) it first wiped (0: none yet) */
     float wipe[WIPE_N];                     /* the steps and chords as the wipe began (its tap) */
     uint32_t loop_start, loop_end;          /* a first take: its first step, counted from the start,
                                              * and where END closes it (0: open) */
@@ -283,7 +286,10 @@ static void erase_step(struct state *s, unsigned i)
 static int take_slot(unsigned i)
 {
     return i == P_LENGTH ? 0 : i >= P_STEP && i < P_QUANT ? (int)(1 + i - P_STEP)
-         : i >= P_TIME && i < NP ? (int)(1 + 2 * NSTEPS + i - P_TIME) : -1;
+         : i >= P_TIME && i < P_TIME + NSTEPS ? (int)(1 + 2 * NSTEPS + i - P_TIME) : -1;
+    /* (to P_TIME + NSTEPS, not NP: P_RMODE came after the times and took slot TAKE_N, one past
+     * take[], which is `wiping`: REC to replace in a take set it, and every key went unheard and
+     * took its note out ("a record mode where the notes don't play": the owner, 2026-12-01)) */
 }
 
 static unsigned take_param(unsigned k)
@@ -386,6 +392,14 @@ static void play_step(struct state *s, unsigned i, uint32_t abs)
     prev = s->step >= 0 ? (unsigned)ip(s, P_STEP + s->step) : 0;
     s->step = (int)i;
     (void)abs;
+    if (s->rep_until && s->rs == MOD_RS_DUBBING && ip(s, P_RMODE) && abs + 1 >= s->rep_until
+        && s->rep_first && abs + 1 >= s->rep_first + n) {   /* (and every step wiped once since it began) */
+        param_out(s, P_RMODE, 0);           /* replaced a whole loop: dub from here (it wiped on, so what
+                                             * was played in it was gone a loop later: the owner, 2026-12-01) */
+        s->rep_until = 0;
+    }
+    if (s->rs == MOD_RS_DUBBING && ip(s, P_RMODE) && !s->rep_first)
+        s->rep_first = abs + 1;             /* the replace's first step (wiped, or just written by hand) */
     if (s->wiping == 1) {                   /* NO held while recording: the steps it passes empty */
         s->wipe_seen++;
         erase_step(s, i);
@@ -533,6 +547,8 @@ static void set_param(void *mem, unsigned i, float x)
     if (i == P_MODE && x > M_RUN)           /* (a song from before the seam: its takes played) */
         x = M_RUN;
     was = ip(s, P_MODE);
+    if (i == P_RMODE && x != s->p[i])       /* a replace begun anew: its loop counts from its first note */
+        s->rep_until = s->rep_first = 0;
     s->p[i] = x;
     if (s->take_open && take_slot(i) >= 0)  /* the host's (a state, the step page): not the take's */
         s->take[take_slot(i)] = x;
@@ -732,6 +748,10 @@ static void midi_in(void *mem, unsigned st, unsigned d1, unsigned d2)
             if (ahead)                      /* early key: clear old step before writing new chord */
                 erase_step(s, i);
             s->rep_step = i + 1, s->rep_abs = abs;
+        }
+        if (s->rs == MOD_RS_DUBBING && ip(s, P_RMODE) && !s->rep_until) {
+            unsigned b = bar_steps(s), n = play_len(s), from = n <= b ? 0 : i / b * b;
+            s->rep_until = abs - (i - from) + n + 1;  /* the first note: a loop from its bar's start */
         }
         s->rec_time = rec_offset(s, ahead);
         add_note(s, i, d1 & 127);

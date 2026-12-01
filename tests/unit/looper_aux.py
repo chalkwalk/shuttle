@@ -81,7 +81,7 @@ lv, hz = hear(3, "a1")
 check("A1: the take plays the tone, the input quiet", (lv > -40).mean() > 0.4 and abs(hz - 1012.3457) < 20,
       "%.0f %% of it sounding, at %.0f Hz" % (100 * (lv > -40).mean(), hz))
 u.tap("REC"); time.sleep(0.2)
-check("A1: REC overdubs", "REC: dub" in row(14), row(14))
+check("A1: REC overdubs", "DUBBING" in row(14) or "DUB" in row(14), row(14))
 tone(1498.7654, 2.6)                             # (over a whole loop of 2.1 s)
 u.tap("REC"); time.sleep(0.5)
 lv, hz = hear(3, "a1-dub")

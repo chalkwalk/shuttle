@@ -971,6 +971,9 @@ struct track {
     unsigned rec_due;                       /* a record verb waiting for the grid (MOD_REC_START, END), 0 */
     unsigned rec_was;                       /* its recorder's state last block (the status line's) */
     unsigned dub_after;                     /* seq's first take ends with one REC: a dub follows it */
+    int rm_was;                             /* its seq's rec mode last block (-1 none): seq turns a replace
+                                             * into dub itself after a loop */
+    unsigned replaced;                      /* this take replaced a whole loop: REC ends it now */
     uint8_t mfx_ord[NMFX];                  /* its MIDI FX slots in the order added (as S_MFX + n; not a
                                              * permutation, as zeroed: S_MFX, S_MFX2, S_MFX3) */
     unsigned mfx_shown;                     /* the one MIDI FX shows, S_MFX + n */
@@ -1863,6 +1866,28 @@ static int rec_verb(unsigned t, unsigned verb)
 
 static unsigned rec_state(unsigned t) { return (unsigned)rec_verb(t, MOD_REC_STATE) & 0xFFu; }
 
+/* The record state on the status line, always as what it does now | what REC (or the wait)
+ * does next ("T1 REC: replace  REC: the end" read as either: the owner, 2026-12-01). end: 1 a
+ * first take ending with its bar, 2 the same with no dub after it. */
+static void rec_words(unsigned t, unsigned end)
+{
+    unsigned st = rec_state(t), n = t + 1;
+    int rm = seq_rmode_of(t);
+    if (st == MOD_RS_ARMED)
+        snprintf(status, sizeof status, tracks[t].rec_due == MOD_REC_START ? "T%u ARMED | at the grid  OK: now"
+                 : !ui.running ? "T%u ARMED | PLAY or a key starts" : "T%u ARMED | on the next bar", n);
+    else if (st == MOD_RS_RECORDING)
+        snprintf(status, sizeof status, end == 2 ? "T%u RECORDING | to bar end, no dub"
+                 : end ? "T%u RECORDING | ends with the bar"
+                 : rec_k(t) == S_ENGINE ? "T%u RECORDING | REC: dub" : "T%u RECORDING | REC: end at bar", n);
+    else if (st == MOD_RS_DUBBING)
+        snprintf(status, sizeof status, tracks[t].rec_due == MOD_REC_END ? "T%u DUBBING | ends at grid OK: now"
+                 : rm > 0 ? "T%u REPLACING | REC: end" : rm == 0 && !tracks[t].replaced ? "T%u DUBBING | REC: replace"
+                 : "T%u DUBBING | REC: end", n);
+    else
+        snprintf(status, sizeof status, "T%u REC off", n);
+}
+
 /* A take on track t starts or ends now (REC, its grid line, OK, PLAY), said on the status line */
 static unsigned looper_waits(unsigned t);  /* looper.h */
 static const char *looper_label(unsigned i, float v);
@@ -1881,16 +1906,11 @@ static void rec_go(unsigned t, unsigned verb)
                 snprintf(status, sizeof status, "T%u waits for %s  NO: off", t + 1,
                          looper_label(8, (float)looper_waits(t)));
             else
-                snprintf(status, sizeof status, "T%u REC on the next bar", t + 1);
-        } else {
-            int rm = seq_rmode_of(t);
-            snprintf(status, sizeof status, st == MOD_RS_RECORDING ? (rec_k(t) == S_ENGINE ? "T%u REC: record  REC: dub"
-                                                                     : "T%u REC: record  REC: the end")
-                     : rm > 0 ? "T%u REC: replace  REC: the end" : rm == 0 ? "T%u REC: dub  REC: replace"
-                     : "T%u REC: dub  REC: the end", t + 1);
-        }
+                rec_words(t, 0);
+        } else
+            rec_words(t, 0);
     } else if (st == MOD_RS_IDLE)
-        snprintf(status, sizeof status, "T%u REC off", t + 1);
+        rec_words(t, 0);
 }
 
 /* Track t's source records the keys now (a take): a latched key would record as held for
@@ -1926,12 +1946,23 @@ static void latch_records(void)
                                                          * (the user, round 3); BACK takes both back */
                 rec_dub_on = 1, rec_go(t, MOD_REC_START), rec_dub_on = 0;
                 st = rec_state(t);
-                snprintf(status, sizeof status, "T%u take: %u, dub  REC: replace", t + 1, len);
+                rec_words(t, 0);
+                (void)len;
             } else
                 snprintf(status, sizeof status, "T%u take: %u steps  BACK: undo", t + 1, len);
             tracks[t].dub_after = 0;
         }
         tracks[t].rec_was = st;
+        {                                   /* seq turned its replace into dub (a loop replaced): REC ends */
+            int rm = st == MOD_RS_DUBBING ? seq_rmode_of(t) : -1;
+            if (rm == 0 && tracks[t].rm_was > 0 && !tracks[t].replaced) {
+                tracks[t].replaced = 1;
+                rec_words(t, 0);
+            }
+            if (st != MOD_RS_DUBBING)
+                tracks[t].replaced = 0;
+            tracks[t].rm_was = rm;
+        }
     }
     if (any)
         track_use(focus_track);
