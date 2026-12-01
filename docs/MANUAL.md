@@ -78,16 +78,20 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   lit); PLAY (after a bar's count-in) or the first key starts the clock and the take.
   Playing, REC waits for the grid (`REC at the grid  OK: now`). On an empty SOURCE, REC loads a seq.
 - **End it**: REC again. A first take records until then and closes at the end of its bar: the
-  length follows, in whole bars, up to 64 steps, and it goes straight on as a dub over itself
-  (`T1 take: 16, dub  REC: replace`), as the looper does; REC twice quickly (a double tap) ends it
-  with no dub after. A new seq's `length`
-  reads `rec` (the take sets it); while recording it grows a bar at a time. Set a length first
-  and the take keeps it (it loops in it, as an overdub); a step written by hand sets 16.
-- **Add to it**: REC on a track with material is an overdub (`T1 REC: dub  REC: replace`):
-  what you play is added, nothing replaced. **REC once: replace** (`REC: replace`): the old steps
-  go as the playhead passes, what you play stays; REC again ends it on the grid. **REC twice
-  quickly (a double tap) ends a dub now**, and gives back what the first tap's replace took in
-  between: one tap acts from the moment it was pressed. Every take starts as a dub.
+  length follows, in whole bars, and it goes straight on as a dub over itself, as the looper does;
+  REC twice quickly (a double tap) ends it with no dub after. Left running, a first take stops by
+  itself at the most a track holds (seq 64 steps, seq2 128) and stops recording; its last bar
+  counts down in amber (`T1 LAST BAR: 4`, 3, 2, 1). A new seq's `length` reads `rec` (the take
+  sets it); while recording it grows a bar at a time. Set a length first and the take keeps it
+  (it loops in it); a step written by hand sets 16.
+- **Add to it**: REC on a track with material records over it (`T1 DUBBING | REC: end`); REC again
+  ends it on the grid, a double tap ends it now.
+- **Replace or dub**: **NO then REC** (NO held, REC pressed) flips how every take goes over a
+  loop, recording or not: **dub** adds what you play; **replace** wipes what passes, each pass,
+  until REC (`T1 REPLACING`). The top line shows `D` or `R` after the track on a track that
+  records; REC's LED is lit longer replacing. A flip mid-take changes it at once; the sliver NO
+  wiped before REC landed comes back. Not saved: every start is dub. A first take never goes on
+  replacing.
 - **Knob moves**: while a seq's take records or dubs, turn any knob of the track's stages (not the
   level, pan or sends, which are MIX's) and the moves are kept, four points a step, and played back
   smoothly with the loop: the knob moves on the screen, a red dot by its name. Four knobs a track
@@ -103,7 +107,8 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   short flash plays, about half the beat dubs, most of the beat records or replaces.
 - **Take it back**: TRACKS + NO (BACK) drops the last take; again, it comes back.
 - **Wipe while it plays**: NO held while recording wipes what passes; a key with it takes only that
-  note out. A tap of NO alone gives the wipe back.
+  note out. A tap of NO alone gives the wipe back. This is also how a track is cleared: hold NO
+  through a dub's whole loop (BACK brings it back).
 - **Keep what you just played, without having armed**: KEEP + REC: the last bars played on the
   track become its phrase (notes on seq, audio on a looper).
 - **Timing as played**: a note keeps how far off its step it was (up to half a step). seq's feel
