@@ -379,6 +379,15 @@ static void set_paged_show(int open)
  * set_stage the one shown; set_ret the track's stage to come back to (actions.h). */
 static int set_focus;
 static unsigned set_stage, set_ret;
+/* A song loaded lands on VOICE (the owner, 2026-12-01: the engine is what is touched next); from the
+ * set, when it is left. */
+static void land_voice(void)
+{
+    if (set_focus)
+        set_ret = ST_VOICE;
+    else
+        ui.focus = ST_VOICE;
+}
 static const char *const set_stage_name[5] = { "SONG", "SEND A", "SEND B", "INSERT", "MIX" };
 static unsigned rec_wiping;                 /* NO held wipes on this track (+1; 0 none): msdk/ui.h UI_WIPE */
 static uint32_t grid_at, grid_pos;          /* the last grid line: when (ui.now) and where (D24) */
@@ -3448,6 +3457,7 @@ static void load_patch_from(unsigned n, int told)
     }
     patch = patch_shown = n;
     song_dirty = (unsigned)uns, recover_kept = 0, load_gen++;
+    land_voice();
     if (n < SONG_MAX)                       /* loaded: stamped (the index, in place: songs.h) */
         song_ld[n] = song_tick(), idx_touch(n);
     key_land();

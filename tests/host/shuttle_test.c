@@ -2602,6 +2602,46 @@ static void mfx_three_test(void)
     CHECK(!strcmp(names, "scale>arp>accent") && ui.bypass & slot_bypass_bit(mfx_slot_at(trk, 1)), "mfx3: loaded '%s' (bypass %x)",
           names, ui.bypass);
 }
+/* The page on a track switch (the owner, 2026-12-01): the stage you are on, if the new track has
+ * it; leaving an empty stage (filling it track by track): that stage; else VOICE. A song loaded:
+ * VOICE. */
+static void page_rule_test(void)
+{
+    int fm = find_file("fm", MOD_ENGINE), seq = find_file("seq", MOD_MIDI);
+    unsigned t;
+    if (ui.running)
+        play_stop(), hr_run(50);
+    for (t = 0; t < 3; t++) {               /* T1 fm + seq, T2 fm, T3 empty */
+        track_use(t);
+        slots[S_ENGINE].file = t < 2 ? fm : -1, swap_slot(S_ENGINE);
+        slots[S_MIDI].file = t == 0 ? seq : -1, swap_slot(S_MIDI);
+        slots[S_FX1].file = -1, swap_slot(S_FX1);
+    }
+    if (set_focus)                          /* (out of the set: leaving it gives its own page back) */
+        with(B_TRACKS, ui_stage_btn[focus_track]), hr_run(5);
+    if (focus_track)                        /* (T1 again would be the set) */
+        with(B_TRACKS, ui_stage_btn[0]), hr_run(5);
+    ui.focus = ST_SOURCE;
+    with(B_TRACKS, ui_stage_btn[1]), hr_run(5);
+    CHECK(focus_track == 1 && ui.focus == ST_VOICE && strstr(status, "T2 VOICE"),
+          "page rule: T1's SOURCE to T2 (no source): page %u (%s)", ui.focus, status);
+    ui.focus = ST_INSERT;                   /* T2's empty INSERT: on purpose */
+    with(B_TRACKS, ui_stage_btn[2]), hr_run(5);
+    CHECK(focus_track == 2 && ui.focus == ST_INSERT, "page rule: an empty INSERT left: page %u", ui.focus);
+    with(B_TRACKS, ui_stage_btn[0]), hr_run(5);
+    CHECK(ui.focus == ST_INSERT, "page rule: empty INSERT again to T1: page %u", ui.focus);
+    ui.focus = ST_VOICE;
+    with(B_TRACKS, ui_stage_btn[1]), hr_run(5);
+    CHECK(focus_track == 1 && ui.focus == ST_VOICE, "page rule: VOICE to VOICE: page %u", ui.focus);
+    with(B_TRACKS, ui_stage_btn[0]), hr_run(5);
+    ui.focus = ST_SOURCE;
+    with(B_TRACKS, ui_stage_btn[2]), hr_run(5);
+    CHECK(focus_track == 2 && ui.focus == ST_VOICE, "page rule: T1's SOURCE to empty T3: page %u", ui.focus);
+    with(B_TRACKS, ui_stage_btn[0]), hr_run(5);
+    ui.focus = ST_SOURCE;
+    load_patch(patch), hr_run(20);
+    CHECK(ui.focus == ST_VOICE, "a song loaded: page %u, not VOICE", ui.focus);
+}
 /* Saving (the owner, 2026-12-01): a KEEP tap only says how; held 0.4 s it saves; BACK right after a
  * save puts the file as it was back (the work stays, unsaved), again: forward. */
 static void save_back_test(void)
@@ -7994,7 +8034,7 @@ int main(int argc, char **argv)
             load_patch(97), hr_press(B_OK), hr_run(30);
             if (new_sure)                   /* (unsaved changes: asked once more) */
                 hr_press(B_OK), hr_run(30);
-            CHECK(empty_asked < 0 && patch == 97 && !strcmp(status, "a new song  BACK: undo"), "new set: %s", status);
+            CHECK(empty_asked < 0 && patch == 97 && !strcmp(status, "a new song: T1 VOICE  BACK: undo") && ui.focus == ST_VOICE && !set_focus, "new set: %s", status);
             CHECK(mix[X_TEMPO] == 84.25f, "new set: the tempo went to %g", mix[X_TEMPO]);
             for (unsigned t = 0; t < NTRACKS; t++)  /* nothing, but the sends: ready, returns full */
                 for (unsigned k = 0; k < NSLOTS; k++)
@@ -8331,6 +8371,7 @@ int main(int argc, char **argv)
     }
     {   /* a value shown as a word goes without its unit: duck off read "off %" (2026-11-18) */
         unsigned was = mix_page, lp = list_pos[0], c = mix_goto(X_DUCK);
+        ui.focus = S_MIX;                   /* (a song loaded lands on VOICE since 2026-12-01) */
         mix[X_DUCK] = 0, hr_run(100);
         CHECK(strstr(con_want[7 + c], "duck") && strstr(con_want[7 + c], "off") && !strchr(con_want[7 + c], '%'),
               "duck off, no unit: %s", con_want[7 + c]);
@@ -9626,6 +9667,7 @@ int main(int argc, char **argv)
     mfx_three_test();
     scene_mix_test();
     save_back_test();
+    page_rule_test();
     lane_scale_test();
     knob_lane_test();
     seq2_app_test();

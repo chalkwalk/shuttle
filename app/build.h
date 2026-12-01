@@ -617,6 +617,8 @@ static void deck_cut(void)
         set_leave();
         focus_track = 0, track_use(0), ui.focus = ST_VOICE, ui.face = UI_SOUND_FACE;
     }
+    else
+        land_voice();                       /* (any song cut to: VOICE, as a load) */
     snprintf(status, sizeof status, "%s", blank ? "a new song: T1 VOICE" : song_called(patch));
     bk_note();
     list_land(patch, blank);                /* (a new song: a detour from a list running) */

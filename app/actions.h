@@ -12,6 +12,24 @@
 
 static void save_now(void), song_copy(void);
 
+/* Track t has a module on stage st (MIX: always) */
+static int stage_has(unsigned t, unsigned st)
+{
+    const struct track *q = &tracks[t];
+    unsigned k;
+    switch (st) {
+    case ST_SOURCE: return q->slots_[S_MIDI].mem != 0;
+    case ST_VOICE:  return q->slots_[S_ENGINE].mem != 0;
+    case ST_INSERT: return q->slots_[S_FX1].mem != 0;
+    case ST_MFX:
+        for (k = 0; k < NMFX; k++)
+            if (q->slots_[S_MFX + k].mem)
+                return 1;
+        return 0;
+    }
+    return 1;
+}
+
 /* Something waits for the grid: OK fires it, wherever the hands are */
 static int anything_due(void)
 {
@@ -1086,9 +1104,21 @@ static void act(const struct ui_action *a)
             break;
         }
         keys_end();
+        t = focus_track;
         focus_track = a->k;
         track_use(focus_track);
         snprintf(status, sizeof status, "T%u", focus_track + 1);
+        /* The page (the owner, 2026-12-01): the same stage if this track has it, or if it was empty
+         * on the track left (filling it track by track); else VOICE (its order VOICE, SOURCE,
+         * INSERT, MIX, MIDI FX starts with VOICE, which is either there or what to choose next). */
+        {                                   /* (the button pressed with TRACKS peeks its stage: the page
+                                             * meant is the one the peek goes back to) */
+            unsigned *fp = peek_st >= 0 ? &peek_focus : &ui.focus;
+            if (*fp <= S_MIX && stage_has(t, *fp) && !stage_has(focus_track, *fp)) {
+                *fp = ST_VOICE, pending = -2, pop_hide();
+                snprintf(status, sizeof status, "T%u VOICE", focus_track + 1);
+            }
+        }
         break;
     case UI_GROUP: {                        /* hold track n, tap m (and more): the keys play them */
         unsigned g = a->delta > 1 && key_group ? key_group : 1u << a->stage, n = 0;
@@ -1284,7 +1314,10 @@ static void act(const struct ui_action *a)
             list_land(patch, 1);            /* (a list running: a new song is a detour from it) */
             back_due = 0;
             reload_all();
-            snprintf(status, sizeof status, "a new song");
+            set_leave();                    /* the panel on T1's VOICE, to choose a sound (the owner,
+                                             * 2026-12-01: as a new song playing does) */
+            track_use(0), ui.focus = ST_VOICE, ui.face = UI_SOUND_FACE;
+            snprintf(status, sizeof status, "a new song: T1 VOICE");
             bk_note();
         } else if (tempo_asked) {
             tempo_unlock();

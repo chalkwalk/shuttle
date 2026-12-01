@@ -56,6 +56,9 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 
 - **Play another track**: TRACKS held + its stage button (a tap; on either face). The panel, the keys and the screen are then
   its; each track keeps its own octave and transpose.
+  The page stays the stage you were on if the new track has it (or if it was empty on the track you
+  left: filling a stage track by track); otherwise it goes to VOICE (`T2 VOICE`). A song loaded or
+  cut to lands on VOICE too.
 - **Octave**: UP / DOWN (-2..+2). **Transpose**: TRACKS held + UP / DOWN.
 - **The keys** play from C3 (MIDI 48) into the source, and go out on USB MIDI too. They are notes
   unless a shift is held, whatever the face.
@@ -267,9 +270,9 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   again: out. The cut applies the entry and the view recolours: it is the song you hear now.
 - **A new song**: SONG, TYPE to `a new song`, OK: every track empty but the
   sends. With unsaved changes the first OK asks (`FaWi unsaved: OK new, NO keep`); BACK
-  brings the song you left back as it was. Playing, it is a cut on the grid like any other (the old
-  song's tails ring on), at the tempo heard, and the panel lands on T1's VOICE to choose a sound
-  (`a new song: T1 VOICE`); OK again before the bar: now.
+  brings the song you left back as it was. The panel lands on T1's VOICE to choose a sound
+  (`a new song: T1 VOICE`). Playing, it is a cut on the grid like any other (the old
+  song's tails ring on), at the tempo heard; OK again before the bar: now.
 - **A copy**: SONG, TYPE to `a new song`, **KEEP** (held, let go): the song as you hear it (unsaved changes too) is
   saved as a new song with a name of its own (`copy of FaWi: Blue Kite`), and you go on with the
   copy; the song it came from keeps its file as last saved. Playing, it is written at the stop.
