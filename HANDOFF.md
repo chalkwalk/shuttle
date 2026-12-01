@@ -18,6 +18,27 @@ dated layers, one per stage of the work (JOURNAL.md says why).
   only once the repository is public (`.github/workflows/`); the domain `shuttle.chalkwalkmusic.com`
   is ready (website/static/CNAME).
 
+## Overnight 2026-12-01 (autonomous, branch feedback-2026-11-30; .autonomy/PLAN.md has the log)
+
+All host tests ALL PASS (74). On the unit (installed): SHUTTLE.APP from d904977, DELAY.MOD, SEQ2.MOD.
+- seq: REC to replace no longer silences the keys (take_slot wrote one past take[] into `wiping`);
+  replace turns into dub after one loop from the first note's bar; record messages read `now | next`.
+  8302496.
+- The title bar's REC mark: a red disc recording, a ring dubbing, blinking armed. d482306.
+- Synced lengths: delay `beat` (14 values with dotted and triplets), the LFO's 19 synced rates; old
+  songs converted on load (modfiles.h remapped[], the LFO line's version). 2919424.
+- The lanes view: MIX's list line `lanes`, the knob moves as curves with a playhead; encoder 1 picks
+  a lane, NO deletes it (BACK brings it back). fedc078.
+- seq2 (beside seq): notes as played, a piano roll with the notes falling onto the keys; a first
+  take sets the length at its bar's end; dub, RESTORE, quantize at playback. First build, rough:
+  docs/design/2026-12-01-seq2-design.md lists what is next (editing on the page first).
+  aefbfaa, bf5ab8b.
+- tests/unit/scrolltest: does the panel scroll by itself (DCS 0x33/0x37)? **Needs someone watching
+  the unit** (its README). 843ab78.
+- The panel at 85 %+ (below, Next): measured, and the governor fixed. d904977.
+- **For the owner to pick:** docs/design/2026-12-01-set-flow-design.md: the set by TRACKS + OK,
+  safer saving, TRACKS held vs latched (six questions). 28bc1a8.
+
 ## The owner's findings at the unit (2026-11-30), in work
 
 Done on branch feedback-2026-11-30 (host tests ALL PASS; not yet installed): the drone the governor
@@ -170,11 +191,15 @@ For the owner (design):
   at 3 voices (every drone song yellow); drones learn their real cost when unmuted; drone is one
   voice (MOD_F_ONE_VOICE; MIX shows "one"). Title: white text, brighter warm colours, the right side
   no longer painted over. On the unit, five drones with choir/breath/stack up: estimate 87.5 %, CPU
-  78 %, no lates, the panel fine. **Open: the panel starves above about 85 %.** The owner's five
-  drones at 88 % had a 10.8 s panel pass (row 15 ui max) and no governor cut; with two more inserts
-  at 95-96 % the lab rows froze and a screenshot took 5 s. The governor acts on late blocks and
-  a starved panel (why 3); find why the panel starving didn't trigger it, and whether to cut at a
-  measured CPU (the owner: UI noticeably slow from about 75 %).
+  78 %, no lates, the panel fine. **The panel above about 85 %** (measured 2026-12-01,
+  tests/unit/drone_panel.py, d904977): knob turns reach the panel in 14-21 ms at 88-90 %, playing
+  or stopped (the floor works there). The 10.8 s was a key's wait, which ends only once the whole
+  screen is drawn (8 s after a load at 88 %); it also cut voices as "a control unseen" (now only a
+  knob's wait does). Drones sound with no note, so the governor had nothing to end and said
+  nothing; now `slow panel: no voice to cut`. Row 15's ui max is now the last 8-16 s's. Above
+  100 % (5 drones + reverb, after the "over: do it" prompt) no floor fits and the rows freeze:
+  only less sound helps there (the prompt is the guard). Still open: the owner's "slow from about
+  75 %" was not seen in knob turns; look again at the unit with the owner (which gesture felt slow).
 
 0. The owner's playtest on the patched compiler (making Iron Comet, 2026-11-30): all seemed okay,
    seq's sub-steps helped a lot, "feeling better all around". The compiler left as it is for now,
