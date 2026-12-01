@@ -144,6 +144,10 @@ From the playtest on the patched compiler (2026-11-30): the load is much lower, 
   choices), then OSCILLATOR for the feel and name page. Design a quicker way, with the menus made
   consistent (talked of before); not now.
 - Saving a song may be too easy to do by accident; circle back.
+- The title bar shows red at 50 % CPU (peaks 59 %): red is the estimate over 100 % (screen.h: estimate
+  > 1000, or the CPU at 75 %, or a second after the governor acts), not the load. The estimate is
+  each track at its worst, blended with learned peaks, on a table measured before regmoves. For the
+  performance, fluidity and usability review at the unit, with the owner.
 For the owner (design):
 - Record / overdub / play are easy to mix up and a take gets wiped: advertise the mode, make entering
   record deliberate and scoped to the focused track; the owner doesn't know when to press REC, how
