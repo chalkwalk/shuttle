@@ -815,6 +815,24 @@ int main(int argc, char **argv)
             }
             t.cpu = 50, t.dropped = 0;
         }
+        {                                   /* REC on the title (the owner, 2026-12-01: the LED takes
+                                             * learning): a red disc recording, a ring dubbing, the disc
+                                             * blinking armed; the text after it moves over */
+            struct shuttle_view r = t;
+            int cx = 4 + SC_LB + 5, cy = 10;
+            r.rec = 2, r.blink = 1, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 5 + cy * W] == S_TEXT, "REC: no red disc (%04x %04x)",
+                  fb[cx + cy * W], fb[cx + 5 + cy * W]);
+            r.rec = 3, status_all(&r);
+            CHECK(fb[cx + cy * W] != S_RED && fb[cx + 3 + cy * W] == S_RED, "dub: not a ring (%04x %04x)",
+                  fb[cx + cy * W], fb[cx + 3 + cy * W]);
+            r.rec = 1, r.blink = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] != S_RED, "armed, blink off: the disc shown");
+            r.blink = 1, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_RED, "armed, blink on: no disc");
+            r.rec = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] != S_RED, "not recording: a disc left");
+        }
         {                                   /* five colours, each its own */
             const uint16_t c[5] = { S_BAR_OK, S_BAR_EST, S_BAR_NEAR, S_BAR_HIGH, S_BAR_OVER };
             unsigned i, j;

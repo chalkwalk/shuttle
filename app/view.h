@@ -774,6 +774,7 @@ static int show(void)
             late_seen = audio_late, gov_flash = ui.now + UI_RATE;
     }
     v.dropped = gov_flash && (int32_t)(gov_flash - ui.now) > 0;
+    v.rec = ui.rec, v.blink = ui.now / (UI_RATE / 2) % 2 == 0;   /* (armed: as REC's LED blinks) */
     v.info = pending >= 0 ? files[pending].info : 0;
     v.stage_label = st == ST_SEND ? (send_sel ? "SEND B" : "SEND A") : st == ST_MFX ? mfx_label() : 0;
     v.focus = st;
