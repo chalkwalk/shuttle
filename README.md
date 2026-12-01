@@ -119,28 +119,28 @@ names in brackets:
 
 | Button | Job | LED |
 |---|---|---|
-| **TRACKS** | the one shift: tapped, flips the face; held, gives the other face and makes the black keys targets | lit: the SET face |
+| **TRACKS** | the one shift: held, the SET face (the buttons pick tracks, the black keys the grid); tapped twice, the same latched; once, back | lit: the SET face |
 | **OK** | yes; now; latch | blinks: something waits, or a question is asked |
 | **REC** | record on the focused track | the beat while playing; quick blinks armed; lit recording |
 | **PLAY** | play / stop (stop goes back to bar 1). Held + turn, or + REC tapped: the tempo | |
 | **NO** | calls off what is asked or waits. Held + a thing: not that one. With TRACKS: BACK | |
-| **KEEP** | tapped: save the song. Held + a target: keep it there | |
+| **KEEP** | held 0.4 s: save the song. Held + a target: keep it there | |
 | **UP / DOWN** | octave (TRACKS held: transpose) | |
 
 What each control means, complete (docs/ux/PLAN.md 2.7):
 
 | Control | Alone | A thing held | TRACKS held | KEEP held |
 |---|---|---|---|---|
-| stage buttons | SOUND: the stage, again its next page. SET: mute (double tap: now) | | tap: focus that track (the focused one again: the set); hold one, tap others: a key group | |
-| TYPE | SOUND: the stage's module (OK loads it). SET: track 1's level | a stage: its pages, both ways | the other face | on the song list: move the song within the list shown |
-| 1-4 | SOUND: the page. SET: levels of tracks 2-5 | a stage: peek. A track: its sound (VOICE page 1). A scene key: morph. PLAY: tempo | the other face | |
-| black keys | notes | | low five: that track's mute, on the grid (double tap: now); middle: its states; high: scenes | store a state or a scene; a track: bounce it in place |
+| stage buttons | SOUND: the stage, again its next page. SET: as with TRACKS held | | tap: focus that track; hold one, tap others: a key group | |
+| TYPE | SOUND: the stage's module (OK loads it). SET: track 1's level | a stage: its pages, both ways | the SET face's | on the song list: move the song within the list shown |
+| 1-4 | SOUND: the page. SET: levels of tracks 2-5 | a stage: peek. A track: its sound (VOICE page 1). A scene key: morph. PLAY: tempo | the SET face's | |
+| black keys | notes (SET latched: as with TRACKS held) | | low five: that track's mute, on the grid (double tap: now); middle: its states; high: scenes | store a state or a scene; a track: bounce it in place |
 | white keys | notes | NO, on the song list: the song out of that key's list | on the song list: show only that key's list (again: all) | the song into that key's list (A-V) |
-| OK | yes; else now; else let the latch go | switch it (a stage: bypass; a track: solo; keys: latch) | cut to the song behind (cued: now) | update the current scene |
+| OK | yes; else now; else let the latch go | switch it (a stage: bypass; a track: solo; keys: latch) | the set, in (SONG page 1) or out | update the current scene |
 | NO | call off all that waits | recording: wipe (+ a key: that note) | BACK; + a waiting target: that one off | |
 | REC | record | a track: there. PLAY: tap the tempo. NO: clear the track's sequence | | keep the last bars |
 | PLAY | play / stop | a track: relaunch | the song behind's view (again: out) | |
-| KEEP | save the song (on SONG's `a new song`: a copy) | NO: the song the list shows, to the trash | | |
+| KEEP | held 0.4 s: save the song (on SONG's `a new song`: a copy); a tap says to hold it | NO: the song the list shows, to the trash | | |
 | UP / DOWN | octave | | transpose | |
 
 No control means more than four things. Panic is NO held + OK.
@@ -148,9 +148,9 @@ No control means more than four things. Panic is NO held + OK.
 ## How it thinks
 
 - **Two faces.** SOUND is the focused chain: the buttons are its five stages, the encoders its page.
-  SET is all the tracks: the buttons are tracks 1-5 (a tap mutes), the encoders their levels. A tap
-  of TRACKS flips the face; TRACKS held borrows the other face while held. The face never changes
-  the keys: they are notes unless a shift is held.
+  SET is all the tracks: the buttons pick tracks 1-5, the black keys are the grid (mutes, states,
+  scenes), the encoders the levels. TRACKS held gives SET while held; tapped twice it latches (one
+  tap: back). The white keys always play.
 - **Record it, or set it going.** A track's material is a phrase you record (REC: `seq` for notes,
   `looper` for audio) or a generator (`melody`, `turing`, `euclid`...). Most sets mix the two.
 - **What is played is played; BACK is one step.** Shuttle keeps one copy of what the last
@@ -165,7 +165,7 @@ No control means more than four things. Panic is NO held + OK.
 - **OK is yes, NO is no, and a NO never destroys anything.** NO calls off what waits or is asked;
   held while recording it wipes what passes, and a tap gives it back.
 - **Each setting has one home.** A track's: its stages and its MIX (one knob page, then a list).
-  The set's: the sixth chain (TRACKS held + the focused track's key). The unit's: the set's MIX list.
+  The set's: the sixth chain (TRACKS held + OK). The unit's: the set's MIX list.
 - **The screen says what will happen.** The status line names what waits and what the next press
   does; the title bar names the focused track, the stage name the face (`SET` on the set).
 
@@ -202,14 +202,15 @@ for the grid. There is no long press.
 | NO held + REC | clear the focused track's sequence (not while a take is on it; BACK undoes) |
 | KEEP + REC | keep the last bars just played (notes, or audio on a looper) |
 | TRACKS + NO | BACK: the last take, wipe, swap, load or store undone; again: forward |
-| TRACKS held + a stage button | focus that track (the focused one again: the set); hold one, tap others: a key group |
-| TRACKS (tap) | the SET face: tracks 1-5 on the buttons (tap: mute on the grid), levels on the encoders |
+| TRACKS held + a stage button | focus that track; hold one, tap others: a key group |
+| TRACKS held + OK | the set (SONG page 1); again: out |
+| TRACKS tapped twice | the SET face latched: as TRACKS held (buttons pick, black keys mute/state/scene, encoders levels); one tap: back |
 | TRACKS held + black keys | low five: that track's mute, on the grid (double tap: now); middle: the focused track's states; high: scenes |
 | KEEP + a black key | store a state or a scene; a track: bounce it to audio in place |
 | a track held + 1-4 (SET) | its VOICE's page 1: the module's four most playable knobs |
 | OK | yes; all that waits, now; keys held + OK: latch |
 | PLAY | play / stop; held + turn: tempo; held + REC taps: tap tempo |
-| KEEP | save the song (a new one is named: two words, renamed on the set's SONG) |
+| KEEP held 0.4 s | save the song (a new one is named: two words, renamed on the set's SONG); BACK right after: the file as before |
 | NO held + OK | panic: every note off, the drones quiet |
 
 **Samples** (with an OTG adapter and a USB stick): put WAVs in the stick's `SHUTTLE/DATA/SAMPLES/` (16 or 24

@@ -143,12 +143,14 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 
 ## Mixing
 
-- **The SET face** (tap TRACKS; its LED lit): the five buttons are the tracks (a tap mutes), the
-  encoders their levels (TYPE track 1, 1-4 tracks 2-5). The stage LEDs show the tracks that sound;
+- **The SET face**: TRACKS held, or latched by **tapping TRACKS twice** (its LED lit; one tap
+  goes back to SOUND, and one tap on SOUND only says `TRACKS twice: SET face`). Latched is TRACKS
+  held without holding it: the five buttons pick the tracks, the black keys are the grid (black
+  1-5 the tracks' mutes, 6-10 the states, 11-15 the scenes; the white keys still play), the
+  encoders the levels (TYPE track 1, 1-4 tracks 2-5). The stage LEDs show the tracks that sound;
   the focused track's flashes once a second, on 3/4 of it when it sounds, 1/4 when muted or empty.
-  TRACKS held from SOUND borrows the same for as long as it is held.
-- **Mute**: a track's button on the SET face; while playing it waits for the grid (it blinks); a
-  double tap: now. A manual mute override shows `MUTE+` or `on+` when it differs from the active
+- **Mute**: a track's black key (1-5) with TRACKS held or latched; while playing it waits for the
+  grid (it blinks); a double tap: now. A manual mute override shows `MUTE+` or `on+` when it differs from the active
   scene; launching a scene restores the scene's stored mutes, and KEEP + a scene stores what you hear.
 - **Solo**: SET face, a track held + OK. Again, or any mute press, ends it.
 - **A track's sound from the SET face**: a track held + 1-4 turns its VOICE's page 1.
@@ -164,8 +166,9 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 
 ## The set: song, sends, master
 
-- **Go to the set**: TRACKS held + the focused track's button (again: out). Its five buttons:
-  SONG, SEND A, SEND B, INSERT, MIX.
+- **Go to the set**: **TRACKS held + OK** (again: out; TRACKS + any track's button also leaves,
+  to that track). It opens on SONG's first page: tempo and key at once. Its five buttons: SONG,
+  SEND A, SEND B, INSERT, MIX. (TRACKS + the focused track's button only says its name.)
 - **SONG**: TYPE chooses the song (OK loads it; the first entry is `a new song`; turned fast, five songs a
   detent, and a fast turn stops on `a new song`). Page 1 `tempo`,
   `key` (C to B, or `none`, a new song's: modules that follow the key hear C), `mode`, `grid` (when changes land: now, a beat, a bar, 2 or 4 bars); page 2 (feel and name)
@@ -219,8 +222,8 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   KEEP + the scene stores it, or the next launch sets it back.
   The `T / st / sc` bar on SET (and whenever TRACKS or KEEP is held) shows empty (dim), used
   (white), and active (lit) slots.
-- **Morph**: TRACKS and a scene key held, turn any encoder: every track the scene would change moves
-  toward it (`scene 3 40%  OK: take it`); letting go leaves it there, OK takes the scene, NO puts it back where it was.
+- **Morph**: a scene key held (TRACKS held or latched), turn any encoder: every track the scene would change moves
+  toward it (`scene 3 40%  OK: take it`); letting go leaves it there, OK alone takes the scene, NO puts it back where it was.
 - **Relaunch**: on the SET face, a track held + PLAY: its sequencers start again from their first
   step, on the grid.
 
@@ -252,10 +255,9 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   old song's engines fade over the last beat before the cut; its track inserts and sends ring on
   behind the new song, fed silence, until they are quiet (less when there is no room for them).
   A stop (PLAY) with a cut cued makes the cut: `stopped: MeQu loaded`, ready for PLAY.
-  After the cut the old song waits behind as it was: **TRACKS held + OK**, from any page, cuts back
-  (something queued: OK's "now" for it instead; pressed in the half second after a queued mute,
-  state or scene fired, it was late for that: `nothing waits`, no cut). A list playing loads its next song behind (not on a
-  detour: below).
+  After the cut the old song waits behind as it was: **BACK** (TRACKS held + NO), from any page,
+  cuts back on the grid, and BACK again cuts forth. A list playing loads its next song behind (not
+  on a detour: below).
 - **The cue setup** (encoders 1-3 in the background view, TRACKS held + PLAY, beside the entry
   scene and mutes; always on the set's list):
   `cut tempo` jump (the new song's own), transfer (the tempo playing), meet (the old song glides
@@ -266,7 +268,7 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   key is `none`, so two songs in D, one left at `none`, don't shift). Remembered in SET.CFG.
 - **The background view**: **TRACKS held + PLAY** shows the song behind on the SET face, in plum
   (`BACKGROUND MeQu`). There TRACKS + a high black key picks the scene it comes in on (again: as
-  saved) and a track's button its entry mute; the song you hear is untouched. TRACKS held + PLAY
+  saved) and a track's low black key its entry mute; the song you hear is untouched. TRACKS held + PLAY
   again: out. The cut applies the entry and the view recolours: it is the song you hear now.
 - **A new song**: SONG, TYPE to `a new song`, OK: every track empty but the
   sends. With unsaved changes the first OK asks (`FaWi unsaved: OK new, NO keep`); BACK
@@ -313,7 +315,7 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
     next Blue Kite: OK`, and playing, the next is built behind, one press from the cut. A song loaded
     from all songs is a **detour**: the list waits (`list C2/5~ next Blue Kite: OK`, `~` a detour) and
     nothing is built behind, so the song you left stays behind; OK goes on with the list's next,
-    TRACKS held + OK (or BACK across a load) goes back to the song you left. Either way the list
+    BACK goes back to the song you left. Either way the list
     carries on as if the detour had not been. Another song of the same list loaded from it moves the
     place there. SHUTTLE.CFG keeps the list playing and its place (`L C 2`), so a restart resumes. The
     run ends after the list's last song, or with **NO** on SONG's list when nothing else waits

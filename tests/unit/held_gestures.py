@@ -70,11 +70,11 @@ time.sleep(0.3)
 for n in CHORD:
     lab.event(u.port, lab_tracks.EV_KEY_DOWN, K[n])
 time.sleep(1.2)
-mark("the SET face and back", lambda: (u.tap("TRACKS"), time.sleep(0.6), u.tap("TRACKS")))
-mark("T2 muted and back (now)", lambda: (u.tap("TRACKS"), time.sleep(0.6),
-                                        u.tap(lab_tracks.TRACK[1]), u.tap(lab_tracks.TRACK[1]), time.sleep(0.6),
-                                        u.tap(lab_tracks.TRACK[1]), u.tap(lab_tracks.TRACK[1]), time.sleep(0.6),
-                                        u.tap("TRACKS")))
+mark("the SET face and back", lambda: (u.latch(), time.sleep(0.3), u.latch()))
+mark("T2 muted and back (now)", lambda: (u.latch(), time.sleep(0.3),
+                                        u.key(lab_tracks.track_key(2)), u.key(lab_tracks.track_key(2)), time.sleep(0.6),
+                                        u.key(lab_tracks.track_key(2)), u.key(lab_tracks.track_key(2)), time.sleep(0.6),
+                                        u.latch()))
 mark("PLAY and stop", lambda: (perform.transport(u), time.sleep(1.5), perform.transport(u)))
 mark("NO tapped", lambda: u.tap("NO"))
 mark("a state kept", lambda: u.store(lab_tracks.state_key(1)))

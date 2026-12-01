@@ -26,12 +26,18 @@ static const uint8_t stage_btn[5] = { BTN_OSCILLATOR, BTN_ENVELOPE, BTN_FILTER, 
 #define BLACK(j)    (8 * ((j) % 5) + 5 + (j) / 5)   /* black key j (0-14, from the lowest) */
 static void with(uint8_t held, uint8_t b) { hr_down(held), hr_press(b), hr_up(held); }
 static void with_key(uint8_t held, unsigned j) { hr_down(held), hr_key_down(BLACK(j)), hr_key_up(BLACK(j)), hr_up(held); }
-static void face(unsigned f) { if (ui.face != f) hr_press(B_TRACKS); }     /* the SOUND or the SET face, latched */
+static void face(unsigned f)                /* the SOUND or the SET face, latched (SET: TRACKS twice) */
+{
+    if (ui.face != f && f == UI_SET_FACE)
+        hr_press(B_TRACKS);
+    if (ui.face != f)
+        hr_press(B_TRACKS);
+}
 static void play_stop(void) { hr_press(B_PLAY); }
 static void tap_black(unsigned j) { hr_key_down(BLACK(j)), hr_key_up(BLACK(j)); }
 static void pick(unsigned k) { hr_down(B_TRACKS), hr_down(stage_btn[k]), hr_up(stage_btn[k]), hr_up(B_TRACKS); }   /* TRACKS + button k */
-static void set_go(void) { if (!set_focus) pick(focus_track); }   /* the set (2.6) */
-static void set_back(void) { if (set_focus) pick(focus_track); }
+static void set_go(void) { if (!set_focus) with(B_TRACKS, B_OK); }   /* the set: TRACKS + OK (B1) */
+static void set_back(void) { if (set_focus) with(B_TRACKS, B_OK); }
 static int cut_wait(unsigned n, unsigned max);
 static void song_new(void)                  /* the set, SONG, TYPE to "a new song", OK; back */
 {
@@ -1005,7 +1011,7 @@ static void hand_morph(void)
         sets[0].mute[t] = sets[1].mute[t] = (uint8_t)tracks[t].scene_mute;
     }
     sets[0].state[0] = 0, sets[1].state[0] = 1, sets[0].used = sets[1].used = 1, set_on = 0;
-    hr_down(B_TRACKS), hr_run(5);
+    face(UI_SET_FACE), hr_run(5);           /* (latched: OK alone takes it; TRACKS + OK is the set) */
     hr_key_down(kb11), hr_run(5);
     CHECK(scene == 0 && sl->value[a] == lo, "morph: scene 2 launched on its press (state %u, %g)", scene, sl->value[a]);
     hr_turn(ENC_1, 3), hr_run(5);
@@ -1023,7 +1029,7 @@ static void hand_morph(void)
     CHECK(scene == 1, "morph: scene 1 launched on its press");
     hr_key_up(kb10), hr_run(5);
     CHECK(scene == 0 && sl->value[a] == lo && set_on == 0, "morph: scene 1 not launched on its release (state %u, %g)", scene, sl->value[a]);
-    hr_up(B_TRACKS), hr_run(5);
+    face(UI_SOUND_FACE), hr_run(5);
     sets[0] = keep[0], sets[1] = keep[1], set_on = on0;
     slots[S_ENGINE].file = was_f, slots[S_ENGINE].nvalues = 0, reload_all(), hr_run(5);
     if (was_run)
@@ -2490,14 +2496,8 @@ static void late_cut_test(void)
     tracks[1].mute_due = 1;                 /* a mute queued (TRACKS + a low black) */
     for (k = 0; k < 4000 && tracks[1].mute_due; k++)
         hr_run(1);
-    fired = ui.now;
-    with(B_TRACKS, B_OK), hr_run(1);        /* late: the mute has just fired */
-    CHECK(!tracks[1].mute_due && !song_due && strstr(status, "nothing waits"), "late: TRACKS + OK cut (due %u) '%s'",
-          song_due, status);
-    while (ui.now - fired < UI_RATE)
-        hr_run(1);
-    with(B_TRACKS, B_OK), hr_run(1);
-    CHECK(song_due == a, "late: a second on, no cut (due %u) '%s'", song_due, status);
+    fired = ui.now;                         /* (TRACKS + OK, late for the mute, cut: the set now, B1) */
+    (void)fired;
     hr_press(B_NO), hr_run(1);
     if (tracks[1].muted)
         tracks[1].mute_due = 1, hr_run(400);
@@ -3017,25 +3017,23 @@ static void deck_cut_test(void)
     CHECK(cut_wait(a, 6000) && deck_saved[deck_bg()].patch == c && decks[deck_bg()].ready, "cut: not cut (patch %u)", patch);
     CHECK(!work[WK_CREATE] && !work[WK_PARSE], "cut: the cut made %lu modules, parsed %lu bytes", work[WK_CREATE], work[WK_PARSE]);
     CHECK(bk.kind == BK_CUT, "cut: BACK has not the cut");
-    with(B_TRACKS, B_OK), hr_run(1);        /* TRACKS + OK: back, on the grid */
-    CHECK(song_due == c && patch == a, "cut: TRACKS + OK did not cue the cut back (due %u, %s)", song_due, status);
+    with(B_TRACKS, B_NO), hr_run(1);        /* BACK: back, on the grid */
+    CHECK(song_due == c && patch == a, "cut: BACK did not cue the cut back (due %u, %s)", song_due, status);
     CHECK(cut_wait(c, 6000) && deck_saved[deck_bg()].patch == a, "cut: not back (patch %u)", patch);
-    hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(1);   /* BACK: the cut back, cued */
-    CHECK(song_due == a && patch == c, "cut: BACK did not cue the cut back (due %u, %s)", song_due, status);
+    hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(1);   /* BACK again: forward, cued */
+    CHECK(song_due == a && patch == c, "cut: BACK again did not cue the cut forward (due %u, %s)", song_due, status);
     CHECK(cut_wait(a, 6000), "cut: BACK's cut not made (patch %u)", patch);
-    with(B_TRACKS, B_OK), hr_run(1);        /* cued, then a stop: the cut at once */
+    with(B_TRACKS, B_NO), hr_run(1);        /* cued, then a stop: the cut at once */
     CHECK(song_due == c, "cut: not cued before the stop");
     play_stop(), hr_run(3);
     CHECK(patch == c && !ui.running && !song_due, "cut: a stop lost the cut (patch %u, due %u)", patch, song_due);
     CHECK(strstr(status, "stopped: ") && strstr(status, " loaded"), "cut: the stop's cut not said (%s)", status);
     play_stop(), hr_run(20);
-    with(B_TRACKS, B_OK), hr_run(1);        /* to a */
+    with(B_TRACKS, B_NO), hr_run(1);        /* to a */
     CHECK(cut_wait(a, 6000), "cut: to a");
     lists_clear();                          /* list C: a, c, a; playing a, its first */
     list_add(2, a), list_add(2, c), lists[2][2] = song_id[a], list_len[2] = 3, list_run = 2, list_at = 0;
     deck_build_clear();                     /* behind: empty, the list fills it */
-    with(B_TRACKS, B_OK), hr_run(1);
-    CHECK(!song_due, "cut: TRACKS + OK with nothing behind cued %u", song_due);
     set_go();                               /* c from C's view, built behind by hand, cut */
     if (set_stage)
         hr_press(stage_btn[0]);
@@ -3480,7 +3478,7 @@ static void deck_view_test(void)
     CHECK(strstr(sc_sig[0], "BACKGROUND") && sc_pal == 1 && S_BAR == SC_BG_BAR,
           "view: its title and palette (%s, %u)", sc_sig[0], sc_pal);
     on = set_on, m1 = tracks[1].muted;
-    sk_launch(12), hr_press(stage_btn[1]), hr_run(5);     /* (the high five: scene 3) */
+    sk_launch(12), tap_black(1), hr_run(5);  /* (the high five: scene 3; the low: a mute) */
     CHECK(set_on == on && set_due < 0 && tracks[1].muted == m1 && !tracks[1].mute_due,
           "view: the current song's scene or mute changed: Sc%d T2 %u", set_on + 1, tracks[1].muted);
     CHECK(decks[deck_bg()].entry_scene == 3 && (decks[deck_bg()].entry_mute & 0x82) == 0x82,
@@ -3614,11 +3612,11 @@ static void cut_now_test(void)
     deck_cue_cut();
     hr_run(2);
     peak = out_peak_block();
-    hr_down(B_TRACKS), hr_down(B_OK);       /* cued: now */
+    hr_down(B_OK);                          /* cued: OK, now */
     before = hr_out_block[2 * BLOCK_FRAMES - 2];       /* (a cut in the press's own block) */
     for (k = 0; k < 8 && patch == c; k++)   /* the block the cut came in: the old song's last */
         hr_run(1), before = hr_out_block[2 * BLOCK_FRAMES - 2];
-    hr_up(B_OK), hr_up(B_TRACKS);
+    hr_up(B_OK);
     CHECK(patch == a, "now: no cut (So%u)", patch);
     CHECK(peak > 0 && abs(before) < peak / 8 + 2 && tail_blocks,   /* (the song behind ready: no stall, the tails ring) */
           "now: not faded at the cut, or a stall: %d of %d, tails %u", before, peak, tail_blocks);
@@ -4159,8 +4157,8 @@ static void list_review_test(void)
         hr_run(1);
     hr_press(B_OK);
     CHECK(cut_wait(home, 6000) && list_detour, "review: the detour not made (patch %u, detour %d)", patch, list_detour);
-    with(B_TRACKS, B_OK), hr_run(1);
-    CHECK(song_due == b || cut_wait(b, 1), "review: TRACKS + OK in a detour: due %u, '%s'", song_due, status);
+    with(B_TRACKS, B_NO), hr_run(1);
+    CHECK(song_due == b || cut_wait(b, 1), "review: BACK in a detour: due %u, '%s'", song_due, status);
     CHECK(cut_wait(b, 6000) && !list_detour && list_at == 0, "review: not back (patch %u, detour %d)", patch, list_detour);
     play_stop(), hr_run(20);
     mix[X_GRID] = (float)grid;
@@ -5653,7 +5651,7 @@ int main(int argc, char **argv)
         for (b = 0; b < 750; b++)
             hr_run(1), lit += ui.track_leds >> 1 & 1;
         CHECK(tracks[1].slots_[S_FX2].mem && !lit, "new song: T2's LED lit %u/750 with only send B", lit);
-        face(UI_SET_FACE), hr_press(stage_btn[1]), hr_run(5);
+        face(UI_SET_FACE), tap_black(1), hr_run(5);
         CHECK(!tracks[1].muted && !tracks[1].mute_due && strstr(status, "empty"), "an empty T2 muted: %s", status);
         face(UI_SOUND_FACE), hr_run(5);
     }
@@ -6288,7 +6286,7 @@ int main(int argc, char **argv)
             CHECK(tracks[1].muted && host_time.pos % (CLOCK_PPQN * 4) < 2, "mute landed at tick %u", (unsigned)host_time.pos);
             hr_down(B_TRACKS), tap_black(1), tap_black(1), hr_up(B_TRACKS);
             CHECK(!tracks[1].muted && !tracks[1].mute_due, "a double tap: not back at once");
-            hr_down(B_TRACKS), tap_black(1), hr_press(B_OK), hr_up(B_TRACKS);
+            hr_down(B_TRACKS), tap_black(1), hr_up(B_TRACKS), hr_press(B_OK);
             CHECK(tracks[1].muted && !tracks[1].mute_due, "OK: the waiting mute not fired");
             hr_down(B_TRACKS), tap_black(1), hr_up(B_TRACKS);
             for (b = 0; b < 3000 && tracks[1].mute_due; b++)
@@ -6386,7 +6384,9 @@ int main(int argc, char **argv)
             CHECK(focus_track == 1 && !key_group && ui.octave == 0, "T2: octave %d, group %x", ui.octave, key_group);
             pick(0);
             CHECK(focus_track == 0 && ui.octave == 1, "T1: its octave back (%d)", ui.octave);
-            pick(0);          /* the focused track's key: the set (D18), again: back */
+            pick(0);          /* the focused track's button: only its name (B1) */
+            CHECK(!set_focus && focus_track == 0 && status[0] == 'T' && status[1] == '1', "the focused one: %d '%s'", set_focus, status);
+            set_go();         /* TRACKS + OK: the set, on SONG page 1 */
             CHECK(set_focus && set_stage == 0 && set_paged && focus_track == 0, "the set: %d %u %d", set_focus, set_stage, set_paged);
             /* PLAN 2.6 and 4.1: SONG's page 1 is tempo, key, scale, grid; the set's MIX's, the master level */
             CHECK(mix_cell(0) == X_TEMPO && mix_cell(1) == X_KEY && mix_cell(2) == X_MODE && mix_cell(3) == X_GRID,
@@ -6440,12 +6440,15 @@ int main(int argc, char **argv)
             /* the set and the latched SET face, one at a time (the user, 2026-11-20: in from the SET face
              * the tabs named the set's stages while the buttons muted) */
             face(UI_SET_FACE);
-            pick(0);
+            set_go();
             CHECK(set_focus && ui.face == UI_SOUND_FACE, "the set from the SET face: set %d face %u", set_focus, ui.face);
             hr_press(stage_btn[1]), hr_run(5);
             CHECK(set_stage == 1 && !tracks[1].muted && !tracks[1].mute_due, "SEND A's button in the set: stage %u, T2 kept", set_stage);
             hr_press(B_TRACKS), hr_run(5);
-            CHECK(!set_focus && ui.face == UI_SET_FACE, "TRACKS tapped in the set: the SET face, the set left (%d %u)", set_focus, ui.face);
+            CHECK(set_focus && ui.face == UI_SOUND_FACE && strstr(status, "twice"), "TRACKS tapped once in the set: only the hint (%d %u %s)",
+                  set_focus, ui.face, status);
+            hr_press(B_TRACKS), hr_run(5);
+            CHECK(!set_focus && ui.face == UI_SET_FACE, "TRACKS twice in the set: the SET face, the set left (%d %u)", set_focus, ui.face);
             face(UI_SOUND_FACE);
             {                               /* each track its own voice limit, saved */
                 float was = mix[X_VOICES];
@@ -6474,11 +6477,12 @@ int main(int argc, char **argv)
                 hr_run(500);
                 face(UI_SET_FACE), hr_run(20);
                 CHECK(ui_tscope() && ui.face == UI_SET_FACE, "not the SET face");
-                {                           /* latched, the keys are still notes (D2) */
+                {                           /* latched, the black keys are the grid, as with TRACKS held (A4) */
                     unsigned held = held_sounding();
                     hr_key_down(kb[13]), hr_run(20);
-                    CHECK(held_sounding() == held + 1 && set_on == 1, "SET latched: black 14 not a note (scene %d)", set_on);
-                    hr_key_up(kb[13]), hr_run(20);
+                    CHECK(held_sounding() == held, "SET latched: black 14 a note");
+                    hr_key_up(kb[13]), hr_run(500);
+                    CHECK(set_on == 3, "SET latched: black 14 not scene 4 (scene %d)", set_on);
                 }
                 with_key(B_TRACKS, 13), hr_run(500);
                 CHECK(patch == was && patch_shown == was && set_on == 3, "TRACKS + black 14: patch %u/%u, scene %d", patch, patch_shown, set_on);
@@ -8734,14 +8738,14 @@ int main(int argc, char **argv)
             slots[S_ENGINE].file = find_file("wavetable", MOD_ENGINE), slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
             track_use(focus_track), hr_run(5);
         }
-        hr_down(B_TRACKS);
+        face(UI_SET_FACE);                  /* (the scope latched: TRACKS + OK is the set, B1) */
         tap_black(0), hr_run(2), hr_press(B_OK), hr_run(5);
         tap_black(2), hr_run(2), hr_press(B_OK), hr_run(5);
         CHECK(tracks[0].muted && tracks[2].muted, "both mutes fired");
         hr_run(600);
         tap_black(0), hr_run(2), hr_press(B_OK), hr_run(5);
         tap_black(2), hr_run(2), hr_press(B_OK), hr_run(5);
-        hr_up(B_TRACKS), hr_run(5);
+        face(UI_SOUND_FACE), hr_run(5);
         PLAYS("OK twice firing");
         /* the grid at now: quick taps each do it */
         mix[X_GRID] = 0;
@@ -9696,6 +9700,6 @@ int main(int argc, char **argv)
     }
     CHECK(!sc_msg_over, "a status text runs off the screen (%u times; the first: \"%s\", %d of %d px)", sc_msg_over,
           sc_msg_long, fb_text_width(sc_msg_long, 1), W - 8);   /* (the review 2026-11-27 C17) */
-    printf("PASS: shuttle (app/main.c on tools/hostrack, the grammar of docs/ux/PLAN.md): held notes through FX/VOICE swaps and no engine, MIDI FX list and slot, TYPE guard (TYPE then OK loads), scenes and CC 85, scene glide, KEEP (a name assigned), a new song from the set's SONG, Program Change in and out, LFOs, disk owner, song format 2 (an old song refused, untouched), a module grown since the song, bend / wheel / aftertouch, per-note pressure and release velocity, MPE, midi channel, MIDI out, voice limit, CC 123, tracks, the SET face and its levels, mutes on the grid, states and scenes on TRACKS + black, key group, the set (TRACKS + the focused track: SONG page 1 tempo, key, scale, grid, its name page two words on encoders 1 and 2; the sends; INSERT the master section; MIX the master level first), SET.CFG as R (an older S not read), estimate, governor, aux, the looper on the record seam (REC: a free take, played, overdubbed; a take of whole bars; KEEP + REC the last bars; BACK its last layer; `from` another track), relaunch (track held + PLAY), a second track (saved and loaded, its MIDI channel, its MIDI in the MPE zone, muted and back, on the bar, double tap, OK), effects asleep, a stage held + TYPE its pages, set list, BACK (one copy: a swap, a state, a scene, a song loaded; again forward; on the grid), over the budget asked (NO calls it off), the latch (keys + OK) pending and per state, the next free state and scene, the record seam on seq (REC armed, on the grid, OK now, PLAY or the first key starting it, a first take's bar, an overdub, stopping ends it, NO held wipes, its tap, NO + a key, the latch kept out, the count-in), step entry on the step page with REC (a key, a chord, a tie, a rest by moving past, audition unlit), KEEP + REC a capture, BACK a take, the parameter flags and cost_m, values by name, the state block, NO + OK quiets every track and the drones, the downbeat's peak looked ahead to, MIX's knob page and list (one LFO, the wiring and the stage levels on the list, scrolled by TYPE; a track held in SET turns its VOICE page 1), the set's list, scenes launched on release and morphed by hand, a send kept through a song change and its tail heard through the switch, a bounce of two drones to a loop on T5 (saved with the song to a USB stick's LOOPS/ and read back, asked with no stick or no room; fed and baked sends, no jump at the swap, again on its bars, called off by a stop; by the panel: TRACKS + a black key (group), KEEP + black in place on the group's highest track, BACK to before it, NO off), Shuttle's folder (1:/SHUTTLE reads its own modules only; a Shuttle started from a stick's 0:/SHUTTLE reads its modules and keeps its settings there, its modules kept when it goes)\n");
+    printf("PASS: shuttle (app/main.c on tools/hostrack, the grammar of docs/ux/PLAN.md): held notes through FX/VOICE swaps and no engine, MIDI FX list and slot, TYPE guard (TYPE then OK loads), scenes and CC 85, scene glide, KEEP (a name assigned), a new song from the set's SONG, Program Change in and out, LFOs, disk owner, song format 2 (an old song refused, untouched), a module grown since the song, bend / wheel / aftertouch, per-note pressure and release velocity, MPE, midi channel, MIDI out, voice limit, CC 123, tracks, the SET face and its levels, mutes on the grid, states and scenes on TRACKS + black, key group, the set (TRACKS + OK: SONG page 1 tempo, key, scale, grid, its name page two words on encoders 1 and 2; the sends; INSERT the master section; MIX the master level first), SET.CFG as R (an older S not read), estimate, governor, aux, the looper on the record seam (REC: a free take, played, overdubbed; a take of whole bars; KEEP + REC the last bars; BACK its last layer; `from` another track), relaunch (track held + PLAY), a second track (saved and loaded, its MIDI channel, its MIDI in the MPE zone, muted and back, on the bar, double tap, OK), effects asleep, a stage held + TYPE its pages, set list, BACK (one copy: a swap, a state, a scene, a song loaded; again forward; on the grid), over the budget asked (NO calls it off), the latch (keys + OK) pending and per state, the next free state and scene, the record seam on seq (REC armed, on the grid, OK now, PLAY or the first key starting it, a first take's bar, an overdub, stopping ends it, NO held wipes, its tap, NO + a key, the latch kept out, the count-in), step entry on the step page with REC (a key, a chord, a tie, a rest by moving past, audition unlit), KEEP + REC a capture, BACK a take, the parameter flags and cost_m, values by name, the state block, NO + OK quiets every track and the drones, the downbeat's peak looked ahead to, MIX's knob page and list (one LFO, the wiring and the stage levels on the list, scrolled by TYPE; a track held in SET turns its VOICE page 1), the set's list, scenes launched on release and morphed by hand, a send kept through a song change and its tail heard through the switch, a bounce of two drones to a loop on T5 (saved with the song to a USB stick's LOOPS/ and read back, asked with no stick or no room; fed and baked sends, no jump at the swap, again on its bars, called off by a stop; by the panel: TRACKS + a black key (group), KEEP + black in place on the group's highest track, BACK to before it, NO off), Shuttle's folder (1:/SHUTTLE reads its own modules only; a Shuttle started from a stick's 0:/SHUTTLE reads its modules and keeps its settings there, its modules kept when it goes)\n");
     return 0;
 }

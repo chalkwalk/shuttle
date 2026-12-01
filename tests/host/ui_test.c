@@ -217,16 +217,27 @@ int main(void)
     release(OK);
     CHECK(release(NO) && a.type == UI_WIPE, "after the panic: no call-off");
 
-    /* TRACKS tapped: the SET face, latched (its LED); the buttons tracks, the encoders levels */
-    CHECK(!press(TRACKS) && release(TRACKS) && a.type == UI_FACE && ui.face == UI_SET_FACE, "TRACKS tapped: SET");
-    CHECK(ui_leds() >> UI_LED_TRACKS & 1, "SET: TRACKS's LED lit");
-    CHECK(!press(S(2)) && release(S(2)) && a.type == UI_MUTE && a.stage == 2 && !a.delta, "SET: track 3 tapped, a mute");
-    wait(4800);
-    CHECK(tap(S(2)) && a.type == UI_MUTE && a.delta == 1, "track 3 twice quickly: now");
+    /* TRACKS: one tap on SOUND only says to tap twice (a stray tap changes nothing); a double tap
+     * latches the SET face (its LED). Latched is TRACKS held without holding it: the buttons pick
+     * tracks, the black keys are the grid, the encoders levels (A4, the owner 2026-12-01) */
     wait(UI_DOUBLE + 4800);
-    CHECK(tap(S(2)) && a.type == UI_MUTE && !a.delta, "a first tap again");
-    wait(UI_DOUBLE + 4800);                 /* (after a single tap, not after a double) */
-    CHECK(tap(S(2)) && a.type == UI_MUTE && !a.delta, "a slow second tap: only a tap, not now");
+    CHECK(!press(TRACKS) && release(TRACKS) && a.type == UI_FACE_HINT && ui.face == UI_SOUND_FACE, "TRACKS tapped once: a hint, SOUND stays");
+    wait(4800);
+    CHECK(tap(TRACKS) && a.type == UI_FACE && ui.face == UI_SET_FACE, "TRACKS twice quickly: SET latched");
+    CHECK(ui_leds() >> UI_LED_TRACKS & 1, "SET: TRACKS's LED lit");
+    CHECK(!press(S(2)) && release(S(2)) && a.type == UI_FOCUS && a.k == 2, "SET: button 3 tapped picks track 3 (no mute)");
+    CHECK(kdown(BK(2)) && a.type == UI_MUTE && a.stage == 2 && !a.delta, "SET latched: low black 3, track 3's mute");
+    CHECK(!kup(BK(2)), "a grid key let go: no note off");
+    wait(4800);
+    CHECK(kdown(BK(2)) && a.type == UI_MUTE && a.delta == 1, "twice quickly: now");
+    kup(BK(2)), wait(UI_DOUBLE + 4800);
+    CHECK(kdown(BK(2)) && a.type == UI_MUTE && !a.delta, "a first tap again");
+    kup(BK(2)), wait(UI_DOUBLE + 4800);
+    CHECK(kdown(BK(2)) && a.type == UI_MUTE && !a.delta, "a slow second tap: only a tap, not now");
+    kup(BK(2));
+    CHECK(kdown(BK(7)) && a.type == UI_STATE && a.k == 2, "SET latched: middle black 3, state 3");
+    kup(BK(7));
+    CHECK(!kdown(BK(13)) && kup(BK(13)) && a.type == UI_SCENE && a.k == 3, "SET latched: high black 4, scene 4");
     CHECK(turn(ENC_TYPE, 1) && a.type == UI_LEVEL && a.k == 0, "SET: TYPE, under button 1, track 1's level");
     CHECK(turn(ENC_1, 1) && a.type == UI_LEVEL && a.k == 1, "SET: encoder 1, under button 2, track 2's");
     CHECK(turn(ENC_4, 1) && a.type == UI_LEVEL && a.k == 4, "SET: encoder 4, under button 5, track 5's");
@@ -243,14 +254,16 @@ int main(void)
     CHECK(!release(S(1)), "a track used: no mute on its release");
     press(NO);
     CHECK(press(S(3)) && a.type == UI_UNQUEUE && a.stage == 0 && a.k == 3, "NO held + track 4: its waiting mute off");
-    CHECK(!release(S(3)), "and no mute on its release");
+    CHECK(!release(S(3)), "and no focus on its release");
+    CHECK(kdown(BK(3)) && a.type == UI_UNQUEUE && a.stage == 0 && a.k == 3, "NO held + low black 4: the same");
+    kup(BK(3));
     release(NO);
     ui.track_leds = 0x5;
     CHECK((ui_leds() & 0x1F) == 0x5, "SET: the stage LEDs are the tracks: %x", ui_leds() & 0x1F);
-    CHECK(kdown(BK(0)) && a.type == UI_NOTE_ON, "SET latched: the keys are still notes");
-    kup(BK(0));
+    CHECK(kdown(kw0) && a.type == UI_NOTE_ON, "SET latched: the white keys are still notes");
+    kup(kw0);
 
-    /* TRACKS held: the other face while held, and the black keys targets */
+    /* TRACKS held: the SET face while held (latched: the same), and the black keys targets */
     press(TRACKS);
     CHECK(!press(S(4)), "SET + TRACKS held + button 5: nothing yet (held: its sound, a solo, a relaunch)");
     CHECK(release(S(4)) && a.type == UI_FOCUS && a.k == 4, "and its tap's release: track 5 picked (either face), no mute");
@@ -272,7 +285,7 @@ int main(void)
     CHECK(kup(BK(12)) && a.type == UI_MORPH_UP && a.k == 2, "let go after a turn: no launch");
     CHECK(kdown(kw0) && a.type == UI_NOTE_ON, "TRACKS held: the white keys stay notes");
     kup(kw0);
-    CHECK(press(OK) && a.type == UI_CUT, "TRACKS held + OK: the cut (or now, for what was just queued: the app's)");
+    CHECK(press(OK) && a.type == UI_SET, "TRACKS held + OK: the set, in or out (B1)");
     release(OK);
     CHECK(press(UI_BTN_PLAY) && a.type == UI_DECK_VIEW, "TRACKS held + PLAY: the background view");
     release(UI_BTN_PLAY);
@@ -294,7 +307,8 @@ int main(void)
     CHECK(kdown(BK(12)) && a.type == UI_UNQUEUE && a.stage == 2 && a.k == 2, "TRACKS + NO + high black 3: that scene off");
     kup(BK(12));
     CHECK(!release(NO) && !release(TRACKS) && ui.face == UI_SET_FACE, "after an unqueue: no BACK, the face stays");
-    CHECK(tap(TRACKS) && a.type == UI_FACE && ui.face == UI_SOUND_FACE, "TRACKS again: SOUND");
+    CHECK(tap(TRACKS) && a.type == UI_FACE && ui.face == UI_SOUND_FACE, "latched, TRACKS tapped once: SOUND");
+    CHECK(tap(TRACKS) && a.type == UI_FACE_HINT && ui.face == UI_SOUND_FACE, "and a quick tap after it: only the hint (no latch)");
     CHECK(!(ui_leds() >> UI_LED_TRACKS & 1), "SOUND: TRACKS's LED off");
 
     /* SOUND + TRACKS held: the buttons pick tracks too (a stray press only moves the focus, no mute);

@@ -47,7 +47,8 @@ BUDGET = [  # (name, budget) in PLAN.md section 3's order
     ("pages in a module", 5),               # (PLAN said 4; the user made it 5, 2026-11-18)
     ("pages of a Shuttle face", 5),            # each of a track's MIX and the set's (the user, 2026-11-18)
     ("named exceptions", 3),
-    ("keys not notes, nothing held", 0),
+    ("keys not notes, nothing held", 1),    # the latched SET face's black keys, the grid: TRACKS held
+                                            # without holding it, its LED lit (A4, the owner 2026-12-01)
 ]
 
 # Over budget and held at what they are while the cut is made, so --enforce fails on any rise but not

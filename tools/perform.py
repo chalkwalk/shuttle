@@ -179,7 +179,7 @@ class Player(lab_tracks.Unit):
         return out
 
     def into_set(self):
-        """TRACKS + the focused track's key: the set (PLAN 2.6), its five stages on the buttons."""
+        """TRACKS + OK: the set (PLAN 2.6, B1), its five stages on the buttons."""
         if not self.state()["in_set"]:      # (the lab row says it: " set")
             self.set_door()
         self.in_set = True
@@ -467,7 +467,7 @@ def drums(u):
     at(u.bar0 + BAR * 31.5 / 16), u.tap("REC"), u.tap("REC")   # (a double tap: the end, now)
     if u.gm:
         u.tap("UP")
-    u.say("The send: the set's SEND A (TRACKS + the focused track), reverb, for every track")
+    u.say("The send: the set's SEND A (TRACKS + OK), reverb, for every track")
     u.load("SEND", "reverb")
     mix_track(u, send=30)
     u.shot("drums")

@@ -62,6 +62,9 @@ class Vocab:
         self.moved.update(self.held)
         n = black_number(k)
         h = self.shift()
+        if n and not h and self.face == "SET":         # latched: the grid, as with TRACKS held (A4)
+            self.use("black keys", "the grid, as with TRACKS held (low: mutes)")
+            return
         if n is None or not h:
             if h == "NO":
                 self.use("NO", "held + a key: that note out of the take")
@@ -117,6 +120,8 @@ class Vocab:
         h = self.held[-1]
         if b == "NO" and h == "TRACKS":
             self.use("NO", "BACK: the last destructive act undone (again: redone)")
+        elif b == "OK" and h == "TRACKS":
+            self.use("OK", "the set: in (on SONG page 1), or out")
         elif b == "OK" and h == "NO":
             self.use("OK", "panic: all notes off")
         elif b == "OK" and h in STAGES:
@@ -134,7 +139,7 @@ class Vocab:
         elif h == "NO":
             self.use("NO", "held + a waiting target: that one off")
         elif b in STAGES and h == "TRACKS":
-            self.use("stage", "focus that track (the focused one: the set)")   # on either face
+            self.use("stage", "focus that track")   # on either face
         else:
             self.miss("%s pressed with %s held" % (b, h))
 
@@ -144,8 +149,8 @@ class Vocab:
         double = lb == b and now - lt < DOUBLE
         self.last = (b, now)
         if b in STAGES:
-            if face == "SET":
-                self.use("stage", "a mute, now" if double else "a mute, on the grid")
+            if face == "SET":                           # latched: as with TRACKS held (A4)
+                self.use("stage", "focus that track (latched: as with TRACKS held)")
             else:
                 self.use("stage", "the focused one again: its next page" if b == self.focus else "focus the stage")
                 self.focus = b
@@ -154,13 +159,21 @@ class Vocab:
             self.use("OK", "latch the keys held")
             return
         mean = {"OK": "yes; else all that waits, now; else let the latch go", "NO": "call off all that waits or is asked",
-                "REC": "record on the focused track", "PLAY": "play / stop", "KEEP": "save the song",
-                "UP": "octave", "DOWN": "octave", "TRACKS": "flip the face"}.get(b)
+                "REC": "record on the focused track", "PLAY": "play / stop", "KEEP": "says to hold it",
+                "UP": "octave", "DOWN": "octave"}.get(b)
+        if b == "TRACKS":                               # latch: twice; let go: once; once on SOUND: the hint
+            if face == "SET":
+                self.use("TRACKS", "back to the SOUND face")
+                self.face, self.last = "SOUND", (None, 0)
+            elif double:
+                self.use("TRACKS", "latch the SET face")
+                self.face = "SET"
+            else:
+                self.use("TRACKS", "says to tap it twice")
+            return
         if mean is None:
             return self.miss("%s tapped" % b)
         self.use("UP / DOWN" if b in ("UP", "DOWN") else b, mean)
-        if b == "TRACKS":
-            self.face = "SET" if self.face == "SOUND" else "SOUND"
 
     def use(self, control, meaning):
         for i, r in enumerate(self.rows):
@@ -198,9 +211,12 @@ def test():
     v.down("KEEP"), v.key(6), v.up("KEEP")             # black 6 (controls.h 6): keep a state
     t[0] += 1
     v.down("TRACKS"), v.key(6), t.__setitem__(0, t[0] + 0.1), v.key(6), v.up("TRACKS")   # state now
-    tap("TRACKS"), tap("OSCILLATOR", 0.1), tap("OSCILLATOR")   # SET: a mute, then now
+    tap("TRACKS")                                       # once: the hint
+    tap("TRACKS", 0.1), tap("TRACKS")                   # twice: SET latched
+    tap("OSCILLATOR"), v.key(5)                         # SET: button 1 picks T1, black 1 its mute
     v.turn("2")                                         # a level
-    tap("TRACKS")
+    tap("TRACKS")                                       # once: SOUND
+    v.down("TRACKS"), v.down("OK"), v.up("OK"), v.up("TRACKS")  # the set
     v.down("TRACKS"), v.down("NO"), v.up("NO"), v.up("TRACKS")  # BACK
     v.down("NO"), t.__setitem__(0, t[0] + 0.5), v.up("NO")      # the wipe
     v.down("PLAY"), v.turn("1"), v.up("PLAY")           # tempo
@@ -210,9 +226,10 @@ def test():
     v.notes([0, 5])
     v.down("REC"), v.turn("TYPE"), v.up("REC")          # a gesture the table doesn't have
     want = {"focus the stage", "the focused one again: its next page", "choose the focused stage's module (OK confirms)",
-            "yes; else all that waits, now; else let the latch go", "focus that track (the focused one: the set)", "low five: that track's mute, on the grid",
-            "middle five: keep a state there", "middle five: a state, on the grid", "middle five: the state now", "flip the face", "a mute, on the grid",
-            "a mute, now", "levels of tracks 2-5", "BACK: the last destructive act undone (again: redone)",
+            "yes; else all that waits, now; else let the latch go", "focus that track", "low five: that track's mute, on the grid",
+            "middle five: keep a state there", "middle five: a state, on the grid", "middle five: the state now", "says to tap it twice",
+            "latch the SET face", "focus that track (latched: as with TRACKS held)", "the grid, as with TRACKS held (low: mutes)",
+            "back to the SOUND face", "the set: in (on SONG page 1), or out", "levels of tracks 2-5", "BACK: the last destructive act undone (again: redone)",
             "wipe what passes while held", "the tempo", "latch the keys held", "notes"}
     got = {v.rows[i]["meaning"] for i in v.used}
     print(v.report())

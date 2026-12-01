@@ -951,7 +951,7 @@ static void act(const struct ui_action *a)
         pop_show();
         break;
     }
-    case UI_MUTE: {                         /* SET: a track's button, a mute on the grid; twice: now */
+    case UI_MUTE: {                         /* low black k (TRACKS held, SET latched): a mute on the grid; twice: now */
         struct track *q = &tracks[a->stage];
         if (view_bg && deck_bg_song()) {    /* the background view: the track's entry mute */
             unsigned bg = deck_bg(), t;
@@ -1084,8 +1084,8 @@ static void act(const struct ui_action *a)
             ui_set_bpm(mix[X_TEMPO]);       /* (the loops' lock: asked) */
         break;
     }
-    case UI_FOCUS:                          /* TRACKS + low black k: focus track k; the focused */
-        if (a->k >= NTRACKS)                /* one: the set, and again back (D18) */
+    case UI_FOCUS:                          /* TRACKS + button k (SET latched: the button): focus */
+        if (a->k >= NTRACKS)                /* track k; from the set, out to it */
             break;
         if (key_group) {                    /* a focus ends a key group: the keys follow it again */
             keys_end();                     /* (the focused one then only lets the group go) */
@@ -1099,8 +1099,11 @@ static void act(const struct ui_action *a)
             set_leave();
             if (a->k == focus_track)
                 break;
-        } else if (a->k == focus_track) {
-            set_enter();
+        } else if (a->k == focus_track) {   /* the focused one: only its name (it opened the set, a
+                                             * "recipe for falling off the rails", the owner 2026-12-01;
+                                             * the set is TRACKS + OK) */
+            const struct mod_desc *v = tracks[a->k].slots_[S_ENGINE].desc;
+            snprintf(status, sizeof status, "T%u %s", a->k + 1, v ? v->name : "empty");
             break;
         }
         keys_end();
@@ -1123,7 +1126,7 @@ static void act(const struct ui_action *a)
     case UI_GROUP: {                        /* hold track n, tap m (and more): the keys play them */
         unsigned g = a->delta > 1 && key_group ? key_group : 1u << a->stage, n = 0;
         char *p = status;
-        set_leave();                        /* (n's press, the focused one, went to the set) */
+        set_leave();
         keys_end();
         key_group = g | 1u << a->k;
         p += snprintf(p, sizeof status, "keys:");
@@ -1379,20 +1382,11 @@ static void act(const struct ui_action *a)
         snprintf(status, sizeof status, view_bg ? "%.7s behind  TRACKS+PLAY: out" : "%s",
                  song_short(view_bg ? deck_bg_song() : patch));
         break;
-    case UI_CUT:                            /* TRACKS held + OK: the cut between the decks */
-        if (song_due && deck_cut_due())     /* cued: now */
-            song_go = 1, song_at = clk.pos;
-        else if (pending > -2 || hand_set >= 0 || anything_due() || asked_other()
-                 || (patch_shown != patch && !(list_detour && deck_bg_song() && deck_bg_song() != patch_shown))) {
-            /* (on a detour MEMORY points at the list's next: TRACKS + OK still goes back to the song
-             * left behind, as BACK does; the review, 2026-11-27) */
-            struct ui_action ok = *a;       /* something queued or asked: OK's "now" (D18) */
-            ok.type = UI_OK;
-            act(&ok);
-        } else if (fired_at && ui.now - fired_at < UI_RATE / 2)
-            snprintf(status, sizeof status, "nothing waits");   /* late, for what just fired: no cut */
-        else if (!deck_cue_cut())
-            snprintf(status, sizeof status, "no song behind: OK on one in SONG");
+    case UI_SET:                            /* TRACKS held + OK: the set, in (SONG page 1) or out (B1) */
+        if (set_focus)
+            set_leave();
+        else
+            set_enter();
         break;
     case UI_LATCH: {                        /* note keys held + OK: they stay on (the keys' tracks) */
         unsigned rec = 0;
@@ -1631,6 +1625,9 @@ static void act(const struct ui_action *a)
         break;
     case UI_TRANSPOSE:
         snprintf(status, sizeof status, "transpose %+d", ui.transpose);
+        break;
+    case UI_FACE_HINT:
+        snprintf(status, sizeof status, "TRACKS twice: SET face");
         break;
     case UI_FACE:
         if (ui.face == UI_SET_FACE)         /* the set and the SET face: one at a time (set_enter) */

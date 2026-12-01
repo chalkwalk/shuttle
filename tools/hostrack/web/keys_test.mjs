@@ -64,10 +64,9 @@ try {
   await tap("Space");
   t = await waitFor("PLAY", 4000);
   check(!!t, "Space plays: " + (t || await text()).split("\n")[0]);
-  await key("ShiftLeft", "keyDown"); await sleep(100); await tap("Digit1"); await key("ShiftLeft", "keyUp"); await sleep(300);
+  await key("ShiftLeft", "keyDown"); await sleep(100); await tap("Enter"); await key("ShiftLeft", "keyUp"); await sleep(300);
   t = await text();
-  check(/ set\b/.test(t.split("\n")[0]) || t.includes("SET"), "Shift + 1: the set: " + t.split("\n")[0]);
-  await tap("Digit1");
+  check(/ set\b/.test(t.split("\n")[0]) || t.includes("SET") || t.includes("TYPE: songs"), "Shift + Enter: the set: " + t.split("\n")[0]);
   let found = null;
   for (let i = 0; i < 12 && !found; i++) {
     t = await text();
@@ -80,18 +79,18 @@ try {
   check(!!t, "Enter: built behind");
   await tap("Enter");
   // the cut lands on the grid; the title names the list's song at once, so wait for StBa's own
-  // tempo (95): a TRACKS + OK while the cut still waits is its "now", and nothing goes back
+  // tempo (95): BACK while the cut still waits has nothing to go back to
   t = null;
   for (let i = 0; i < 150 && !t; i++) { const x = await text(); if (/^StBa 95\.0/.test(x)) t = x; else await sleep(200); }
   check(!!t, "Enter again: the cut: " + (await text()).split("\n")[0]);
-  await key("ShiftLeft", "keyDown"); await sleep(100); await tap("Enter"); await key("ShiftLeft", "keyUp");
+  await key("ShiftLeft", "keyDown"); await sleep(100); await tap("Escape"); await key("ShiftLeft", "keyUp");
   // what the press said, once Shuttle has taken it (under load the page's audio, and with it the
   // Shuttle's clock, runs behind: read at once it was the screen from before the press)
   const said = ((await waitFor("at grid", 10000)) || await text()).split("\n").slice(-2).join(" ").trim();
   t = null;
   // (on the grid: two bars at 95 BPM in Shuttle's time, which under load is slower than the wall's)
   for (let i = 0; i < 150 && !t; i++) { const x = await text(); if (x.split("\n")[0].includes("FaWi")) t = x; else await sleep(200); }
-  check(!!t, "Shift + Enter: back: " + (await text()).split("\n")[0] + " (the press: " + said + ")");
+  check(!!t, "Shift + Esc: back: " + (await text()).split("\n")[0] + " (the press: " + said + ")");
   if (!t) console.log("the screen's text:\n" + await text());
   const before = await text();
   await tap("Digit9"); await tap("Digit9"); await tap("KeyO");

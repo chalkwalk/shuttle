@@ -101,9 +101,8 @@ class Unit:
         time.sleep(0.05), self.up("TRACKS"), time.sleep(0.05)
 
     def set_door(self):
-        """TRACKS + the focused track's button: into the set, or out of it."""
-        f = self.state()["focus"]
-        self.scoped(lambda: self.tap(TRACK[f - 1]))
+        """TRACKS + OK: into the set, or out of it (B1, the owner 2026-12-01)."""
+        self.scoped(lambda: self.tap("OK"))
         time.sleep(0.2)
 
     def grid(self, name):
@@ -121,8 +120,10 @@ class Unit:
         return have == want
 
     def latch(self):
-        """TRACKS tapped: the other face, latched (SET, or back to SOUND)."""
+        """The other face: SET latched by TRACKS twice quickly, SOUND again by one tap (A4)."""
         was = self.state()["scope"]
+        if not was:
+            self.tap("TRACKS"), time.sleep(0.1)
         self.tap("TRACKS"), time.sleep(DOUBLE)
         self.settle(lambda s: s["scope"] != was)
 
@@ -276,12 +277,15 @@ def scope(u):
     s = u.settle(lambda s: not s["scope"])
     u.check("TRACKS used and let go: SOUND again", not s["scope"], s)
     time.sleep(DOUBLE)
+    u.tap("TRACKS"), time.sleep(DOUBLE)
+    s = u.settle(lambda s: "twice" in s["msg"])
+    u.check("TRACKS tapped once: only the hint, SOUND stays", not s["scope"] and "twice" in s["msg"], s)
     u.latch()
     s = u.state()
-    u.check("TRACKS tapped: SET latched", s["scope"], s)
+    u.check("TRACKS twice: SET latched", s["scope"], s)
     u.latch()
     s = u.state()
-    u.check("TRACKS tapped again: SOUND", not s["scope"], s)
+    u.check("TRACKS tapped once: SOUND", not s["scope"], s)
 
 
 def focus(u):
@@ -289,23 +293,34 @@ def focus(u):
         u.scoped(lambda: u.tap(TRACK[n - 1]))
         s = u.settle(lambda s: s["focus"] == n)
         u.check("TRACKS + button %d: focus T%d" % (n, n), s["focus"] == n, s)
-    u.latch()
-    u.key(track_key(3))                                 # SET latched: the keys are still notes (D2)
-    s = u.state()
-    u.check("SET: black 3 alone is a note, the focus stays", s["focus"] == 1, s)
-    u.scoped(lambda: u.tap(TRACK[2]))               # (TRACKS held on SET: the targets still)
+    u.latch()                                           # latched: TRACKS held without holding it (A4)
+    u.tap(TRACK[2])
     s = u.settle(lambda s: s["focus"] == 3)
-    u.check("SET: TRACKS + button 3 focuses T3", s["focus"] == 3, s)
-    u.scoped(lambda: u.tap(TRACK[0]))
+    u.check("SET latched: button 3 alone focuses T3", s["focus"] == 3, s)
+    m = u.state()["mutes"][2]
+    u.key(track_key(3)), u.key(track_key(3))            # (a double tap: now, playing or not)
+    s = u.settle(lambda s: s["mutes"][2] != m)
+    u.check("SET latched: black 3 alone is T3's mute", s["mutes"][2] != m, s)
+    time.sleep(DOUBLE)
+    u.key(track_key(3)), u.key(track_key(3))
+    s = u.settle(lambda s: s["mutes"][2] == m)
+    u.check("and again: back", s["mutes"][2] == m, s)
+    u.scoped(lambda: u.tap(TRACK[0]))               # (TRACKS held on SET: the same)
+    s = u.settle(lambda s: s["focus"] == 1)
+    u.check("SET: TRACKS + button 1 focuses T1", s["focus"] == 1, s)
     u.latch()
 
 
 def the_set(u):
-    """TRACKS + the focused track's key: the set (2.6); its SONG names the song; again: back."""
+    """TRACKS + OK: the set (2.6, B1); its SONG names the song; again: back. The focused track's
+    button only says its name."""
     a = u.state()
+    u.scoped(lambda: u.tap(TRACK[a["focus"] - 1]))
+    s = u.settle(lambda s: s["msg"].startswith("T%d " % a["focus"]))
+    u.check("TRACKS + the focused track: its name, no set", "TYPE: songs" not in s["msg"] and s["msg"].startswith("T%d " % a["focus"]), s["msg"])
     u.set_door()
     s = u.state()
-    u.check("TRACKS + the focused track: the set, SONG", "TYPE: songs" in s["msg"] or "SONG" in s["msg"], s["msg"])
+    u.check("TRACKS + OK: the set, SONG", "TYPE: songs" in s["msg"] or "SONG" in s["msg"], s["msg"])
     u.set_door()
     s = u.state()
     u.check("again: out of the set, the focus kept", s["focus"] == a["focus"] and "TYPE: songs" not in s["msg"], s)
@@ -366,17 +381,17 @@ def mutes(u):
     u.check("NO: the waiting mute called off", "called off" in s["msg"], s["msg"])
     time.sleep(BAR)
     u.check("called off: T4 not muted", u.state()["mutes"][3] == "0", u.state())
-    # the SET face latched: the stage buttons are the tracks
+    # the SET face latched: the low black keys are the tracks' mutes (A4)
     u.latch()
     u.gap()
-    u.tap(TRACK[4])
+    u.key(track_key(5))
     s = u.settle(lambda s: "at the grid" in s["msg"])
-    u.check("SET: tap T5 waits", s["mutes"][4] == "0" and "at the grid" in s["msg"], s)
+    u.check("SET: black 5 alone waits", s["mutes"][4] == "0" and "at the grid" in s["msg"], s)
     time.sleep(BAR)
     s = u.state()
     u.check("SET: lands on the bar", s["mutes"][4] == "1", s)
     u.gap()
-    u.tap(TRACK[4]), u.tap(TRACK[4])
+    u.key(track_key(5)), u.key(track_key(5))
     u.latch()
     s = u.state()
     u.check("SET: double tap back", s["mutes"][4] == "0", s)

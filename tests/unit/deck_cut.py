@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
 """The second deck on the unit (docs/design/2026-11-26-second-deck-design.md): song A
 playing, song B loaded behind it (the set's SONG, TYPE to it, OK), then cut on the grid (OK
-again), and back and forth with TRACKS held + OK, six cuts in all. Counts the late blocks (lab
+again), and back and forth with BACK (TRACKS held + NO), six cuts in all. Counts the late blocks (lab
 text row 0's `late N`) for the load behind and for each cut; the old song's tails ring on, so a
 cut should cost nothing either. Neither song is saved or changed.
 
     python3 tests/unit/deck_cut.py ["Song A" "Song B"]   (default: Faded Wire, Mellow Quartz)
 
 Prints each step and PASS, or the failures: the load behind +0, a cut at most +1. Ends stopped.
-Row 0 names the song the list is on, so cut 1 shows B before it lands; TRACKS + OK with something
-queued is OK's "now" for that instead (D18), so a cut may not come: the next line says."""
+Row 0 names the song the list is on, so cut 1 shows B before it lands. (TRACKS + OK was the cut
+until 2026-12-01; it is the set now, B1, and the cut back is BACK.)"""
 import sys
 import time
 from shuttle import u, row, r0, playing, perform
@@ -72,7 +72,7 @@ for i in range(6):
     if i == 0:
         u.tap("OK")                         # OK again: the cut
     else:
-        u.down("TRACKS"); time.sleep(0.05); u.tap("OK"); time.sleep(0.05); u.up("TRACKS")
+        u.down("TRACKS"); time.sleep(0.05); u.tap("NO"); time.sleep(0.05); u.up("TRACKS")   # BACK: back (again: forth)
     time.sleep(0.3)
     said = row(14)                          # (what the press said: a cut refused names why)
     got = wait_for([0], short[i % 2], 10)   # (the grid: up to 2 bars at 95 BPM is 5 s; row 0 names the

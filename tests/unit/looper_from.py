@@ -27,11 +27,11 @@ def check(what, ok, got):
 
 
 def mute_now(t):
-    """the SET face, the track's button once (stopped there is no grid to wait for: each tap acts,
-    and a second quick one would take it back), back to SOUND"""
-    u.tap("TRACKS"); time.sleep(0.6)
-    u.tap(lab_tracks.TRACK[t - 1]); time.sleep(0.6)
-    u.tap("TRACKS"); time.sleep(0.6)
+    """the SET face latched, the track's low black key once (stopped there is no grid to wait for:
+    each tap acts, and a second quick one would take it back), back to SOUND"""
+    u.latch(); time.sleep(0.3)
+    u.key(lab_tracks.track_key(t)); time.sleep(0.6)
+    u.latch(); time.sleep(0.3)
 
 
 new_song()

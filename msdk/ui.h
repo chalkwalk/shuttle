@@ -10,10 +10,12 @@
  *
  * Two faces (2.2): SOUND, the five buttons the focused chain's stages and 1-4 its page; SET, the
  * buttons tracks 1-5 (a tap a mute) and the five encoders their levels, encoder n under button n.
- * TRACKS tapped flips the face; held, it gives the other face while held and makes the black
- * keys targets: the low five tracks, the middle five the focused track's states, the high five
- * scenes. KEEP held makes them targets too, to keep something there. Nothing else ever changes
- * the keys: with nothing held they are notes.
+ * TRACKS held gives the SET face while held and makes the black keys targets: the low five
+ * tracks' mutes, the middle five the focused track's states, the high five scenes. TRACKS tapped
+ * twice latches the SET face, which is TRACKS held without holding it (the buttons pick tracks,
+ * the black keys are the grid); one tap lets it go, and one tap on SOUND only says to tap twice
+ * (A4, the owner 2026-12-01: a stray tap changed what the buttons meant). KEEP held makes the
+ * black keys targets too, to keep something there. Otherwise they are notes.
  *
  * One timing window, the double tap (UI_DOUBLE), and it only means "now", on a thing that waits
  * for the grid (a mute, a state, a scene: delta 1). A tap and a hold are told apart by whether
@@ -104,10 +106,11 @@ enum {
     UI_SAVE_HINT,   /* KEEP tapped alone: "hold KEEP to save" */
     UI_OCTAVE,      /* UP / DOWN: ui.octave moved, delta */
     UI_TRANSPOSE,   /* TRACKS held + UP / DOWN: ui.transpose moved, delta */
-    UI_FACE,        /* TRACKS tapped alone: ui.face flipped */
+    UI_FACE,        /* TRACKS tapped twice on SOUND (latched: once): ui.face flipped */
+    UI_FACE_HINT,   /* TRACKS tapped once on SOUND: "TRACKS twice: SET face", nothing changed */
     UI_UNKEEP,      /* NO held + KEEP: throw away (Shuttle: the song its list shows, to the trash) */
-    UI_CUT,         /* TRACKS held + OK: the cut between the decks (Shuttle: on the grid); with
-                     * something queued, the app makes it "now" for that, as OK (D18) */
+    UI_SET,         /* TRACKS held + OK: the set, in (on its first page) or out (B1, the owner
+                     * 2026-12-01; the cut back is BACK, "now" is OK alone) */
     UI_DECK_VIEW,   /* TRACKS held + PLAY (no track held): the SET face shows the background song */
     UI_LIST_ADD,    /* KEEP held + white key k (0-21), any page: the song (shown on the song list, else playing) into list k */
     UI_LIST_DROP,   /* NO held + white key k: the song out of list k */
@@ -135,8 +138,7 @@ struct ui_rule { const char *control, *with, *where, *form, *meaning, *window, *
 static const struct ui_rule ui_grammar[] = {
     { "stage", "", "SOUND", "tap", "focus the stage", "", "", UI_STAGE },
     { "stage", "", "SOUND", "tap", "the focused one again: its next page", "", "", UI_STAGE },
-    { "stage", "", "SET", "tap", "a mute, on the grid", "", "", UI_MUTE },
-    { "stage", "", "SET", "double tap", "a mute, now", "0.4 s", "", UI_MUTE },
+    { "stage", "", "SET", "tap", "focus that track (latched: as with TRACKS held)", "", "", UI_FOCUS },
     { "TYPE", "", "SOUND", "turn", "choose the focused stage's module (OK confirms)", "", "", UI_TYPE },
     { "TYPE", "", "SET", "turn", "track 1's level", "", "", UI_LEVEL },
     { "TYPE", "a stage", "SOUND", "hold + turn", "that stage's pages, both ways", "", "", UI_PAGE },
@@ -148,7 +150,7 @@ static const struct ui_rule ui_grammar[] = {
     { "1-4", "a scene key", "any", "hold + turn", "morph toward the scene", "", "", UI_MORPH },
     { "1-4", "PLAY", "any", "hold + turn", "the tempo", "", "", UI_TEMPO_TURN },
     { "black keys", "", "any", "tap", "notes", "", "", UI_NOTE_ON },
-    { "stage", "TRACKS", "any", "hold + press", "focus that track (the focused one: the set)", "", "", UI_FOCUS },
+    { "stage", "TRACKS", "any", "hold + press", "focus that track", "", "", UI_FOCUS },
     { "stage", "TRACKS", "any", "hold + press", "one track held + another: a key group", "", "", UI_GROUP },
     { "black keys", "shift:TRACKS", "any", "hold + press", "low five: that track's mute, on the grid", "", "key", UI_MUTE },
     { "black keys", "shift:TRACKS", "any", "double tap", "low five: the mute now", "0.4 s", "key", UI_MUTE },
@@ -156,6 +158,7 @@ static const struct ui_rule ui_grammar[] = {
     { "black keys", "shift:TRACKS", "any", "double tap", "middle five: the state now", "0.4 s", "key", UI_STATE },
     { "black keys", "shift:TRACKS", "any", "hold + press", "high five: a scene, on the grid", "", "key", UI_SCENE },
     { "black keys", "shift:TRACKS", "any", "double tap", "high five: the scene now", "0.4 s", "key", UI_SCENE },
+    { "black keys", "", "SET", "tap", "the grid, as with TRACKS held (low: mutes)", "", "key", UI_MUTE },
     { "black keys", "shift:KEEP", "any", "hold + press", "middle five: keep a state there", "", "key", UI_KEEP_STATE },
     { "black keys", "shift:KEEP", "any", "hold + press", "high five: keep what is heard as a scene", "", "key", UI_KEEP_SCENE },
     { "black keys", "shift:KEEP", "any", "hold + press", "low five: the track kept as audio", "", "key", UI_BOUNCE },
@@ -165,7 +168,7 @@ static const struct ui_rule ui_grammar[] = {
     { "OK", "a track", "SET", "hold + press", "solo the track", "", "", UI_SOLO },
     { "OK", "keys", "any", "hold + press", "latch the keys held", "", "", UI_LATCH },
     { "OK", "NO", "any", "hold + press", "panic: all notes off", "", "", UI_PANIC },
-    { "OK", "shift:TRACKS", "any", "hold + press", "cut to the background song (queued: now)", "", "", UI_CUT },
+    { "OK", "shift:TRACKS", "any", "hold + press", "the set: in (on SONG page 1), or out", "", "", UI_SET },
     { "OK", "shift:KEEP", "any", "hold + press", "update the current scene", "", "", UI_KEEP_CUR },
     { "NO", "", "any", "tap", "call off all that waits or is asked", "", "", UI_NO },
     { "NO", "", "recording", "hold", "wipe what passes while held", "", "", UI_WIPE },
@@ -186,7 +189,9 @@ static const struct ui_rule ui_grammar[] = {
     { "KEEP", "NO", "any", "hold + press", "throw away: the song the list shows, to the trash", "", "", UI_UNKEEP },
     { "UP / DOWN", "", "any", "tap", "octave", "", "", UI_OCTAVE },
     { "UP / DOWN", "shift:TRACKS", "any", "hold + press", "transpose", "", "", UI_TRANSPOSE },
-    { "TRACKS", "", "any", "tap", "flip the face", "", "", UI_FACE },
+    { "TRACKS", "", "SOUND", "double tap", "latch the SET face", "0.4 s", "", UI_FACE },
+    { "TRACKS", "", "SOUND", "tap", "says to tap it twice", "", "", UI_FACE_HINT },
+    { "TRACKS", "", "SET", "tap", "back to the SOUND face", "", "", UI_FACE },
     { "white keys", "shift:KEEP", "any", "hold + press", "the song into that key's list (A-V)", "", "key", UI_LIST_ADD },
     { "white keys", "NO", "song list", "hold + press", "the song out of that key's list", "", "key", UI_LIST_DROP },
     { "white keys", "shift:TRACKS", "song list", "hold + press", "show only that key's list (again: all)", "", "key", UI_LIST_SHOW },
@@ -275,8 +280,8 @@ static void ui_activity(unsigned stage) { if (stage < 5) ui.act[stage] = ui.now 
 
 static void ui_tick(unsigned frames) { ui.now += frames; }
 
-/* The face the five buttons and encoders show now: the latched one, or the other while TRACKS is held. */
-static unsigned ui_face(void) { return ui.face ^ (ui.tracks_down != 0); }
+/* The face the five buttons and encoders show now: SET latched or while TRACKS is held. */
+static unsigned ui_face(void) { return ui.face == UI_SET_FACE || ui.tracks_down ? UI_SET_FACE : UI_SOUND_FACE; }
 
 /* Target t tapped (a mute, a state, a scene: a code of the app's kind and number): 1 if it is the
  * second tap of a double tap (now). A slow second tap is a tap like any other. */
@@ -318,7 +323,7 @@ static int ui_key(const struct event *e, struct ui_action *a)
     int white, semi = ui_key_semitone(e->id, &white), n;
     unsigned bit = white < 0 ? 1u << ui_black_of(e->id) : 0;
     if (e->type == EV_KEY_DOWN) {
-        if (white < 0 && (ui.tracks_down || ui.keep_down)) {    /* a target, not a note */
+        if (white < 0 && (ui_face() == UI_SET_FACE || ui.keep_down)) {  /* a target, not a note */
             unsigned b = ui_black_of(e->id), tier = b / 5, k = b % 5;
             int keep = ui.keep_down != 0;
             ui_used();
@@ -327,9 +332,7 @@ static int ui_key(const struct event *e, struct ui_action *a)
                 a->type = tier == 0 ? UI_BOUNCE : tier == 1 ? UI_KEEP_STATE : UI_KEEP_SCENE, a->k = (uint8_t)k;
                 return 1;
             }
-            if (ui.no_down) {               /* NO held: a waiting state or scene off */
-                if (!tier)
-                    return 0;
+            if (ui.no_down) {               /* NO held: a waiting mute, state or scene off */
                 a->type = UI_UNQUEUE, a->stage = (uint8_t)tier, a->k = (uint8_t)k;
                 return 1;
             }
@@ -441,7 +444,7 @@ static int ui_down(const struct event *e, struct ui_action *a)
             return 1;
         }
         ui.tracks_used |= ui.tracks_down, ui.keep_used |= ui.keep_down, ui.play_used |= ui.play_down;
-        if (ui.tracks_down) {               /* TRACKS held: the buttons pick tracks, on either face */
+        if (face == UI_SET_FACE) {          /* TRACKS held or SET latched: the buttons pick tracks */
             if (ui.key_track && ui.key_track != (unsigned)st + 1) {     /* one held + another: a group */
                 ui.stage_picked |= 1u << st;
                 a->type = UI_GROUP, a->stage = (uint8_t)(ui.key_track - 1), a->k = (uint8_t)st;
@@ -506,9 +509,9 @@ static int ui_down(const struct event *e, struct ui_action *a)
             a->type = UI_KEEP_CUR;
             return 1;
         }
-        if (ui.tracks_down) {               /* TRACKS held: the cut; "now" for what was just queued */
+        if (ui.tracks_down) {               /* TRACKS held: the set, in or out */
             ui_used();
-            a->type = UI_CUT;
+            a->type = UI_SET;
             return 1;
         }
         ui_used();
@@ -605,10 +608,6 @@ static int ui_up(const struct event *e, struct ui_action *a)
             return 0;
         if (!tap)
             return 0;
-        if (ui_face() == UI_SET_FACE) {
-            a->type = UI_MUTE, a->stage = (uint8_t)st, a->delta = (int8_t)ui_double((unsigned)st);
-            return 1;
-        }
         a->type = UI_STAGE, a->stage = (uint8_t)st;
         return 1;
     }
@@ -628,8 +627,13 @@ static int ui_up(const struct event *e, struct ui_action *a)
         tap = !ui.tracks_used, ui.tracks_down = 0;
         if (!tap)
             return 0;
-        ui.face ^= 1;
-        a->type = UI_FACE, a->at = ui.tracks_at;
+        a->at = ui.tracks_at;
+        if (ui.face == UI_SET_FACE)         /* latched: one tap lets it go (a quick tap after it: */
+            ui.face = UI_SOUND_FACE, ui.last_tap = 0, a->type = UI_FACE;    /* a first tap) */
+        else if (ui_double(64))             /* twice quickly: latched */
+            ui.face = UI_SET_FACE, a->type = UI_FACE;
+        else
+            a->type = UI_FACE_HINT;
         return 1;
     case UI_BTN_KEEP:
         tap = !ui.keep_used, ui.keep_down = 0;
