@@ -198,7 +198,45 @@ int main(void)
     rec(MOD_REC_END);
     CHECK(rec(MOD_REC_STATE) == MOD_RS_IDLE && value[len] == 16, "stopped: state %d, length %g", rec(MOD_REC_STATE), value[len]);
 
+    /* editing on the page (item 6, 2026-12-01): a cursor (at: 16ths, key), the note under it (its
+     * start in the cursor's 16th, its key): note len 0 is none, up from 0 adds one, down to 0
+     * deletes it; note vel its velocity. The four mirror the note as the cursor moves, so setting
+     * the value they hold changes nothing (a song's load sets them all). States leave them. */
+    {
+        unsigned at = param("at"), ky = param("key"), nl = param("note len"), nv = param("note vel");
+        unsigned g0;
+        fresh(mem);
+        d->set_param(mem, len, 16);
+        CHECK(d->params[at].flags & MOD_P_NO_STATE && d->params[nl].flags & MOD_P_NO_STATE, "edit: kept by states");
+        d->set_param(mem, ky, 60), d->set_param(mem, at, 4), d->set_param(mem, nl, 2);
+        n = d->save(mem, blk, sizeof blk);
+        CHECK(n == 4 + 6 && u16(blk + 4) == 4 * 24 && u16(blk + 6) == 2 * 24 && blk[8] == 60 && blk[9] == 100,
+              "edit: a note added: %u bytes, start %u len %u key %u vel %u", n, u16(blk + 4), u16(blk + 6), blk[8], blk[9]);
+        d->set_param(mem, nv, 80);
+        n = d->save(mem, blk, sizeof blk);
+        CHECK(blk[9] == 80, "edit: velocity %u", blk[9]);
+        d->set_param(mem, at, 5);
+        CHECK(value[nl] == 0, "edit: the cursor off the note: note len %g", value[nl]);
+        d->set_param(mem, at, 4);
+        CHECK(value[nl] == 2 && value[nv] == 80, "edit: back on it: len %g vel %g", value[nl], value[nv]);
+        d->set_param(mem, ky, 64), d->set_param(mem, nl, 1);           /* a chord: another key, same time */
+        CHECK(d->save(mem, blk, sizeof blk) == 4 + 12, "edit: the chord's second note");
+        g0 = (unsigned)d->pos(mem, 1);
+        d->set_param(mem, nl, 1), d->set_param(mem, nv, value[nv]);  /* the values it holds: nothing */
+        CHECK((unsigned)d->pos(mem, 1) == g0, "edit: setting the mirrored values changed the notes");
+        d->set_param(mem, ky, 60), d->set_param(mem, nl, 0);           /* deleted */
+        n = d->save(mem, blk, sizeof blk);
+        CHECK(n == 4 + 6 && blk[8] == 64, "edit: the note deleted (%u bytes, key %u)", n, blk[8]);
+        {   /* a note played late is under its 16th's cursor; a load moves the mirror to what is there */
+            static const uint8_t late[4 + 6] = { 'S', '2', 1, 1,  98, 0, 30, 0, 67, 90 };
+            d->set_param(mem, ky, 67);
+            d->load(mem, late, sizeof late);
+            CHECK(value[nl] == 1 && value[nv] == 90, "edit: after a load: len %g vel %g", value[nl], value[nv]);
+        }
+        CHECK(!strcmp(d->label(nl, 0), "-"), "edit: no note says -");
+    }
+
     printf("PASS: seq2: a first take sets the length at its bar's end and keeps timing as played; plays back on time; "
-           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels (%u checks)\n", checks);
+           "quantize at playback only; dub; RESTORE; a relaunch; save/load and any bytes; thru; labels; editing by the cursor (%u checks)\n", checks);
     return 0;
 }

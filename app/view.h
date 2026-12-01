@@ -220,6 +220,12 @@ static void view_roll(struct shuttle_view *v, unsigned ss)
     v->roll_bar = (host_time.meter ? host_time.meter : 4) * (host_time.unit == 8 ? 48 : 96);
     v->roll_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
     v->roll_held = keys_vel;
+    v->roll_cur = -1, v->roll_cur_key = 0, v->roll_from = 0;
+    if (sl->param_page == 1 && sl->desc->npages >= 2) {    /* the edit page: the cursor; stopped, the */
+        unsigned win = v->roll_zoom ? v->roll_zoom * 24 : 384;  /* window holds it (a window at a time) */
+        v->roll_cur = (int)param_named(ss, "at", 0) * 24, v->roll_cur_key = (unsigned)param_named(ss, "key", 60);
+        v->roll_from = (unsigned)v->roll_cur / win * win;
+    }
     v->view = VIEW_ROLL;
 }
 

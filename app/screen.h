@@ -134,6 +134,8 @@ struct shuttle_view {
     unsigned roll_gen;                      /* the notes' change count, */
     int roll_pos;                           /* the playhead (96ths into the loop, -1 stopped), */
     const uint8_t *roll_held;               /* the keys held (velocity a key, 128) */
+    int roll_cur;                           /* the edit page's cursor: its 16th's start (96ths; -1 none), */
+    unsigned roll_cur_key, roll_from;       /* its key, and where the window starts when stopped (96ths) */
     const uint8_t *mv_v[4];                 /* VIEW_MOVES (the knob moves, app/lanes.h): each lane's points, */
     const char *mv_names[4];                /* its knob's name; */
     unsigned mv_n, mv_npts, mv_sel;         /* how many (also on VIEW_LIST's line), points a loop, the one picked; */
@@ -944,7 +946,7 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
     unsigned nk = v->roll_nkeys ? v->roll_nkeys : 37, k, i;
     int L = (int)v->roll_len, win = (int)(v->roll_zoom ? v->roll_zoom : 16) * 24, c, cmax;
     float pp = (float)(ROLL_K - 1 - ROLL_T) / (float)win;       /* px a 96th */
-    int now = pos < 0 ? 0 : pos;
+    int now = pos < 0 ? (int)v->roll_from : pos;
 #define RX(k)           ((int)((k) * W / nk))
 #define RY(t)           (ROLL_K - 1 - (int)(((t) - now) * pp))
     for (k = 0; k < nk; k++) {              /* the columns, and under ROLL_K the keys */
@@ -1002,6 +1004,17 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
             fb_rect(RX(k) + 1, ya, RX(k + 1) - RX(k) - 2 > 0 ? RX(k + 1) - RX(k) - 2 : 1, yb - ya + 1,
                     t0 <= now ? S_AMBER : S_CYAN);
         }
+        if (v->roll_cur >= 0 && v->roll_cur_key >= v->roll_low && v->roll_cur_key < v->roll_low + nk) {
+            int t0 = base + v->roll_cur, ya = RY(t0 + 24) + 1, yb = RY(t0), x0, x1, yy;   /* the cursor: */
+            k = v->roll_cur_key - v->roll_low, x0 = RX(k), x1 = RX(k + 1) - 1;            /* its 16th, a box */
+            for (yy = ya < y0 ? y0 : ya; yy <= yb && yy < y1; yy++)
+                if (yy >= ROLL_T && yy < ROLL_K) {
+                    if (yy == ya || yy == yb)
+                        fb_rect(x0, yy, x1 - x0 + 1, 1, S_TEXT);
+                    else
+                        fb_rect(x0, yy, 1, 1, S_TEXT), fb_rect(x1, yy, 1, 1, S_TEXT);
+                }
+        }
         y = RY(base);                       /* the loop's start: the line between passes */
         if (y >= y0 - 1 && y < y1 && y >= ROLL_T)
             fb_rect(0, y < y0 ? y0 : y, W, y < y0 || y + 1 >= y1 ? 1 : 2, S_AMBER);
@@ -1013,7 +1026,7 @@ static int sc_roll(const struct shuttle_view *v)
 {
     static int band = -1, fpos, whole;
     static uint32_t at;
-    char sig[64];
+    char sig[96];
     int y0, y1;
     sc_sig[5][0] = 0;                       /* (the body again when the roll goes) */
     if (band < 0) {
@@ -1023,8 +1036,8 @@ static int sc_roll(const struct shuttle_view *v)
         px = v->roll_pos < 0 ? -1 : (int)((float)v->roll_pos * (float)(ROLL_K - 1 - ROLL_T) / (float)win);
         for (i = 0; v->roll_held && i < 128; i++)
             held = held * 31 + (v->roll_held[i] ? i + 1 : 0);
-        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%x", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
-                 v->roll_low, v->roll_bar, v->roll_gen, held);
+        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%x|%d|%u|%u", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
+                 v->roll_low, v->roll_bar, v->roll_gen, held, v->roll_cur, v->roll_cur_key, v->roll_from);
         if (!strcmp(sc_sig[11], sig))
             return 0;
         if (sc_sig[11][0] && sc_too_soon(at, v->cpu, 60, 250))

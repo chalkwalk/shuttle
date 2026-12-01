@@ -11,13 +11,18 @@
  *     before the take. No wipe yet;
  *   - the keys pass through, recording or not;
  *   - quantize moves each start to the nearest line as it plays; nothing stored changes;
- *   - zoom, octaves and low are the page's (Shuttle draws the roll from save() and pos()).
+ *   - zoom, octaves and low are the page's (Shuttle draws the roll from save() and pos());
+ *   - editing (the "edit" page, 2026-12-01): a cursor, `at` (16ths) and `key`; the note under it
+ *     (its start in that 16th, that key) is `note len` (16ths; 0: none: up from 0 adds one, down
+ *     to 0 deletes it) and `note vel`. The four mirror the note as the cursor moves, so setting the
+ *     values they hold changes nothing (a song's load sets them all); states leave them. OK and NO
+ *     keep their meanings everywhere: a note comes and goes by its length.
  * pos(0): where the loop is, in 96ths (a first take: from its start), -1 stopped; pos(1): a
  * count that moves with every change to the notes (the host reads them again then).
  * SPDX-License-Identifier: MIT */
 #include "module.h"
 
-enum { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_LOW, NP };
+enum { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_LOW, P_AT, P_KEY, P_NLEN, P_NVEL, NP };
 #define NNOTES          160
 #define U_STEP          24                  /* 96ths of a quarter in a 16th */
 #define MAX_STEPS       128
@@ -29,6 +34,10 @@ static const struct mod_param params[NP] = {
     { "zoom",     "",  4, 32, 16, MOD_INT },         /* steps on the screen */
     { "octaves",  "",  1, 3, 3,   MOD_INT },         /* the keys shown */
     { "low",      "",  0, 6, 2,   MOD_INT },         /* the lowest C shown: C0 .. C6 (48 = C3) */
+    { "at",       "",  0, MAX_STEPS - 1, 0, MOD_INT, MOD_P_NO_STATE },   /* the cursor: a 16th */
+    { "key",      "",  0, 127, 60, MOD_INT, MOD_P_NO_STATE },
+    { "note len", "",  0, 64, 0,  MOD_INT, MOD_P_NO_STATE },   /* the note under the cursor, 16ths */
+    { "note vel", "",  1, 127, 100, MOD_INT, MOD_P_NO_STATE },
 };
 
 struct note {
@@ -91,11 +100,55 @@ static int create(void *mem, const struct mod_host *host)
     s->tick_len = 500;
     return 1;
 }
+/* The note under the cursor (its start in the cursor's 16th, its key), or -1 */
+static int under(const struct state *s)
+{
+    unsigned i, at = ip(s, P_AT), key = ip(s, P_KEY);
+    for (i = 0; i < s->nn; i++)
+        if (s->n[i].key == key && s->n[i].start / U_STEP == at)
+            return (int)i;
+    return -1;
+}
+static unsigned len16(const struct note *n) { unsigned k = (n->len + U_STEP / 2) / U_STEP; return k ? k : 1; }
+/* the page's note len and note vel: the note under the cursor's (none: len 0, vel as it was) */
+static void mirror(struct state *s)
+{
+    int i = under(s);
+    param_out(s, P_NLEN, i >= 0 ? (float)len16(&s->n[i]) : 0);
+    if (i >= 0)
+        param_out(s, P_NVEL, s->n[i].vel);
+}
 static void set_param(void *mem, unsigned i, float v)
 {
     struct state *s = mem;
-    if (i < NP)
-        s->p[i] = v;
+    int k;
+    unsigned w;
+    if (i >= NP)
+        return;
+    k = under(s), w = (unsigned)mod_round(v);
+    if (i == P_NLEN && k >= 0 && w != len16(&s->n[k])) {
+        struct note *n = &s->n[k];
+        if (s->off_at[n->key])              /* (playing: ended, its end was due on the old length) */
+            emit(s, 0x80, n->key, 0), s->off_at[n->key] = 0;
+        if (!w)
+            s->n[k] = s->n[--s->nn];
+        else
+            n->len = (uint16_t)(w * U_STEP);
+        s->gen++;
+    } else if (i == P_NLEN && k < 0 && w) { /* a new note at the cursor (an empty seq2: a bar) */
+        if (!ip(s, P_LEN))
+            param_out(s, P_LEN, 16);
+        if (s->nn < NNOTES) {
+            struct note *n = &s->n[s->nn++];
+            n->start = (uint16_t)(ip(s, P_AT) * U_STEP), n->len = (uint16_t)(w * U_STEP);
+            n->key = (uint8_t)ip(s, P_KEY), n->vel = (uint8_t)ip(s, P_NVEL);
+            s->gen++;
+        }
+    } else if (i == P_NVEL && k >= 0 && w != s->n[k].vel && w >= 1 && w <= 127)
+        s->n[k].vel = (uint8_t)w, s->gen++;
+    s->p[i] = v;
+    if (i == P_AT || i == P_KEY)
+        mirror(s);
 }
 
 static void all_off(struct state *s)
@@ -376,6 +429,7 @@ static void load(void *mem, const uint8_t *buf, unsigned n)
         s->nn++;
     }
     s->gen++;
+    mirror(s);
 }
 
 static const char *label(unsigned i, float x)
@@ -397,12 +451,31 @@ static const char *label(unsigned i, float x)
     case P_LOW:
         buf[0] = 'C', buf[1] = (char)('0' + (v > 9 ? 9 : v)), buf[2] = 0;
         return buf;
+    case P_AT:                              /* bar.beat.16th (four 16ths a beat, four beats a bar) */
+        buf[0] = (char)('1' + v / 16 % 9), buf[1] = '.', buf[2] = (char)('1' + v / 4 % 4), buf[3] = '.';
+        buf[4] = (char)('1' + v % 4), buf[5] = 0;
+        return buf;
+    case P_KEY: {
+        static const char *const nm[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        const char *a = nm[v % 12];
+        unsigned k = 0;
+        while (*a)
+            buf[k++] = *a++;
+        if (v / 12 >= 1)
+            buf[k++] = (char)('0' + (v / 12 - 1) % 10);
+        else
+            buf[k++] = '-', buf[k++] = '1';
+        buf[k] = 0;
+        return buf;
+    }
+    case P_NLEN:   return v ? 0 : "-";
     }
     return 0;
 }
 
-static const uint8_t page_map[8] = { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_LOW, MOD_PAGE_NONE, MOD_PAGE_NONE, MOD_PAGE_NONE };
-static const char *const page_names[2] = { "roll", "keys" };
+static const uint8_t page_map[12] = { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_AT, P_KEY, P_NLEN, P_NVEL,
+                                      P_LOW, MOD_PAGE_NONE, MOD_PAGE_NONE, MOD_PAGE_NONE };
+static const char *const page_names[3] = { "roll", "edit", "keys" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "seq2", "ELZ_1 platform", "MIT",
@@ -411,7 +484,7 @@ const struct mod_desc module_desc = {
     0, MOD_F_REC_NOTES, clock, label, record,
     "A piano roll: notes fall onto the keys. REC records as played (length rec: the take sets it).",
     0, pos,
-    0, 2, page_map, page_names,             /* voices; pages */
+    0, 3, page_map, page_names,             /* voices; pages */
     0, 0, 0,                                /* grid */
     0,                                      /* status */
     0, 0, { 0 }, 0,                         /* cost, version, cost_m, pad */

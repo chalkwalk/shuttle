@@ -456,7 +456,7 @@ int main(int argc, char **argv)
         int y;
         rv.view = VIEW_ROLL, rv.pending = 0, rv.map = 0, rv.params = saw_p, rv.values = saw_v, rv.nparams = 4;
         rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.roll_zoom = 16, rv.roll_nkeys = 37, rv.roll_low = 36;
-        rv.roll_bar = 384, rv.roll_pos = 24, rv.roll_gen = 1, rv.roll_held = 0;
+        rv.roll_bar = 384, rv.roll_pos = 24, rv.roll_gen = 1, rv.roll_held = 0, rv.roll_cur = -1, rv.roll_from = 0;
         screen_draw_all(&rv);
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "roll");
@@ -469,6 +469,18 @@ int main(int argc, char **argv)
         y = ROLL_K - 1 - (int)((384 - 24) * (float)(ROLL_K - 1 - ROLL_T) / 384.0f);
         CHECK(fb[y * W + 2] == S_AMBER || fb[(y + 1) * W + 2] == S_AMBER, "roll: no loop line at y %d", y);
         ppm(dir, "roll");
+        {   /* the edit page, stopped: a box on D3's column round the 16th at beat 2 (its bottom edge on
+             * the 96th it starts at), the window from the loop's start */
+            int yb = ROLL_K - 1 - (int)(96 * (float)(ROLL_K - 1 - ROLL_T) / 384.0f), dx = 14 * W / 37;
+            rv.roll_pos = -1, rv.roll_cur = 96, rv.roll_cur_key = 50;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            flush_all();
+            CHECK(fb[yb * W + dx + 2] == S_TEXT && fb[(yb - 3) * W + dx] == S_TEXT, "roll: no cursor box at D3 beat 2 (%04x %04x)",
+                  fb[yb * W + dx + 2], fb[(yb - 3) * W + dx]);
+            ppm(dir, "roll_cursor");
+            rv.roll_cur = -1;
+        }
         rv.roll_pos = 200;                  /* E3 sounds now */
         for (k = 0; screen_draw(&rv) && k < 80; k++)
             ;

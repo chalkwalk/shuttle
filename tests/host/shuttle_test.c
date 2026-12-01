@@ -2922,6 +2922,28 @@ static void seq2_app_test(void)
     memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
     CHECK(rv.roll_n < n0, "seq2: BACK left %u notes", rv.roll_n);
     play_stop(), hr_run(50);
+    {   /* the edit page (item 6): the cursor on the roll, the window on it; encoder 3 up from "-"
+         * adds a note there, down to "-" takes it out */
+        unsigned at;
+        ui.focus = ST_SOURCE, pending = -2, slots[S_MIDI].param_page = 0;
+        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+        CHECK(rv.roll_cur < 0, "seq2: a cursor on the roll page");
+        slots[S_MIDI].param_page = 1;
+        hr_turn(ENC_1, 1), hr_run(30), hr_turn(ENC_1, 1), hr_run(30);
+        at = (unsigned)param_named(S_MIDI, "at", 0);
+        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+        n0 = rv.roll_n;
+        CHECK(at == 2 && rv.roll_cur == (int)at * 24 && rv.roll_cur_key == (unsigned)param_named(S_MIDI, "key", 0),
+              "seq2: the cursor: at %u, roll %d, key %u", at, rv.roll_cur, rv.roll_cur_key);
+        hr_turn(ENC_3, 1), hr_run(30);
+        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+        CHECK(rv.roll_n == n0 + 1 && param_named(S_MIDI, "note len", 0) == 1, "seq2: encoder 3 added no note (%u, len %g)",
+              rv.roll_n, param_named(S_MIDI, "note len", 0));
+        hr_turn(ENC_3, -1), hr_run(30);
+        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+        CHECK(rv.roll_n == n0, "seq2: down to - left the note (%u)", rv.roll_n);
+        slots[S_MIDI].param_page = 0;
+    }
     slots[S_MIDI].file = was, slots[S_MIDI].nvalues = 0, swap_slot(S_MIDI), hr_run(5);
 }
 static void knob_lane_test(void)
