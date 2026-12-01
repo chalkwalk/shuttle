@@ -52,6 +52,7 @@ struct state {
     uint32_t origin, end;                   /* a first take: where it began, where END closes it (0: open) */
     uint32_t on_at[128];                    /* a key held while recording: when (absolute 96ths + 1) */
     uint8_t on_vel[128];
+    uint8_t held[128];                      /* the keys down now (velocity), recording or not */
     uint32_t off_at[128];                   /* a note playing: when it ends (absolute 96ths + 1) */
 };
 
@@ -151,6 +152,8 @@ static void midi_in(void *mem, unsigned st, unsigned d1, unsigned d2)
     struct state *s = mem;
     unsigned type = st & 0xF0;
     emit(s, st, d1, d2);                    /* the keys are heard as played */
+    if (d1 < 128 && (type == 0x90 || type == 0x80))
+        s->held[d1] = type == 0x90 ? (uint8_t)d2 : 0;
     if (s->rs < MOD_RS_RECORDING || d1 > 127)
         return;
     if (type == 0x90 && d2) {
@@ -263,6 +266,14 @@ static int record(void *mem, unsigned verb)
             s->rs = MOD_RS_RECORDING;
         } else
             s->rs = MOD_RS_DUBBING;
+        {                                   /* the keys held are in it from here (the first key from
+                                             * a stop starts the take: it came before) */
+            unsigned k;
+            uint32_t at = s->rs == MOD_RS_RECORDING ? s->origin : now_u(s);
+            for (k = 0; k < 128; k++)
+                if (s->held[k])
+                    s->on_at[k] = at + 1, s->on_vel[k] = s->held[k];
+        }
         break;
     case MOD_REC_END:
         if (s->rs == MOD_RS_RECORDING) {    /* at the end of its bar */
@@ -317,7 +328,7 @@ static unsigned save(const void *mem, uint8_t *buf, unsigned max)
 {
     const struct state *s = mem;
     unsigned k, n = 4 + 6 * s->nn;
-    if (!s->nn || n > max)
+    if (n > max)                            /* (none is a block too: BACK's copy before a first take) */
         return 0;
     buf[0] = 'S', buf[1] = '2', buf[2] = S2_VER, buf[3] = (uint8_t)s->nn;
     for (k = 0; k < s->nn; k++) {

@@ -190,6 +190,39 @@ static int click_recording(void);
 static void preroll_start(void);
 static uint32_t preroll_left;               /* frames of the count-in still to go */
 
+/* seq2 on the screen (VIEW_ROLL, screen.h sc_roll): its notes, read from its block when its
+ * change count (pos 1) moves, and the playhead (pos 0) */
+static void view_roll(struct shuttle_view *v, unsigned ss)
+{
+    static struct sc_note notes[160];
+    static unsigned nn;
+    static int gen = -1;
+    static const void *mem;
+    const struct slot *sl = &slots[ss];
+    int g = sl->desc->pos ? sl->desc->pos(sl->mem, 1) : 0;
+    unsigned oct = (unsigned)param_named(ss, "octaves", 3), low = (unsigned)param_named(ss, "low", 2);
+    if (g != gen || sl->mem != mem) {
+        static uint8_t b[MOD_STATE_MAX];
+        unsigned n = sl->desc->save ? sl->desc->save(sl->mem, b, sizeof b) : 0, k;
+        nn = 0;
+        if (n >= 4 && b[0] == 'S' && b[1] == '2')
+            for (k = 0; k < b[3] && 4 + 6 * k + 6 <= n && nn < 160; k++) {
+                const uint8_t *p = b + 4 + 6 * k;
+                notes[nn].start = (uint16_t)(p[0] | p[1] << 8), notes[nn].len = (uint16_t)(p[2] | p[3] << 8);
+                notes[nn].key = p[4], notes[nn].vel = p[5], nn++;
+            }
+        gen = g, mem = sl->mem;
+    }
+    oct = oct < 1 ? 1 : oct > 3 ? 3 : oct;
+    v->roll = notes, v->roll_n = nn, v->roll_gen = (unsigned)g;
+    v->roll_len = (unsigned)param_named(ss, "length", 0) * 24, v->roll_zoom = (unsigned)param_named(ss, "zoom", 16);
+    v->roll_nkeys = 12 * oct + 1, v->roll_low = 12 * (low + 1);
+    v->roll_bar = (host_time.meter ? host_time.meter : 4) * (host_time.unit == 8 ? 48 : 96);
+    v->roll_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
+    v->roll_held = keys_vel;
+    v->view = VIEW_ROLL;
+}
+
 /* seq on the screen: its grid, its eight parameters, then the edit page's four. */
 static const struct mod_desc *seq_desc_shown;
 static unsigned seq_shown;
@@ -953,6 +986,8 @@ static int show(void)
         view_slot_pages(&v, sl);
         if (slot_is_seq(ss)) {
             view_seq(&v, sl);
+        } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "seq2")) {
+            view_roll(&v, ss);
         } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "euclid")) {
             static const char *const names[7] = { "mode", "rhy steps", "rhy beats", "rhy offset",
                                                    "pat steps", "pat beats", "pat offset" };

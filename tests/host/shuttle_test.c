@@ -2730,6 +2730,41 @@ static void lane_timer_test(void)
     CHECK(!scenes[2].lanes.tgt[1], "lane timers: a cleared track kept a state's lane");
     track_use(focus_track);
 }
+/* seq2 (docs/design/2026-12-01-seq2-design.md) in the app: REC from a stop arms, a key starts the
+ * take, REC ends it at its bar; the length is set, the notes kept, and its page is the roll with
+ * them on it; BACK takes the take back. */
+static void seq2_app_test(void)
+{
+    int was = slots[S_MIDI].file, f = find_file("seq2", MOD_MIDI);
+    unsigned i, n0;
+    struct shuttle_view rv;
+    if (ui.running)
+        play_stop(), hr_run(50);
+    track_use(focus_track = 0), set_paged = 0;
+    CHECK(f >= 0, "seq2: not on the disk");
+    slots[S_MIDI].file = f, slots[S_MIDI].nvalues = 0, swap_slot(S_MIDI), hr_run(5);
+    CHECK(slots[S_MIDI].mem && !strcmp(slots[S_MIDI].desc->name, "seq2") && rec_k(0) == S_MIDI, "seq2: not loaded (%d)", rec_k(0));
+    mix[X_GRID] = 0;
+    hr_press(B_REC), hr_run(5);
+    CHECK(rec_state(0) == MOD_RS_ARMED, "seq2: REC from a stop not armed (%u)", rec_state(0));
+    for (i = 0; i < 3; i++)                 /* three notes, the first starts it */
+        hr_key_down(white_key(7 + 2 * i)), hr_run(60), hr_key_up(white_key(7 + 2 * i)), hr_run(60);
+    CHECK(ui.running && rec_state(0) == MOD_RS_RECORDING, "seq2: a key didn't start the take (%u, %u)", ui.running, rec_state(0));
+    hr_press(B_REC), hr_run(5);
+    for (i = 0; i < 4000 && rec_state(0) != MOD_RS_IDLE; i++)
+        hr_run(1);
+    CHECK(rec_state(0) == MOD_RS_IDLE && param_named(S_MIDI, "length", 0) >= 16, "seq2: the take didn't close (%u, length %g)",
+          rec_state(0), param_named(S_MIDI, "length", 0));
+    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+    CHECK(rv.view == VIEW_ROLL && rv.roll_n == 3 && rv.roll_len == 24 * (unsigned)param_named(S_MIDI, "length", 0)
+          && rv.roll_nkeys == 37, "seq2: the roll has %u notes, a loop of %u", rv.roll_n, rv.roll_len);
+    n0 = rv.roll_n;
+    hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(5);   /* BACK */
+    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+    CHECK(rv.roll_n < n0, "seq2: BACK left %u notes", rv.roll_n);
+    play_stop(), hr_run(50);
+    slots[S_MIDI].file = was, slots[S_MIDI].nvalues = 0, swap_slot(S_MIDI), hr_run(5);
+}
 static void knob_lane_test(void)
 {
     unsigned a, c, i, n;
@@ -9532,6 +9567,7 @@ int main(int argc, char **argv)
     scene_mix_test();
     lane_scale_test();
     knob_lane_test();
+    seq2_app_test();
     lane_timer_test();
     level_push_test();
     cut_save_test();

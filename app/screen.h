@@ -48,7 +48,8 @@ static unsigned sc_pal;                     /* 1: the background view's, as last
 #define S_BAR_OVER      SC(200, 16, 16)
 
 enum { VIEW_EMPTY, VIEW_EUCLID, VIEW_KEYS, VIEW_FX, VIEW_MIX, VIEW_SEQ, VIEW_SETUP, VIEW_GRID, VIEW_MASTER, VIEW_LIST, VIEW_SOURCE,
-       VIEW_LANES, VIEW_SONGS, VIEW_MOVES };
+       VIEW_LANES, VIEW_SONGS, VIEW_MOVES, VIEW_ROLL };
+struct sc_note { uint16_t start, len; uint8_t key, vel; };   /* VIEW_ROLL: a note of seq2's (96ths) */
 #define SC_XM           0xFE                /* VIEW_LIST: the "lanes" line (no value of its own) */
 
 struct track_col {                          /* a column of the track scope's screen */
@@ -127,6 +128,12 @@ struct shuttle_view {
     int view;
     float euclid[7];                        /* mode, rhy steps, beats, offset, pat steps, beats, offset */
     int euclid_pos[2];                      /* the rhythm's step and the pattern's, -1 none */
+    const struct sc_note *roll;             /* VIEW_ROLL (seq2): its notes, */
+    unsigned roll_n, roll_len, roll_zoom;   /* how many, the loop (96ths; 0 empty), the steps shown, */
+    unsigned roll_nkeys, roll_low, roll_bar;    /* the keys shown and the lowest, a bar (96ths), */
+    unsigned roll_gen;                      /* the notes' change count, */
+    int roll_pos;                           /* the playhead (96ths into the loop, -1 stopped), */
+    const uint8_t *roll_held;               /* the keys held (velocity a key, 128) */
     const uint8_t *mv_v[4];                 /* VIEW_MOVES (the knob moves, app/lanes.h): each lane's points, */
     const char *mv_names[4];                /* its knob's name; */
     unsigned mv_n, mv_npts, mv_sel;         /* how many (also on VIEW_LIST's line), points a loop, the one picked; */
@@ -771,6 +778,11 @@ static int sc_stage(const struct shuttle_view *v)
     static int part;                        /* the next part, 0 when it is drawn */
     char sig[160], s[40];
     unsigned i, np = view_pages(v);
+    if (v->view == VIEW_ROLL && !v->pending) {  /* seq2's roll has the header's room too (sc_roll) */
+        if (strcmp(sc_sig[2], "roll"))
+            strcpy(sc_sig[2], "roll"), sc_sig[5][0] = 0, sc_sig[11][0] = 0, part = 0;
+        return 0;
+    }
     snprintf(sig, sizeof sig, "%u|%s|%s|%s|%d|%d|%s|%x|%.24s|", v->focus, v->stage_label ? v->stage_label : "",
              v->mod_name ? v->mod_name : "", v->licence ? v->licence : "",
              v->view, np > 1 ? (int)v->page : -1,
@@ -908,6 +920,130 @@ static void sc_dots(const struct shuttle_view *v)
 }
 
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
+/* seq2's page (VIEW_ROLL, docs/design/2026-12-01-seq2-design.md): from under the chain to the
+ * status line, a roll with time downward and the playhead at its foot, then the keys. The notes
+ * fall onto the keys and light them as they sound; the loop's start is an amber line, bars dim,
+ * beats dotted. Drawn a band of 16 rows a call, all from the position the first band had. */
+#define ROLL_T          58                  /* the roll's top (the header's) */
+#define ROLL_K          182                 /* the keys' top: the playhead */
+#define ROLL_B          199                 /* under the keys */
+#define S_ROLL_BLK      SC(22, 25, 33)      /* a black key's column in the roll */
+#define S_KEY_W         SC(206, 210, 218)
+#define S_KEY_B         SC(78, 86, 104)
+static int roll_black(unsigned n) { return (0x54Au >> (n % 12)) & 1; }     /* C# D# F# G# A# */
+static int roll_sounds(const struct shuttle_view *v, const struct sc_note *n, int pos)
+{
+    uint32_t L = v->roll_len, p;
+    if (pos < 0 || !L)
+        return 0;
+    p = ((uint32_t)pos + L - n->start % L) % L;
+    return p < n->len;
+}
+static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
+{
+    unsigned nk = v->roll_nkeys ? v->roll_nkeys : 37, k, i;
+    int L = (int)v->roll_len, win = (int)(v->roll_zoom ? v->roll_zoom : 16) * 24, c, cmax;
+    float pp = (float)(ROLL_K - 1 - ROLL_T) / (float)win;       /* px a 96th */
+    int now = pos < 0 ? 0 : pos;
+#define RX(k)           ((int)((k) * W / nk))
+#define RY(t)           (ROLL_K - 1 - (int)(((t) - now) * pp))
+    for (k = 0; k < nk; k++) {              /* the columns, and under ROLL_K the keys */
+        unsigned n = v->roll_low + k, lit = 0;
+        int x = RX(k), w = RX(k + 1) - x;
+        if (y0 < ROLL_K)
+            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_black(n) ? S_ROLL_BLK : S_BG);
+        if (y1 > ROLL_K) {
+            for (i = 0; i < v->roll_n && !lit; i++)
+                lit = v->roll[i].key == n && roll_sounds(v, &v->roll[i], pos) ? 1 : 0;
+            if (!lit && v->roll_held && n < 128 && v->roll_held[n])
+                lit = 2;
+            {
+                int ky = y0 > ROLL_K ? y0 : ROLL_K, kh = y1 - ky, kb = ROLL_K + 10;   /* a black key's foot */
+                uint16_t ink = lit == 1 ? S_AMBER : lit == 2 ? S_CYAN : roll_black(n) ? S_KEY_B : S_KEY_W;
+                fb_rect(x, ky, w, kh, S_BG);
+                fb_rect(x, ky, w - 1, kh - (y1 >= ROLL_B ? 1 : 0), ink);
+                if (roll_black(n) && !lit && y1 > kb)   /* under it, the white keys' (shorter, as on a piano) */
+                    fb_rect(x, ky > kb ? ky : kb, w - 1, y1 - (ky > kb ? ky : kb) - (y1 >= ROLL_B ? 1 : 0), S_KEY_W);
+            }
+        }
+    }
+    if (y0 >= ROLL_K)
+        return;
+    if (!L) {                               /* empty: what to do */
+        if (y0 == ROLL_T + 32)              /* (inside one band: the next clears its own rows) */
+            fb_text(8, y0, pos >= 0 ? "recording: the take sets it" : "REC records a take", S_MUTED, FB_CLEAR, 1);
+        return;
+    }
+    cmax = win / L + 2;
+    for (c = -1; c <= cmax; c++) {          /* each pass in sight: its beats, bars, notes, start line */
+        int base = c * L, t, y;
+        for (t = 0; t < L; t += 96) {       /* beats dotted, bars a line (the loop's start: amber, after) */
+            int x;
+            y = RY(base + t);
+            if (y < y0 || y >= y1 || y < ROLL_T || t == 0)
+                continue;
+            if (v->roll_bar && t % (int)v->roll_bar == 0)
+                fb_rect(0, y, W, 1, S_DIM);
+            else
+                for (x = 0; x < W; x += 4)
+                    fb_rect(x, y, 1, 1, S_DIM);
+        }
+        for (i = 0; i < v->roll_n; i++) {   /* the notes: a bar each, as long as it lasts */
+            const struct sc_note *n = &v->roll[i];
+            int t0 = base + n->start % L, t1 = t0 + n->len, ya, yb;
+            if (n->key < v->roll_low || n->key >= v->roll_low + nk || t1 <= now || t0 > now + win)
+                continue;
+            ya = RY(t1) + 1, yb = RY(t0);   /* (top, bottom: inclusive) */
+            ya = ya < ROLL_T ? ROLL_T : ya, yb = yb > ROLL_K - 1 ? ROLL_K - 1 : yb;
+            ya = ya < y0 ? y0 : ya, yb = yb >= y1 ? y1 - 1 : yb;
+            if (ya > yb)
+                continue;
+            k = n->key - v->roll_low;
+            fb_rect(RX(k) + 1, ya, RX(k + 1) - RX(k) - 2 > 0 ? RX(k + 1) - RX(k) - 2 : 1, yb - ya + 1,
+                    t0 <= now ? S_AMBER : S_CYAN);
+        }
+        y = RY(base);                       /* the loop's start: the line between passes */
+        if (y >= y0 - 1 && y < y1 && y >= ROLL_T)
+            fb_rect(0, y < y0 ? y0 : y, W, y < y0 || y + 1 >= y1 ? 1 : 2, S_AMBER);
+    }
+#undef RX
+#undef RY
+}
+static int sc_roll(const struct shuttle_view *v)
+{
+    static int band = -1, fpos, whole;
+    static uint32_t at;
+    char sig[64];
+    int y0, y1;
+    sc_sig[5][0] = 0;                       /* (the body again when the roll goes) */
+    if (band < 0) {
+        whole = !sc_sig[11][0];             /* come to it: under the keys too, and OUT again */
+        int win = (int)(v->roll_zoom ? v->roll_zoom : 16) * 24, px;
+        unsigned i, held = 0;
+        px = v->roll_pos < 0 ? -1 : (int)((float)v->roll_pos * (float)(ROLL_K - 1 - ROLL_T) / (float)win);
+        for (i = 0; v->roll_held && i < 128; i++)
+            held = held * 31 + (v->roll_held[i] ? i + 1 : 0);
+        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%x", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
+                 v->roll_low, v->roll_bar, v->roll_gen, held);
+        if (!strcmp(sc_sig[11], sig))
+            return 0;
+        if (sc_sig[11][0] && sc_too_soon(at, v->cpu, 60, 250))
+            return 0;
+        snprintf(sc_sig[11], sizeof sc_sig[11], "%s", sig);
+        band = 0, fpos = v->roll_pos, at = FB_CYCLES();
+    }
+    if (!sc_more(SC_BODY_STRIP))
+        return 0;
+    y0 = ROLL_T + 16 * band, y1 = y0 + 16 > ROLL_B ? ROLL_B : y0 + 16;
+    roll_band(v, fpos, y0, y1);
+    if (y1 >= ROLL_B && whole) {
+        fb_rect(0, ROLL_B, W, 236 - ROLL_B, S_BG);
+        sc_sig[3][0] = sc_sig[4][0] = 0, whole = 0;
+    }
+    band = y1 >= ROLL_B ? -1 : band + 1;
+    return 1;
+}
+
 static int sc_body(const struct shuttle_view *v)
 {
     char s[40];
@@ -918,6 +1054,8 @@ static int sc_body(const struct shuttle_view *v)
     static unsigned wrap_line, wrap_at;     /* what a module does: a line a call, the same way */
     static int ring2;                       /* euclid's pattern ring still to draw */
     static int lane_next;                   /* lanes: the next row to draw, 0 none */
+    if (v->view == VIEW_ROLL && !v->pending)
+        return sc_roll(v);
     if (sc_sig[5][0] && lane_next) {
         if (v->view != VIEW_LANES || v->pending) {
             lane_next = 0;

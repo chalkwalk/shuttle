@@ -445,6 +445,53 @@ int main(int argc, char **argv)
         flush_all();
     }
 
+    {                                       /* seq2's roll (VIEW_ROLL): C3 for a beat from the loop's start
+                                             * sounds (its key amber, its bar down to the keys), E3 on beat 3
+                                             * falls toward them (cyan, higher up); the loop's start line
+                                             * amber; the keys drawn; a later playhead ends as a fresh screen */
+        static const struct sc_note nts[2] = { { 0, 96, 48, 100 }, { 192, 48, 52, 100 } };
+        static uint16_t inc[W * H];
+        struct shuttle_view rv = v;
+        unsigned k, cx = 12 * W / 37 + 3, ex = 16 * W / 37 + 3, cyan = 0;
+        int y;
+        rv.view = VIEW_ROLL, rv.pending = 0, rv.map = 0, rv.params = saw_p, rv.values = saw_v, rv.nparams = 4;
+        rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.roll_zoom = 16, rv.roll_nkeys = 37, rv.roll_low = 36;
+        rv.roll_bar = 384, rv.roll_pos = 24, rv.roll_gen = 1, rv.roll_held = 0;
+        screen_draw_all(&rv);
+        flush_all();
+        CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "roll");
+        CHECK(fb[(ROLL_K + 6) * W + cx] == S_AMBER, "roll: C3's key not lit (%04x)", fb[(ROLL_K + 6) * W + cx]);
+        CHECK(fb[(ROLL_K - 2) * W + cx] == S_AMBER, "roll: C3's bar not down to the keys");
+        CHECK(fb[(ROLL_K + 6) * W + ex] == S_KEY_W, "roll: E3's key lit before it sounds (%04x)", fb[(ROLL_K + 6) * W + ex]);
+        for (y = ROLL_T; y < ROLL_K; y++)
+            cyan += fb[y * W + ex] == S_CYAN;
+        CHECK(cyan > 10, "roll: E3 not falling (%u px)", cyan);
+        y = ROLL_K - 1 - (int)((384 - 24) * (float)(ROLL_K - 1 - ROLL_T) / 384.0f);
+        CHECK(fb[y * W + 2] == S_AMBER || fb[(y + 1) * W + 2] == S_AMBER, "roll: no loop line at y %d", y);
+        ppm(dir, "roll");
+        rv.roll_pos = 200;                  /* E3 sounds now */
+        for (k = 0; screen_draw(&rv) && k < 80; k++)
+            ;
+        flush_all();
+        CHECK(fb[(ROLL_K + 6) * W + ex] == S_AMBER, "roll: E3's key not lit as it sounds");
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&rv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        if (k) {
+            int x0 = W, x1 = -1, y0 = H, y1 = -1;
+            for (i = 0; i < W * H; i++)
+                if (inc[i] != fb[i]) {
+                    int xx = (int)(i % W), yy = (int)(i / W);
+                    x0 = xx < x0 ? xx : x0, x1 = xx > x1 ? xx : x1, y0 = yy < y0 ? yy : y0, y1 = yy > y1 ? yy : y1;
+                }
+            printf("roll diff box x %d-%d y %d-%d\n", x0, x1, y0, y1);
+        }
+        CHECK(k == 0, "roll: a later playhead left %u px unlike a fresh screen", k);
+        flush_all();
+    }
+
     {                                       /* seq's grid: a row a call, the playing step moving */
         static float st[64];
         struct shuttle_view sv = v;
