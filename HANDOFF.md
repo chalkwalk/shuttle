@@ -39,6 +39,26 @@ All host tests ALL PASS (74). On the unit (installed): SHUTTLE.APP from d904977,
 - **For the owner to pick:** docs/design/2026-12-01-set-flow-design.md: the set by TRACKS + OK,
   safer saving, TRACKS held vs latched (six questions). 28bc1a8.
 
+## Morning 2026-12-01 (autonomous to 14:00, same branch; .autonomy/PLAN.md has the log)
+
+All eight items the owner approved are done. Host tests ALL PASS (74). Installed on the unit:
+SHUTTLE.APP from 60eeb37, SEQ.MOD, SEQ2.MOD. In the order they were done:
+- **Saving**: hold KEEP 0.4 s alone saves (a tap hints); the old file kept as .BAK, BACK right
+  after a save puts it back.
+- **VOICE landing**: power-on, song load and new song land on VOICE; the track-switch page rule.
+- **TRACKS**: the buttons always pick; latched, the black keys are the grid; double tap latches;
+  TRACKS + OK goes in or out of the set. 58b954a.
+- **Power-off question** (5 s; hold KEEP saves) and low battery. 99790ce. **The owner should try
+  it**: the power button once, with unsaved changes.
+- **seq step rates**: dotted and triplet steps. 4fb10bb.
+- **seq2**: editing on the page, the wipe, scale lanes, KEEP + REC. Hardware scroll set aside
+  (the roll measured at 5-6 % of the CPU against VOICE's 2 %).
+- **Half select**: TRACKS + a track tapped twice: the white keys play the scale, the black keys
+  stay the grid, C major when there is no key; MIX `keys` sets the default. 8f0d9e0.
+- **REC**: REC is record on/off; **NO then REC** flips a global replace/dub (`R`/`D` on the top
+  line, not saved); NO + REC no longer clears (hold NO through a dub instead); a first take left
+  running counts its last bar down in amber and stops at the most. ac876db, f906ba8, 60eeb37.
+
 ## The owner's findings at the unit (2026-11-30), in work
 
 Done on branch feedback-2026-11-30 (host tests ALL PASS; not yet installed): the drone the governor
