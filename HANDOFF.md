@@ -166,6 +166,16 @@ For the owner (design):
 
 ## Next
 
+- (2026-11-30, evening, b493a10, installed) The estimate fixed: a dipping table row wrapped to 2^31
+  at 3 voices (every drone song yellow); drones learn their real cost when unmuted; drone is one
+  voice (MOD_F_ONE_VOICE; MIX shows "one"). Title: white text, brighter warm colours, the right side
+  no longer painted over. On the unit, five drones with choir/breath/stack up: estimate 87.5 %, CPU
+  78 %, no lates, the panel fine. **Open: the panel starves above about 85 %.** The owner's five
+  drones at 88 % had a 10.8 s panel pass (row 15 ui max) and no governor cut; with two more inserts
+  at 95-96 % the lab rows froze and a screenshot took 5 s. The governor acts on late blocks and
+  a starved panel (why 3); find why the panel starving didn't trigger it, and whether to cut at a
+  measured CPU (the owner: UI noticeably slow from about 75 %).
+
 0. The owner's playtest on the patched compiler (making Iron Comet, 2026-11-30): all seemed okay,
    seq's sub-steps helped a lot, "feeling better all around". The compiler left as it is for now,
    to be reviewed again later (the owner). When it is: the shared toolchain rebuilt with gcc-sms.patch (as on
