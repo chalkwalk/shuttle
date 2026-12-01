@@ -131,6 +131,14 @@ ifneq ($(shell $(GCC6X) -msms -E -x c /dev/null 2>/dev/null && echo y),)
 GMOD_CFLAGS += -msms
 GMOD_OPT_acid += -mno-pre-latency
 GMOD_OPT_chorus += -mno-pre-latency
+# Register moves in pipelined loops (stock GCC's flag, off by default: without it a value used
+# late in an iteration holds the next one back): surf -17 %, organism -13 %, wind -8 %,
+# resonator -7 %, modal -5 %. Not for weather (+5 %) and rain (+1 %) with this toolchain; with the
+# latch patch (work/gcc, next) they gain 1 and 5 %, and drone (+4 %) and fm2 (+2 %) lose.
+# Unit, 2026-11-30, bit-identical.
+GMOD_CFLAGS += -fmodulo-sched-allow-regmoves
+GMOD_OPT_weather += -fno-modulo-sched-allow-regmoves
+GMOD_OPT_rain += -fno-modulo-sched-allow-regmoves
 endif
 # tools/sweep.py builds them elsewhere with flags of its own, last so they win
 GMOD ?= work/modules
