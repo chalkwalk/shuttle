@@ -512,6 +512,49 @@ int main(int argc, char **argv)
             flush_all();
             CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == S_ROLL_BLK, "roll: no scale: the piano's lanes");
         }
+        {   /* recording (the owner, 2026-12-01: know it's happening, see the bars go by, the keys flash
+             * as you play): a key held lights at once (the keys alone, not the roll's full redraw); the
+             * playhead red while a take records; a first take (no loop yet) runs upward from the keys:
+             * what you played rising, a held key's note growing from it, the bars, `REC bar N` in red */
+            static uint8_t held[128];
+            static int down[128];
+            static const struct sc_note ft[1] = { { 100, 50, 60, 100 } };
+            float pp = (float)(ROLL_K - 1 - ROLL_T) / 384.0f;
+            unsigned gx = 24 * W / 37 + 3, hx = 28 * W / 37 + 3, red = 0;
+            int x;
+            rv.roll_pos = -1;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            held[52] = 100, rv.roll_held = held;
+            for (k = 0; k < 3 && fb[(ROLL_K + 6) * W + ex] != S_CYAN; k++)
+                screen_draw(&rv);
+            CHECK(fb[(ROLL_K + 6) * W + ex] == S_CYAN, "roll: E3 held not lit at once (%04x after %u)", fb[(ROLL_K + 6) * W + ex], k);
+            held[52] = 0;
+            rv.rec = 3, rv.roll_pos = 24;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            CHECK(fb[(ROLL_K - 1) * W + 2] == S_RED, "roll: the playhead not red dubbing (%04x)", fb[(ROLL_K - 1) * W + 2]);
+            for (k = 0; k < 128; k++)
+                down[k] = -1;
+            held[64] = 90, down[64] = 250;
+            rv.roll = ft, rv.roll_n = 1, rv.roll_len = 0, rv.roll_pos = 300, rv.rec = 2, rv.roll_down = down, rv.roll_bar = 192;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            flush_all();
+            ppm(dir, "roll_first_take");
+            CHECK(fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx] == S_AMBER, "first take: the note played not risen (%04x)",
+                  fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx]);
+            CHECK(fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx] == S_CYAN, "first take: the held note not growing (%04x)",
+                  fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx]);
+            CHECK(fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1] == S_DIM, "first take: no bar line (%04x)",
+                  fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1]);
+            for (y = ROLL_T; y < ROLL_T + 12; y++)
+                for (x = 4; x < 100; x++)
+                    red += fb[y * W + x] == S_RED;
+            CHECK(red > 10, "first take: no REC bar label (%u px)", red);
+            held[64] = 0, rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.rec = 0, rv.roll_down = 0, rv.roll_bar = 384;
+            rv.roll_held = 0;
+        }
         rv.roll_pos = 200;                  /* E3 sounds now */
         for (k = 0; screen_draw(&rv) && k < 80; k++)
             ;

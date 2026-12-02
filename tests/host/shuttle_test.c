@@ -2963,13 +2963,21 @@ static void seq2_app_test(void)
     for (i = 0; i < 3; i++)                 /* three notes, the first starts it */
         hr_key_down(white_key(7 + 2 * i)), hr_run(60), hr_key_up(white_key(7 + 2 * i)), hr_run(60);
     CHECK(ui.running && rec_state(0) == MOD_RS_RECORDING, "seq2: a key didn't start the take (%u, %u)", ui.running, rec_state(0));
+    hr_key_down(white_key(14)), hr_run(30);
+    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+    {   /* (the roll in a first take: the held key's note from where it went down) */
+        unsigned kn = UI_LOWEST + 12 * ui.octave + 24;
+        CHECK(rv.roll_down && rv.roll_down[kn] >= 0 && rv.roll_down[kn] <= rv.roll_pos, "seq2: a held key's start not kept for the roll (%d, pos %d)",
+              rv.roll_down ? rv.roll_down[kn] : -2, rv.roll_pos);
+    }
+    hr_key_up(white_key(14)), hr_run(5);
     hr_press(B_REC), hr_run(5);
     for (i = 0; i < 4000 && rec_state(0) != MOD_RS_IDLE; i++)
         hr_run(1);
     CHECK(rec_state(0) == MOD_RS_IDLE && param_named(S_MIDI, "length", 0) >= 16, "seq2: the take didn't close (%u, length %g)",
           rec_state(0), param_named(S_MIDI, "length", 0));
     memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-    CHECK(rv.view == VIEW_ROLL && rv.roll_n == 3 && rv.roll_len == 24 * (unsigned)param_named(S_MIDI, "length", 0)
+    CHECK(rv.view == VIEW_ROLL && rv.roll_n == 4 && rv.roll_len == 24 * (unsigned)param_named(S_MIDI, "length", 0)
           && rv.roll_nkeys == 37, "seq2: the roll has %u notes, a loop of %u", rv.roll_n, rv.roll_len);
     CHECK(rec_mark(0) == 'D', "REC's mark after a take in dub: %c", rec_mark(0));
     rec_replace = 1;

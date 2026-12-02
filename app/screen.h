@@ -134,6 +134,7 @@ struct shuttle_view {
     unsigned roll_gen;                      /* the notes' change count, */
     int roll_pos;                           /* the playhead (96ths into the loop, -1 stopped), */
     const uint8_t *roll_held;               /* the keys held (velocity a key, 128) */
+    const int *roll_down;                   /* a first take: where each held key went down (its pos; -1 up), or 0 */
     int roll_cur;                           /* the edit page's cursor: its 16th's start (96ths; -1 none), */
     unsigned roll_cur_key, roll_from;       /* its key, and where the window starts when stopped (96ths) */
     unsigned roll_scale;                    /* the song's scale: bit n pitch class n (0: the piano's) */
@@ -955,6 +956,70 @@ static int roll_sounds(const struct shuttle_view *v, const struct sc_note *n, in
     p = ((uint32_t)pos + L - n->start % L) % L;
     return p < n->len;
 }
+/* While a take records (the owner, 2026-12-01: know it's happening), the playhead over the keys red */
+static void roll_rec_line(const struct shuttle_view *v, int y0, int y1)
+{
+    int a = ROLL_K - 2 > y0 ? ROLL_K - 2 : y0, b = ROLL_K < y1 ? ROLL_K : y1;
+    if (v->rec >= 2 && a < b)
+        fb_rect(0, a, W, b - a, S_RED);
+}
+
+/* A first take has no loop to fall from, so its time runs upward (the owner, 2026-12-01: see the
+ * bars go by): what was played rises from the keys, a held key's note grows from it, the bars and
+ * beats rise with them (the take's start amber), and `REC bar N` in red at the top. */
+static void roll_rising(const struct shuttle_view *v, int now, int y0, int y1, unsigned nk, int win, float pp)
+{
+    int t, ya, yb, bar = v->roll_bar ? (int)v->roll_bar : 384;
+    unsigned i, k;
+#define RXU(k)          ((int)((k) * W / nk))
+#define RU(t)           (ROLL_K - 1 - (int)((now - (t)) * pp))
+    for (t = (now - win > 0 ? now - win : 0) / 96 * 96; t <= now; t += 96) {
+        int y = RU(t), x;
+        if (y < y0 || y >= y1 || y < ROLL_T)
+            continue;
+        if (t == 0)
+            fb_rect(0, y, W, 1, S_AMBER);
+        else if (t % bar == 0)
+            fb_rect(0, y, W, 1, S_DIM);
+        else
+            for (x = 0; x < W; x += 4)
+                fb_rect(x, y, 1, 1, S_DIM);
+    }
+    for (i = 0; i <= v->roll_n; i++) {      /* the notes kept, then (i == roll_n) the keys held */
+        for (k = 0; k < nk; k++) {
+            unsigned n = v->roll_low + k;
+            int t0, t1;
+            uint16_t ink;
+            if (i < v->roll_n) {
+                if (k || v->roll[i].key < v->roll_low || v->roll[i].key >= v->roll_low + nk)
+                    continue;
+                n = v->roll[i].key, t0 = v->roll[i].start, t1 = t0 + v->roll[i].len, ink = S_AMBER;
+            } else {
+                if (!v->roll_down || !v->roll_held || n >= 128 || !v->roll_held[n] || v->roll_down[n] < 0)
+                    continue;
+                t0 = v->roll_down[n], t1 = now, ink = S_CYAN;
+            }
+            if (t1 < now - win || t0 > now)
+                continue;
+            ya = RU(t0), yb = RU(t1);       /* (older is higher) */
+            ya = ya < ROLL_T ? ROLL_T : ya, yb = yb > ROLL_K - 1 ? ROLL_K - 1 : yb;
+            ya = ya < y0 ? y0 : ya, yb = yb >= y1 ? y1 - 1 : yb;
+            if (ya <= yb) {
+                unsigned c = n - v->roll_low;
+                int w = RXU(c + 1) - RXU(c) - 2;
+                fb_rect(RXU(c) + 1, ya, w > 0 ? w : 1, yb - ya + 1, ink);
+            }
+        }
+    }
+    if (y0 <= ROLL_T + 2 && y1 >= ROLL_T + 12) {
+        char l[20];
+        snprintf(l, sizeof l, "REC bar %d", now / bar + 1);
+        fb_text(8, ROLL_T + 2, l, S_RED, FB_CLEAR, 1);
+    }
+#undef RXU
+#undef RU
+}
+
 static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
 {
     unsigned nk = v->roll_nkeys ? v->roll_nkeys : 37, k, i;
@@ -985,9 +1050,12 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
     }
     if (y0 >= ROLL_K)
         return;
-    if (!L) {                               /* empty: what to do */
-        if (y0 == ROLL_T + 32)              /* (inside one band: the next clears its own rows) */
-            fb_text(8, y0, pos >= 0 ? "recording: the take sets it" : "REC records a take", S_MUTED, FB_CLEAR, 1);
+    if (!L) {                               /* empty: what to do, or a first take rising */
+        if (pos >= 0 && v->rec >= 2)
+            roll_rising(v, pos, y0, y1, nk, win, pp);
+        else if (y0 == ROLL_T + 32)         /* (inside one band: the next clears its own rows) */
+            fb_text(8, y0, "REC records a take", S_MUTED, FB_CLEAR, 1);
+        roll_rec_line(v, y0, y1);
         return;
     }
     cmax = win / L + 2;
@@ -1033,31 +1101,42 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
         if (y >= y0 - 1 && y < y1 && y >= ROLL_T)
             fb_rect(0, y < y0 ? y0 : y, W, y < y0 || y + 1 >= y1 ? 1 : 2, S_AMBER);
     }
+    roll_rec_line(v, y0, y1);
 #undef RX
 #undef RY
 }
 static int sc_roll(const struct shuttle_view *v)
 {
     static int band = -1, fpos, whole;
+    static unsigned held_was;
     static uint32_t at;
     char sig[96];
     int y0, y1;
+    unsigned i, held = 0;
     sc_sig[5][0] = 0;                       /* (the body again when the roll goes) */
+    for (i = 0; v->roll_held && i < 128; i++)
+        held = held * 31 + (v->roll_held[i] ? i + 1 : 0);
+    if (held != held_was && sc_sig[11][0]) {    /* a key played: the keys alone, at once (the owner,
+                                             * 2026-12-01: the whole roll waited up to a quarter second
+                                             * and a short note never lit) */
+        if (!sc_more(SC_BODY_STRIP))
+            return 0;
+        held_was = held;
+        roll_band(v, v->roll_pos, ROLL_K, ROLL_B);
+        return 1;
+    }
     if (band < 0) {
         whole = !sc_sig[11][0];             /* come to it: under the keys too, and OUT again */
         int win = (int)(v->roll_zoom ? v->roll_zoom : 16) * 24, px;
-        unsigned i, held = 0;
         px = v->roll_pos < 0 ? -1 : (int)((float)v->roll_pos * (float)(ROLL_K - 1 - ROLL_T) / (float)win);
-        for (i = 0; v->roll_held && i < 128; i++)
-            held = held * 31 + (v->roll_held[i] ? i + 1 : 0);
-        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%x|%d|%u|%u|%x", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
-                 v->roll_low, v->roll_bar, v->roll_gen, held, v->roll_cur, v->roll_cur_key, v->roll_from, v->roll_scale);
+        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%u|%d|%u|%u|%x", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
+                 v->roll_low, v->roll_bar, v->roll_gen, v->rec, v->roll_cur, v->roll_cur_key, v->roll_from, v->roll_scale);
         if (!strcmp(sc_sig[11], sig))
             return 0;
         if (sc_sig[11][0] && sc_too_soon(at, v->cpu, 60, 250))
             return 0;
         snprintf(sc_sig[11], sizeof sc_sig[11], "%s", sig);
-        band = 0, fpos = v->roll_pos, at = FB_CYCLES();
+        band = 0, fpos = v->roll_pos, at = FB_CYCLES(), held_was = held;
     }
     if (!sc_more(SC_BODY_STRIP))
         return 0;

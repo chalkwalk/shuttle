@@ -223,6 +223,19 @@ static void view_roll(struct shuttle_view *v, unsigned ss)
     v->roll_bar = (host_time.meter ? host_time.meter : 4) * (host_time.unit == 8 ? 48 : 96);
     v->roll_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
     v->roll_held = keys_vel;
+    {   /* a first take: where each held key went down, so its note grows on the roll as it's held */
+        static int down[128], init;
+        unsigned n;
+        int first = v->roll_pos >= 0 && (rec_state(focus_track) & 0xFFu) == MOD_RS_RECORDING;
+        for (n = 0; !init && n < 128; n++)
+            down[n] = -1;
+        for (n = 0, init = 1; n < 128; n++)
+            if (!first || !keys_vel[n])
+                down[n] = -1;
+            else if (down[n] < 0)
+                down[n] = v->roll_pos;
+        v->roll_down = first ? down : 0;
+    }
     v->roll_cur = -1, v->roll_cur_key = 0, v->roll_from = 0;
     {                                       /* the song's scale as heard (key_land's, half select's) */
         unsigned i;
