@@ -469,7 +469,7 @@ def bottom_r3(f, s, y, o):
 V2R3 = dict(V2R2, strip=None, strip_h=10)
 # round 3's verdicts: the meters strip at the top (7 px) with the focus plain; the bottom's
 # tracks become M, mutes only (what the black keys do there); new top bar; chips kept
-V2R4 = dict(V2R3, strip="meter2", strip_h=7, mutes_only=True, knobs=50, tight_knobs=True)
+V2R4 = dict(V2R3, strip="meter2", strip_h=7, mutes_only=True, knobs=50, tight_knobs=True, sides="caps")
 
 
 def round3(out):
