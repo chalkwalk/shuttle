@@ -70,3 +70,20 @@ and the principles and goals open to review. Mocks: `tools/uimock.py`, rounds in
 - Also in the ABI: live outputs for the strip's meters; a short status word per module; short
   and long parameter names.
 - The north star and GOALS, reviewed with the owner.
+
+## Goals, as the owner restated them (2026-12-02)
+
+- An all-round groovebox for three kinds of set, all goals: **prepared** (a set list, saved
+  songs; mostly scenes, mutes, maybe effects, practised), **semi-improvised** (saved songs, set
+  list or not; more live playing, editing sequences, into the song's parts), **improvised** (a
+  new song, or a **template**: tracks and sounds set, no musical content).
+- Very usable standalone and with an external keyboard; **velocity always counts**.
+- Lowered and reordered: an external keyboard as controller, then sequencing external gear,
+  then driven multitimbrally by an external sequencer, then MPE input.
+- Non-goal: MIDI-only tracks 6-10 (it complicates things).
+- Templates (my proposal, not yet confirmed): any saved song started from with its chains and
+  sounds, its phrases, loops, states and scenes emptied; no new file format.
+- Velocity from the panel's keys: a fixed velocity you set (the owner's pick; today it is 100,
+  fixed); variation from MIDI processors: `accent` already is the "velocity from the music"
+  processor (metre, phrase, human, runs, hands, chord, swell), never play-tested; `metric` and
+  `vary` also shape velocity.
