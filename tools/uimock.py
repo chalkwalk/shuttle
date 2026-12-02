@@ -99,7 +99,7 @@ class Frame:
 SCENE = dict(song="CyPh", dirty=True, setpos="3/8", nxt="FaWi", bpm="120.0", pos="12.3", run=True,
              bat="B3", octave="+1/0", track=2, rec="dub", rec_big=True,
              chain=["seq2", "fm", "delay", "reverb", "mix"], focus=1, stage="VOICE", module="fm",
-             licence="MIT", page="env", pages=3, page_no=1,
+             licence="MIT", page="env", pages=3, page_no=1, page_names=["osc", "env", "mod"],
              knobs=[("attack", "12", "ms", .2), ("decay", "340", "ms", .55), ("sustain", "70", "%", .7), ("release", "1.2", "s", .45)],
              status="T2 DUBBING | REC: end", key="C Ion", half=True,
              sounding=[1, 1, 0, 1, 0], muted=[0, 0, 1, 0, 0], latched=[0, 0, 0, 1, 0], used=[1, 1, 1, 1, 0],
@@ -506,6 +506,56 @@ def round3(out):
     return spec
 
 
+def page_row(f, s, y, h):
+    """the review (2026-12-02): the header row goes; the pages are named here, the shown one lit,
+    above the knobs where the dashes were; a module's status word at the right"""
+    names = s.get("page_names") or [str(i + 1) for i in range(s["pages"])]
+    x = 4
+    for i, n in enumerate(names):
+        on = i == s["page_no"]
+        w = f.width(n, "6x10") + 6
+        f.rect(x, y, w, h, "line" if on else "bg")
+        if on:
+            f.rect(x, y + h - 1, w, 1, "text")
+        f.text(x + 3, y, n, "text" if on else "dim", small="6x10")
+        x += w + 2
+    if s.get("mstatus"):
+        f.text_r(W - 4, y, s["mstatus"], "cyan", small="6x10")
+
+
+def message_band(f, s, y0, y1):
+    """messages over the body's foot while they last (no row of their own)"""
+    m = s.get("msg")
+    if not m:
+        return
+    alert = m.startswith("!")
+    f.rect(0, y1 - 16, W, 16, "amber" if alert else "bar")
+    f.text(4, y1 - 15, m.lstrip("!"), "bg" if alert else "cyan")
+
+
+def frame_r5(s, o):
+    f = Frame()
+    top_r3(f, s, o)
+    y = o["top"]
+    track_strip(f, s, y, o["strip_h"], "meter2")
+    y += o["strip_h"] + 1
+    chain(f, s, y, o["chain_h"])
+    y += o["chain_h"]
+    bottom_y = H - o["bottom"]
+    knob_y = bottom_y - 2 - o["knobs"]
+    page_y = knob_y - 11
+    body(f, s, 4, y, W - 4, page_y - 1)
+    side_strips(f, s, y, page_y - 1)
+    message_band(f, s, y, page_y - 1)
+    page_row(f, s, page_y, 10)
+    knobs(f, s, knob_y, o["knobs"], o["small_labels"], True)
+    bottom_r3(f, s, bottom_y, o)
+    return f
+
+
+V2R5 = None
+
+
 def current(out):
     """the baseline so far, in a few states, for the browse page (not a blind round)"""
     os.makedirs(out, exist_ok=True)
@@ -513,7 +563,9 @@ def current(out):
     for name, sc in (("1-playing-dub", s), ("2-half-off", dict(s, half=False)),
                      ("3-stopped-replace", dict(s, run=False, rec_big=False, rec="rep")),
                      ("4-clock-lost-T1", dict(s, clock="lost", track=1))):
-        frame_r3(sc, V2R4).save(os.path.join(out, "v2-%s.png" % name))
+        frame_r5(sc, V2R4).save(os.path.join(out, "v2-%s.png" % name))
+    frame_r5(dict(s, msg="FaWi unsaved: OK new, NO keep"), V2R4).save(os.path.join(out, "v2-5-message.png"))
+    frame_r5(dict(s, msg="!T2 REC: last bar, 3 2 1"), V2R4).save(os.path.join(out, "v2-6-alert.png"))
 
 
 def round2(out):

@@ -25,7 +25,8 @@ template). The screen serves all three: where you are in the set and what is on 
 - The layout below on the unit, every region in its fixed place.
 - Modules give the screen their pictures through the ABI: declared view kinds drawn by the
   host, a canvas as the last resort; no module named in the host's screen code (§13).
-- The body (the module's picture) gains the room the bars and knobs gave up (94 px today, 170).
+- The body (the module's picture) gains the room the bars, header, status line and knobs gave
+  up (94 px today, 195).
 - Each stage judged by the owner from screenshots captured on the unit, as blind rounds.
 - PRINCIPLES and GOALS revised to the owner's restatement (below).
 
@@ -38,7 +39,9 @@ template). The screen serves all three: where you are in the set and what is on 
 
 **Anti-goals**
 - Anything needed mid-gesture that only the screen shows (§15, kept).
-- Fields that appear, move or resize with state (transient rows: the page dots' row goes).
+- Fields that move or resize with state, or rows that open and push others aside. Overlays
+  that briefly cover the body (the paginator, a popover, a message) are allowed: nothing under
+  them shifts, and they go by themselves.
 - A canvas able to draw outside the body, use colours outside the palette, or stall audio.
 - A screen that costs audio blocks: the draw stays within the piece scheduler's budget.
 
@@ -78,12 +81,13 @@ template). The screen serves all three: where you are in the set and what is on 
 | Top bar | 0-15 | 16 |
 | Track strip (+1 gap) | 16-23 | 7+1 |
 | Chain | 24-45 | 22 |
-| Header | 46-61 | 16 |
-| Body, with the side strips | 62-231 | 170 |
-| Status line | 232-247 | 16 |
-| Dashes (+1 gap) | 248-251 | 3+1 |
+| Body, with the side strips (messages over its foot) | 46-240 | 195 |
+| Page row (+1 gap) | 241-251 | 10+1 |
 | Knobs (+2 gap) | 252-303 | 50+2 |
 | Bottom bar | 304-319 | 16 |
+
+There is no header row and no status row (the owner's review, 2026-12-02): what they said is
+shown elsewhere now.
 
 (The rows are the mock's; the builder may move a row or two where the real panel asks, keeping
 the order and the body the largest.)
@@ -104,19 +108,25 @@ track is one compare a sample in that loop, as `key_peak` is kept for the duck's
 muted shown as a red line in place of the level; the focused track framed in white; latched
 shown by a cyan edge along the top. Rate limited like the master's meters.
 
-**Chain**: the focused track's stages as today (the stage being edited lit amber).
-
-**Header**: the stage's name, the page's name, the module's licence, as today in 6x10 where it
-helps.
+**Chain**: the focused track's stages as today (the stage being edited lit amber, its module's
+name in it). The stage's label (`VOICE`) and the module's licence are not shown while playing;
+the licence is shown right-justified beside each module's name in the picker, when choosing one.
 
 **Body**: the module's picture (below), the full width less the side strips: left the output
 level (as today's side meter), right the CPU and its peak. Today's body readouts (voices,
 held) stay at the body's foot.
 
-**Status line**: as today (`T2 DUBBING | REC: end`, messages).
+**Messages** (today's status line, 204-219): a band of 16 px over the body's foot, only while
+there is something to say: a message for its time, a prompt until it is answered (`FaWi
+unsaved: OK new, NO keep`), the take's last-bar countdown in amber, a list's letter index
+while a list is shown. The redundant track and REC state text (`T2 DUBBING | REC: end`) goes:
+the strip, the chain and REC's circle carry it.
 
-**Dashes**: a thin line of dashes, one per page, the shown page lit: replaces the page dots'
-transient row.
+**Page row**: the module's pages by name (`page_names`, six letters or so; a module without
+names gets numbers), the shown page lit, in 6x10, above the knobs; at its right the module's
+status word (the existing `status` field: macro's model, seq's mode), cyan. A module with more
+pages than fit shows the names around the shown one. This replaces the header's page name and
+the page dots' transient row. The paginator overlay may stay as an overlay (above).
 
 **Knobs**: four cells of 50 px (today 84): the parameter's name in 6x10 at the top, the ring
 (radius 18) under it with the value and unit inside; a stub at the left as today.
@@ -131,7 +141,9 @@ its group colour (6x10) on a small dark chip, then five cells:
 In half select the unlit cells are `S_HALF_DIM`.
 
 **Track scope (TRACKS)**: the top bar, track strip and bottom bar stay; the five track columns
-take the chain, header, body and status rows (today's `sc_tracks`, given the taller room). The
+take the chain and body rows (today's `sc_tracks`, given the taller room), **aligned exactly
+under the strip's five columns**, and speaking its marks (focus framed white, latch a cyan
+edge, mute a red line, level the same green and amber), so strip and columns read as one thing. The
 knobs stay as today in track scope. (My call; the owner has not seen it mocked: stage 3
 captures it for the round.)
 
@@ -139,6 +151,12 @@ captures it for the round.)
 frame for every page: the top bar, track strip, dashes, knobs and bottom bar are the same
 everywhere; a host page draws in the rows a module's picture would (chain to status). No page
 keeps the old rows, so there is never two layouts live at once.
+
+**Making the host's pages uniform**: the host has grown several kinds of menu (the song and set
+lists, the module picker, MIX's list, SETUP, the pick tables, the grids), each drawn its own way.
+Stage 6 audits them, puts the kinds and their differences to the owner (a round), and gives
+each kind one look and one behaviour: one list (rows, the selected one, the letter index, a
+right-justified detail such as a licence or a date), one knob page, one table.
 
 **Popovers and messages**: as today (the popover over the body; messages in the status line).
 
@@ -157,7 +175,7 @@ the envelope by page name `env`). Appended to `struct mod_desc` (2.3):
   compares to skip unchanged frames. Cheap: called at most once a frame.
 - `void (*draw)(void *mem, unsigned page, const struct mod_canvas *c)`: for `MOD_VIEW_CANVAS`
   only. `mod_canvas` gives the body's width and height and five calls: rect, line, text
-  (font15 or 6x10), the palette's colour indices (no free RGB), and the held notes and keyboard
+  (font15 or 6x10), colours given by function (above; no RGB), and the held notes and keyboard
   range the host knows. Called only when `view` returned a new change number; clipped to the
   body; its time counted in the module's cost line and limited by the scheduler (a canvas that
   runs long is drawn less often). The screen draws between audio blocks on the same core, so a
@@ -165,6 +183,15 @@ the envelope by page name `env`). Appended to `struct mod_desc` (2.3):
   themselves carry the limit (my call): each draw gets a budget of pixels written, and calls past
   it do nothing and mark the draw as cut (shown as a dim corner mark, and the next draw is
   deferred a frame). The budget is set from measurement on the unit, like the pieces' costs.
+
+**Colours by function.** No colour is named by its hue in the screen code or the ABI: the
+palette is a table of functions (background, panel, cell, text, text dim, muted, edit (amber
+today), playing (green), scene (cyan), replace / first take (red), dub (blue), half select,
+half dim, mute, latch, warning, load ok ... load over), and a theme is a mapping from those
+functions to colours, with dark and light variants where it makes sense (today's second palette,
+`v->bg`, becomes a theme). The renderer resolves functions to colours; modules (kinds' data and
+the canvas) give functions only, never RGB, so a theme changes every module's picture too.
+New themes are not a goal of this project; the mapping is.
 
 The kinds' look (colours, density, fonts) is the host's, one for every module. seq2's roll
 (with its rising first take and lit keys), today host code in `sc_roll`, moves into seq2 as a
@@ -185,8 +212,9 @@ How the stages run (my calls):
   Shuttle's own folder on the unit disk, over the previous Shuttle; nothing else on the disk,
   nothing flashed. Rollback: the previous commit's build installed the same way.
 - **Rows move as each stage goes**: there is no interim row map. Each stage gives its region
-  its final height and the body takes what is left (stage 1: 88 px + 6; stage 2's bottom bar
-  costs the key strip's row, which it replaces; stage 3: -8; stage 4: the knobs give 34 back).
+  its final height and the body takes what is left (stage 1: +6; stage 2's bottom bar costs the
+  key strip's row, which it replaces; stage 3: -8; stage 4: the knobs, header and status give
+  back 34 + 32 - 11).
 - **Old modules**: every module is built from this repository and installed with the host
   (§9: no users yet); a 2.2 module without `page_view` gets the default picture, no fallback by
   name.
@@ -203,12 +231,14 @@ the stage before, the owner's verdict, then commit and install.
 2. **Bottom bar**: always shown, whole bar violet in half, M / st / sc on chips; the latch's
    old mark and the key strip's transient label go.
 3. **Track strip** and the host's per-track output meters; TRACKS laid out in the new rows.
-4. **Knobs, dashes, body**: knob cells to 50 px with 6x10 names, the dashes for the page dots,
-   the body to its new height, the side strips.
+4. **Knobs, page row, body, messages**: knob cells to 50 px with 6x10 names; the header and
+   status rows go, the page row and the message band come; the body to its new height, the side
+   strips; the licence moves to the picker; the palette becomes functions and themes.
 5. **The ABI**: 2.3 fields, the kinds drawn by the host, the canvas; euclid, lanes, the
    envelopes and seq moved to kinds, seq2's roll to its canvas; the name checks deleted from
    `view.h` and `screen.h`; the msdk docs and a module test of a canvas.
-6. **The documents**: PRINCIPLES (§15 "Hands first; a look at the screen pays", a screen
+6. **The host's pages made uniform**: the audit, the owner's round, one look a kind of menu.
+7. **The documents**: PRINCIPLES (§15 "Hands first; a look at the screen pays", a screen
    budget beside §18's gesture budget, §7's latched-mode anti-goal narrowed to "unless always
    shown"), GOALS (G1 and P5/P6/P8 restated: the three kinds of set, velocity always counts,
    the rig reordered and lowered, templates and panel velocity as goals, MIDI-only tracks a
