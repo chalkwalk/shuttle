@@ -112,8 +112,16 @@ shown by a cyan edge along the top. Rate limited like the master's meters.
 name in it). The stage's label (`VOICE`) and the module's licence are not shown while playing;
 the licence is shown right-justified beside each module's name in the picker, when choosing one.
 
-**Body**: the module's picture (below), the full width less the side strips: left the output
-level (as today's side meter), right the CPU and its peak. Today's body readouts (voices,
+**Body**: the module's picture (below), the full width less the side strips (round 4):
+- left, **the master** (the set's output; each track's level is in the track strip): a stereo
+  pair of 2 px bars with a 1 px gap, green, amber over -6 dB, red over -1 dB, a held peak tick;
+  a small `M` (5x8) over it;
+- right, **the CPU**: one 5 px bar on the top bar's load colour, filled in blocks (3 px and a
+  1 px gap) in the load's fill colour (green; orange from 65 %), ticks at 50 and 75 %, a line
+  at the peak; a small `%` over it.
+The blocks cost no more pixels than a plain bar; drawn as one rect each they are some fifty
+calls for a full bar, so the strip redraws only the blocks between the old level and the new,
+at the meters' rate (a few calls a frame). Today's body readouts (voices,
 held) stay at the body's foot.
 
 **Messages** (today's status line, 204-219): a band of 16 px over the body's foot, only while
