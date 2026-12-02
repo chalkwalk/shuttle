@@ -40,6 +40,17 @@ and the principles and goals open to review. Mocks: `tools/uimock.py`, rounds in
 - Also at a glance: bar.beat and transport; the clock source if tiny.
 - A waiting scene blinks.
 
+## Rounds so far
+
+- Round 1: v2 over today; the whole bottom bar violet in half select; group letters (T, st, sc);
+  the dashes above the knobs; side strips; knobs 64 px; the latch as a cyan edge.
+- Round 2: letters coloured and in 6x10 (labels too, containers shrunk to fit); one bottom row
+  unless a second is used meaningfully; top bar with song and set left, REC by the transport,
+  PLAY's state as an icon, the clock's letter left of its icon, a crossed clock when lost.
+- After round 2: letters on small dark chips over violet; a track strip at the top (a tiny
+  meter, mute and focus a track) to judge against none (round 3).
+- The title's violet chip goes in the v2 build (the bottom bar shows half select).
+
 ## Open
 
 - Round 1 (`screen-v2-r1`): today vs v2; half shown by the whole bar or the label; the latch's
