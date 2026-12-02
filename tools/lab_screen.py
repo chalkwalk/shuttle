@@ -110,6 +110,8 @@ def make_round(prev, out, name):
     for st, what in STATES:
         a, b = os.path.join(prev, st + ".png"), os.path.join(out, st + ".png")
         if os.path.exists(a) and os.path.exists(b):
+            if open(a, "rb").read() == open(b, "rb").read():
+                continue                    # unchanged by this stage: nothing to judge
             spec["pairs"].append(dict(a=a, b=b, a_label="before", b_label="now", question=what))
     path = os.path.join(out, "spec.json")
     json.dump(spec, open(path, "w"), indent=1)

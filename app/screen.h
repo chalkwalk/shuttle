@@ -2242,18 +2242,24 @@ static int sc_mgrid(const struct shuttle_view *v)
 #define SC_COL          48
 static void sc_col(const struct track_col *c, unsigned t, unsigned half)
 {
-    int x = (int)t * SC_COL, mid = x + SC_COL / 2, w = SC_COL - 2, on = c->name[1] != 0;
-    uint16_t head = c->focus ? (half ? S_HALF : S_AMBER) : c->group ? S_CYAN : half ? S_HALF_DIM : S_CELL;   /* (half: violet) */
+    /* under the strip's column and in its marks (screen v2, stage 3): the same 47 px cell, focus
+     * the lighter cell framed white, latch a cyan top edge, mute a red line where the level is */
+    int x = (int)t * SC_COL, mid = x + SC_COL / 2, w = SC_COL - 1, on = c->name[1] != 0;
+    uint16_t head = c->focus ? (half ? S_HALF : S_LINE) : half ? S_HALF_DIM : S_CELL;   /* (half: violet) */
     char s[16];
     fb_rect(x, 58, SC_COL, 146, S_BG);
     fb_rect(x, 58, w, 14, head);
+    if (c->held)
+        fb_rect(x, 58, w, 1, S_CYAN);
     snprintf(s, sizeof s, "T%u", t + 1);
     /* the tag set as the black keys that pick the track lie: a pair, then three (the user,
      * 2026-11-20); only the tag moves, the column stays under its button and knob */
     static const int8_t key_ofs[5] = { 8, -8, 8, 0, -8 };
-    fb_text_centre(mid - 1 + key_ofs[t], 58, s, c->focus || c->group ? S_BG : half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+    fb_text_centre(mid - 1 + key_ofs[t], 58, s, c->group ? S_CYAN : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     snprintf(s, sizeof s, "%.6s", c->name);   /* (eight pixels a letter, the column is 48) */
     fb_text_centre(mid - 1, 75, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
+    if (c->focus)
+        fb_frame(x, 58, w, 144, S_TEXT);
     if (!on)
         return;
     if (c->midi) {                          /* no voice: where its notes go instead */
@@ -2263,7 +2269,17 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
         snprintf(s, sizeof s, "%u/%u", c->voices, c->limit);
         fb_text_centre(mid - 1, 90, s, c->voices ? S_GREEN : S_MUTED, FB_CLEAR, 1);
     }
-    sc_meter(x + 3, 105, w - 6, 6, (float)c->level / 100.0f, c->muted ? S_DIM : S_AMBER);
+    {                                       /* the strip's meter: 41 px, green to 31, amber past */
+        int mw = SC_COL - 7, lv = (int)(c->level * (unsigned)mw / 100), g = lv < 31 ? lv : 31;
+        fb_rect(x + 3, 105, mw, 6, S_CELL);
+        if (c->muted)
+            fb_rect(x + 3, 108, mw, 1, S_RED);
+        else {
+            fb_rect(x + 3, 105, g, 6, S_GREEN);
+            if (lv > 31)
+                fb_rect(x + 34, 105, lv - 31, 6, S_AMBER);
+        }
+    }
     snprintf(s, sizeof s, "%u", c->level);
     fb_text_centre(mid - 1, 114, s, S_MUTED, FB_CLEAR, 1);
     sc_state_text(s, sizeof s, "St", c);
@@ -2281,7 +2297,7 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
         fb_text_centre(mid - 1, 159, s, S_CYAN, FB_CLEAR, 1);
     }
     snprintf(s, sizeof s, "%u.%u%%", c->cost / 10, c->cost % 10);
-    fb_text_centre(mid - 1, 189, s, S_MUTED, FB_CLEAR, 1);
+    fb_text_centre(mid - 1, 186, s, S_MUTED, FB_CLEAR, 1);   /* (inside the focus frame, 58..201) */
 }
 
 /* The black-key strip (y=220..235): left label (song key or "KEEP") and three groups of five
