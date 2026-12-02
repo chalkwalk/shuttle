@@ -228,7 +228,7 @@ def dashes(f, s, y):
         f.rect(x + i * (dw + gap), y, dw, 2, "text" if i == s["page_no"] else "dim")
 
 
-def knobs(f, s, y, h, small):
+def knobs(f, s, y, h, small, tight=False):
     stub, cw = 10, (W - 10) // 4
     f.rect(0, y, stub - 2, h, "cell")
     for i, (name, val, unit, frac) in enumerate(s["knobs"]):
@@ -237,6 +237,8 @@ def knobs(f, s, y, h, small):
         f.text_c(x + cw // 2, y + 1, name[:8], "muted", small=small)
         r = max(12, min(19, (h - 28) // 2))    # (today's rings: about 19 px)
         cy = y + 16 + r + (1 if h > 70 else 0)
+        if tight:                              # round 3: no empty space under the ring
+            r, cy = 18, y + 12 + 18
         f.arc(x + cw // 2, cy, r, frac, "amber", "dim")
         f.text_c(x + cw // 2, cy - (6 if small else 10), val, "text", small=small)
         f.text_c(x + cw // 2, cy + (2 if small else 4), unit, "muted", small=True)
@@ -425,7 +427,7 @@ def frame_r3(s, o):
     side_strips(f, s, y, status_y)
     status(f, s, status_y, o["status"])
     dashes(f, s, dash_y)
-    knobs(f, s, knob_y, o["knobs"], o["small_labels"])
+    knobs(f, s, knob_y, o["knobs"], o["small_labels"], o.get("tight_knobs", False))
     bottom_r3(f, s, bottom_y, o)
     return f
 
@@ -467,7 +469,7 @@ def bottom_r3(f, s, y, o):
 V2R3 = dict(V2R2, strip=None, strip_h=10)
 # round 3's verdicts: the meters strip at the top (7 px) with the focus plain; the bottom's
 # tracks become M, mutes only (what the black keys do there); new top bar; chips kept
-V2R4 = dict(V2R3, strip="meter2", strip_h=7, mutes_only=True)
+V2R4 = dict(V2R3, strip="meter2", strip_h=7, mutes_only=True, knobs=50, tight_knobs=True)
 
 
 def round3(out):

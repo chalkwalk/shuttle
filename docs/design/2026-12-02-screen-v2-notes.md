@@ -52,7 +52,8 @@ and the principles and goals open to review. Mocks: `tools/uimock.py`, rounds in
 - Round 3: the track strip at the top, meters only (7 px), with the focused track plain (a
   white frame); the bottom's T becomes **M**, mutes only (lit red), which is what the black keys
   do there; focus, level and latch live in the strip. The new top bar; chips and the top bar's
-  states read well. The baseline: `tools/uimock.py OUT c`, browse set `shuttle-screen-v2`.
+  states read well. Knob cells cut to their content (50 px, the ring under the label), the
+  14 px to the body. The baseline: `tools/uimock.py OUT c`, browse set `shuttle-screen-v2`.
 - The title's violet chip goes in the v2 build (the bottom bar shows half select).
 
 ## Open
