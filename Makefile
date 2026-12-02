@@ -225,7 +225,7 @@ work/host/shuttle_test: $(HOSTRACK_DEPS)
 
 # The computer's renders (tools/hostrack): song_render plays a song file's scenes or an arrangement
 # as the unit mixes them; bounce_render a set with a bounce and without (docs/BOUNCE.md).
-work/host/song_render work/host/bounce_render: work/host/%: tools/hostrack/%.c work/host/shuttle_test
+work/host/song_render work/host/bounce_render work/host/screen_shots: work/host/%: tools/hostrack/%.c work/host/shuttle_test
 	@mkdir -p work/host/$*.d
 	gcc -O1 -g -Wall -Wno-unused-function $(HOSTRACK_INC) -DHOSTRACK_MODS='"deskrack_mods.h"' -c $< -o work/host/$*.d/$*.o
 	g++ -o $@ work/host/$*.d/$*.o work/host/hostrack.d/ff.o work/host/hostrack.d/ffunicode.o \
