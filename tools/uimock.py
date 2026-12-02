@@ -103,7 +103,8 @@ SCENE = dict(song="CyPh", dirty=True, setpos="3/8", nxt="FaWi", bpm="120.0", pos
              knobs=[("attack", "12", "ms", .2), ("decay", "340", "ms", .55), ("sustain", "70", "%", .7), ("release", "1.2", "s", .45)],
              status="T2 DUBBING | REC: end", key="C Ion", half=True,
              sounding=[1, 1, 0, 1, 0], muted=[0, 0, 1, 0, 0], latched=[0, 0, 0, 1, 0], used=[1, 1, 1, 1, 0],
-             st_used=[1, 1, 1, 0, 0], st_on=2, sc_used=[1, 1, 1, 1, 0], sc_on=2, cpu=62, cpu_peak=78, level=.7, peak=.82)
+             st_used=[1, 1, 1, 0, 0], st_on=2, sc_used=[1, 1, 1, 1, 0], sc_on=2, cpu=62, cpu_peak=78, level=.7, peak=.82,
+             levels=[.55, .8, .6, .45, 0], states=[1, 2, 1, 3, 0])
 
 V2 = dict(top=16, chain_h=22, header=16, knobs=64, status=16, bottom=16, dashes="above", strips=True,
           half_style="bar", latch_mark="dot", groups="letters", small_labels=False, cpu_in_top=False)
@@ -346,6 +347,153 @@ def frame_r2(s, o):
     return f
 
 
+def top_r3(f, s, o):
+    """round 2's verdict: the song and set on the left; REC by the transport on the right, PLAY's
+    state as an icon, the clock's letter left of its icon"""
+    h = o["top"]
+    f.rect(0, 0, W, h, "bar_ok")
+    f.rect(0, h - 1, W, 1, "bg")
+    x = f.text(2, 0, s["song"] + ("*" if s["dirty"] else " "), "text")
+    f.text(x + 3, 2, "%s>%s" % (s["setpos"], s["nxt"]), "text", small="6x10")
+    col = "blue" if s["rec"] == "dub" else "red"
+    cx = 128
+    if s["rec_big"]:
+        f.disc(cx, 7, 6, "text"), f.disc(cx, 7, 5, col)
+    else:
+        f.disc(cx, 7, 2, col)
+    if s["run"]:                            # PLAY's state: a triangle playing, a square stopped
+        f.d.polygon([(138, 3), (138, 11), (144, 7)], fill=C["text"])
+    else:
+        f.rect(138, 4, 7, 7, "text")
+    x = f.text(147, 0, s["pos"], "text")
+    x = f.text(x + 3, 0, s["bpm"], "text")
+    kind = s.get("clock", "int")
+    if kind == "lost":
+        clock_icon(f, x + 3, 0, kind, "icon")
+    else:
+        x2 = f.text(x + 3, 2, "I" if kind == "int" else "E", "text", small="6x10")
+        f.d.ellipse([x2, 3, x2 + 8, 11], outline=C["text"])
+        f.rect(x2 + 4, 5, 1, 3, "text"), f.rect(x2 + 4, 7, 2, 1, "text")
+    f.rect(W - 6, 4, 5, 9, "muted"), f.rect(W - 5, 5, 3, 3, "bar_ok")
+
+
+def track_strip(f, s, y, h, style):
+    """the tracks at the top (the owner, 2026-12-02): a column a track under the top bar, its
+    level now, its mute and focus (and with "full" its number and state)"""
+    cw = W // 5
+    for t in range(5):
+        x = t * cw
+        foc = t + 1 == s["track"]
+        f.rect(x, y, cw - 1, h, "line" if foc else "cell")
+        empty = not s["used"][t]
+        lv = s["levels"][t] if not s["muted"][t] else 0
+        if style == "full":
+            f.text(x + 2, y + (h - 10) // 2, "T%u" % (t + 1), "text" if foc else ("dim" if empty else "muted"), small="6x10")
+            f.text_r(x + cw - 3, y + (h - 10) // 2, ("S%u" % s["states"][t]) if s["states"][t] else "", "muted", small="6x10")
+            mx, mw = x + 16, cw - 34
+        else:
+            mx, mw = x + 3, cw - 7
+        f.rect(mx, y + h // 2 - 1, mw, 3, "bg")
+        if s["muted"][t]:
+            f.rect(mx, y + h // 2, mw, 1, "red")          # muted: a red line where its level would be
+        else:
+            f.rect(mx, y + h // 2 - 1, int(mw * lv), 3, "green" if lv < .75 else "amber")
+        if foc:
+            f.rect(x, y + h - 1, cw - 1, 1, "text")
+        if s["latched"][t]:
+            f.rect(x, y, cw - 1, 1, "cyan")
+
+
+def frame_r3(s, o):
+    f = Frame()
+    top_r3(f, s, o)
+    y = o["top"]
+    if o["strip"]:
+        track_strip(f, s, y, o["strip_h"], o["strip"])
+        y += o["strip_h"] + 1
+    chain(f, s, y, o["chain_h"])
+    y += o["chain_h"]
+    header_v2(f, s, y, o["header"], o)
+    y += o["header"]
+    bottom_y = H - o["bottom"]
+    knob_y = bottom_y - 2 - o["knobs"]
+    dash_y = knob_y - 3
+    status_y = dash_y - 1 - o["status"]
+    body(f, s, 4, y, W - 4, status_y)
+    side_strips(f, s, y, status_y)
+    status(f, s, status_y, o["status"])
+    dashes(f, s, dash_y)
+    knobs(f, s, knob_y, o["knobs"], o["small_labels"])
+    bottom_r3(f, s, bottom_y, o)
+    return f
+
+
+def bottom_r3(f, s, y, o):
+    """one row (round 2): the letters in 6x10 and their colours, on dark chips when violet"""
+    h = o["bottom"]
+    half = s["half"]
+    f.rect(0, y, W, h, "half" if half else "bar")
+    ink_off = "half_dim" if half else "bg"
+    x = f.text(3, y + (h - 15) // 2, "%s %s" % (s["key"], s["octave"]), "bg" if half else "muted") + 3
+    groups = [("T", s["sounding"], None, "amber"), ("st", s["st_used"], s["st_on"], "green"),
+              ("sc", s["sc_used"], s["sc_on"], "cyan")]
+    for g, (name, bits, on, col) in enumerate(groups):
+        lw = f.width(name, "6x10") + 2
+        f.rect(x, y + 2, lw, h - 4, "bar")          # its dark chip (on the dark bar it melts in)
+        f.text(x + 1, y + (h - 10) // 2, name, col, small="6x10")
+        x += lw + 1
+        for i in range(5):
+            lit = bits[i] if g == 0 else (i + 1 == on)
+            used = s["used"][i] if g == 0 else bits[i]
+            f.rect(x, y, 7, h, C[col] if lit else ink_off)
+            f.text(x, y + (h - 15) // 2, str(i + 1), "bg" if lit else ("text" if used else "dim"))
+            if g == 0 and s["muted"][i]:
+                f.rect(x, y + h // 2, 7, 1, "red")
+            if g == 0 and i + 1 == s["track"]:
+                f.rect(x, y + h - 2, 7, 2, "text")
+            if g == 0 and s["latched"][i]:
+                f.rect(x, y, 7, 2, "cyan")
+            x += 8
+        x += 3
+
+
+V2R3 = dict(V2R2, strip=None, strip_h=10)
+
+
+def round3(out):
+    os.makedirs(out, exist_ok=True)
+    s = SCENE
+    pairs = []
+
+    def pair(name, fa, fb, la, lb, q):
+        fa.save(os.path.join(out, name + "_a.png")), fb.save(os.path.join(out, name + "_b.png"))
+        pairs.append(dict(a=name + "_a.png", b=name + "_b.png", a_label=la, b_label=lb, question=q))
+
+    r3 = lambda sc=s, **k: frame_r3(sc, dict(V2R3, **k))
+    pair("strip", r3(), r3(strip="full", strip_h=12), "no track strip", "track strip",
+         "A track strip under the top bar (each track: number, level now, state; focused one lit, T3 muted, "
+         "T4 latched), or none (the bottom bar's T cells only)?")
+    pair("strip_style", r3(strip="full", strip_h=12), r3(strip="meter", strip_h=7), "numbers, 12 px", "meters only, 7 px",
+         "The track strip with numbers and states (12 px), or only the level meters (7 px)?")
+    pair("chips", r3(sc=dict(s, half=True)), r3(sc=dict(s, half=False)), "half (violet)", "full",
+         "Not a contest, a check: the letters on dark chips, half select on (violet) and off. Readable on both? "
+         "Score = if both work.")
+    pair("top", r3(), frame_r2(s, dict(V2R2, top_order="song")), "new top", "round 2's top",
+         "The new top bar (song and set left; REC, PLAY's icon, position, tempo and the clock with its "
+         "letter on the right) against round 2's?")
+    pair("stopped", r3(sc=dict(s, run=False, rec_big=False, rec="rep")), r3(sc=dict(s, clock="lost")),
+         "stopped, replace next", "clock lost",
+         "Not a contest, a check of the top bar's states: stopped with a replace set (small red circle, the "
+         "square), and playing with the clock lost (crossed). Score = if both read well.")
+    spec = dict(title="Shuttle screen v2, round 3",
+                brief="Round 2's verdicts are in: the bottom bar one row with its letters in 6x10 on dark "
+                      "chips, labels in 6x10, the new top bar. New: a track strip at the top (levels, mute, "
+                      "focus). Two pairs are checks, not contests: say '=' if both read well, and note what doesn't.",
+                columns=["rather have", "note"], pairs=pairs)
+    json.dump(spec, open(os.path.join(out, "spec.json"), "w"), indent=1)
+    return spec
+
+
 def round2(out):
     os.makedirs(out, exist_ok=True)
     s = SCENE
@@ -473,4 +621,4 @@ def round1(out):
 
 if __name__ == "__main__":
     which = sys.argv[2] if len(sys.argv) > 2 else "1"
-    (round2 if which == "2" else round1)(sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
+    dict(zip("123", (round1, round2, round3)))[which](sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
