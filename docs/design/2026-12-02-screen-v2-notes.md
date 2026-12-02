@@ -49,14 +49,15 @@ and the principles and goals open to review. Mocks: `tools/uimock.py`, rounds in
   PLAY's state as an icon, the clock's letter left of its icon, a crossed clock when lost.
 - After round 2: letters on small dark chips over violet; a track strip at the top (a tiny
   meter, mute and focus a track) to judge against none (round 3).
+- Round 3: the track strip at the top, meters only (7 px), with the focused track plain (a
+  white frame); the bottom's T becomes **M**, mutes only (lit red), which is what the black keys
+  do there; focus, level and latch live in the strip. The new top bar; chips and the top bar's
+  states read well. The baseline: `tools/uimock.py OUT c`, browse set `shuttle-screen-v2`.
 - The title's violet chip goes in the v2 build (the bottom bar shows half select).
 
 ## Open
 
-- Round 1 (`screen-v2-r1`): today vs v2; half shown by the whole bar or the label; the latch's
-  mark; group letters or dividers; dashes above or below the knobs; side strips or CPU in the
-  top bar; knobs 64 or 76 px; one font or a small one.
-- Round 2: the bottom bar in one dense row or two thin rows; the top bar's fields and icons.
+- Fonts on the real panel (6x10 against font15) when the owner is at the unit.
 - The ABI: declared view kinds (roll, steps, rings, wave, meter) with one data callback; live
   outputs for meters; a short status word per module; short and long parameter names.
 - The north star and GOALS, reviewed with the owner.

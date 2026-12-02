@@ -398,7 +398,9 @@ def track_strip(f, s, y, h, style):
             f.rect(mx, y + h // 2, mw, 1, "red")          # muted: a red line where its level would be
         else:
             f.rect(mx, y + h // 2 - 1, int(mw * lv), 3, "green" if lv < .75 else "amber")
-        if foc:
+        if foc and style == "meter2":            # round 3: the focus must read at a glance
+            f.d.rectangle([x, y, x + cw - 2, y + h - 1], outline=C["text"])
+        elif foc:
             f.rect(x, y + h - 1, cw - 1, 1, "text")
         if s["latched"][t]:
             f.rect(x, y, cw - 1, 1, "cyan")
@@ -435,7 +437,7 @@ def bottom_r3(f, s, y, o):
     f.rect(0, y, W, h, "half" if half else "bar")
     ink_off = "half_dim" if half else "bg"
     x = f.text(3, y + (h - 15) // 2, "%s %s" % (s["key"], s["octave"]), "bg" if half else "muted") + 3
-    groups = [("T", s["sounding"], None, "amber"), ("st", s["st_used"], s["st_on"], "green"),
+    groups = [("M" if o.get("mutes_only") else "T", s["sounding"], None, "amber"), ("st", s["st_used"], s["st_on"], "green"),
               ("sc", s["sc_used"], s["sc_on"], "cyan")]
     for g, (name, bits, on, col) in enumerate(groups):
         lw = f.width(name, "6x10") + 2
@@ -445,6 +447,11 @@ def bottom_r3(f, s, y, o):
         for i in range(5):
             lit = bits[i] if g == 0 else (i + 1 == on)
             used = s["used"][i] if g == 0 else bits[i]
+            if g == 0 and o.get("mutes_only"):   # M: lit red when muted, nothing else
+                f.rect(x, y, 7, h, C["red"] if s["muted"][i] else ink_off)
+                f.text(x, y + (h - 15) // 2, str(i + 1), "bg" if s["muted"][i] else ("text" if used else "dim"))
+                x += 8
+                continue
             f.rect(x, y, 7, h, C[col] if lit else ink_off)
             f.text(x, y + (h - 15) // 2, str(i + 1), "bg" if lit else ("text" if used else "dim"))
             if g == 0 and s["muted"][i]:
@@ -458,6 +465,9 @@ def bottom_r3(f, s, y, o):
 
 
 V2R3 = dict(V2R2, strip=None, strip_h=10)
+# round 3's verdicts: the meters strip at the top (7 px) with the focus plain; the bottom's
+# tracks become M, mutes only (what the black keys do there); new top bar; chips kept
+V2R4 = dict(V2R3, strip="meter2", strip_h=7, mutes_only=True)
 
 
 def round3(out):
@@ -492,6 +502,16 @@ def round3(out):
                 columns=["rather have", "note"], pairs=pairs)
     json.dump(spec, open(os.path.join(out, "spec.json"), "w"), indent=1)
     return spec
+
+
+def current(out):
+    """the baseline so far, in a few states, for the browse page (not a blind round)"""
+    os.makedirs(out, exist_ok=True)
+    s = SCENE
+    for name, sc in (("1-playing-dub", s), ("2-half-off", dict(s, half=False)),
+                     ("3-stopped-replace", dict(s, run=False, rec_big=False, rec="rep")),
+                     ("4-clock-lost-T1", dict(s, clock="lost", track=1))):
+        frame_r3(sc, V2R4).save(os.path.join(out, "v2-%s.png" % name))
 
 
 def round2(out):
@@ -621,4 +641,4 @@ def round1(out):
 
 if __name__ == "__main__":
     which = sys.argv[2] if len(sys.argv) > 2 else "1"
-    dict(zip("123", (round1, round2, round3)))[which](sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
+    dict(zip("123c", (round1, round2, round3, current)))[which](sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
