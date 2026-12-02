@@ -1,0 +1,51 @@
+# Screen v2: decisions so far (working notes, not yet the design)
+
+The owner (2026-12-02): the screen has become necessary for more and more of the instrument; a
+look at it must reward you with what you needed to know: informational, relevant, dense. A
+true v2 interface, with the module ABI and SDK open to change (no users yet, PRINCIPLES §9),
+and the principles and goals open to review. Mocks: `tools/uimock.py`, rounds in blindweb
+(`/home/programming/shuttle-blind/`).
+
+## Principles to revise (proposed, agreed in outline)
+
+- **§15** becomes "Hands first; a look at the screen pays": muscle memory and the LEDs carry
+  timed gestures (on the beat); the screen is the next tier and every look answers what you
+  need now without a modifier held. Informational, relevant, dense (fixed places and widths,
+  nothing moves), readable at arm's length. The anti-goal narrows to timed gestures.
+- A **screen budget** beside §18's gesture budget: a field earns its place; a new one takes a
+  place from something.
+- **§7** and the anti-goal on latched modes: a latched mode may change what the keys do only if
+  it is always visible (half select, shown by the bottom bar).
+- **§13** kept: no special case for one module; v2 enforces it with declared view kinds.
+
+## The two bars
+
+- **Top bar: the song and the transport.** REC's circle (colour: how REC writes, size: when);
+  the song's short name and `*`; with a set list loaded, its position and the next song's short
+  name (`3/8>FaWi`); tempo; the clock source as a tiny icon (internal, external, lost: a clock
+  with I, E, or crossed); transport and bar.beat; battery. The bar's colour stays the load's.
+  CPU leaves it (to a side strip, if round 1 agrees).
+- **Bottom bar: the keyboard, always shown.** Left, the white keys: key and scale, octave and
+  transpose; its colour says full or half select (the title's violet chip goes). Right, the
+  black keys: tracks (sounding, muted, focused, latched: the latch's mark moves here from the top
+  left), the focused track's state slots (as now), scenes (a waiting one blinks).
+- The page dots become a thin dashed line (no transient row).
+
+## Asked and answered
+
+- Set context: on the top bar when a set list is loaded, with short names.
+- States in the bar: the focused track's slots, as now.
+- Engines: the focused track's only (its chain is at the top); others on the track view.
+- Latch: a mark in the bottom bar's track cells.
+- Also at a glance: bar.beat and transport; the clock source if tiny.
+- A waiting scene blinks.
+
+## Open
+
+- Round 1 (`screen-v2-r1`): today vs v2; half shown by the whole bar or the label; the latch's
+  mark; group letters or dividers; dashes above or below the knobs; side strips or CPU in the
+  top bar; knobs 64 or 76 px; one font or a small one.
+- Round 2: the bottom bar in one dense row or two thin rows; the top bar's fields and icons.
+- The ABI: declared view kinds (roll, steps, rings, wave, meter) with one data callback; live
+  outputs for meters; a short status word per module; short and long parameter names.
+- The north star and GOALS, reviewed with the owner.
