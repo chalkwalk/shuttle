@@ -162,10 +162,13 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   the focused track's flashes once a second, on 3/4 of it when it sounds, 1/4 when muted or empty.
 - **Half select**: TRACKS held and a track's button **tapped twice** half-selects it; again, full.
   Half, the black keys are the grid without holding TRACKS (as above) and the white keys play the
-  song's scale (in D Dorian the lowest is D, then E, F, ...); the page stays what you look at, and
+  song's scale (in D Dorian the lowest is D, then E, F, ...; a root of F# or higher starts below the
+  lowest C, so each key stays within half an octave of its own pitch: in G the lowest C plays the G
+  under it, the fourth white key C); the page stays what you look at, and
   the black keys' strip stays at the bottom. Picking another track keeps half. With no key, half
   sets C major and says so. With TRACKS held or latched the white keys play the scale too. MIX's
-  list `keys` sets which you start in (full or half); the gesture lasts until the next start.
+  list `keys` sets which you start in (full or half); the gesture lasts until the next start. Half
+  shows in violet: the title's track on a chip, the track view's heads, the key strip's scale.
 - **Mute**: a track's black key (1-5) with TRACKS held or latched; while playing it waits for the
   grid (it blinks); a double tap: now. A manual mute override shows `MUTE+` or `on+` when it differs from the active
   scene; launching a scene restores the scene's stored mutes, and KEEP + a scene stores what you hear.
@@ -183,7 +186,7 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 
 ## The set: song, sends, master
 
-- **Go to the set**: **TRACKS held + OK** (again: out; TRACKS + any track's button also leaves,
+- **Go to the set**: **TRACKS held + OK** (again, or a tap of TRACKS alone: out; TRACKS + any track's button also leaves,
   to that track). It opens on SONG's first page: tempo and key at once. Its five buttons: SONG,
   SEND A, SEND B, INSERT, MIX. (TRACKS + the focused track's button only says its name.)
 - **SONG**: TYPE chooses the song (OK loads it; the first entry is `a new song`; turned fast, five songs a

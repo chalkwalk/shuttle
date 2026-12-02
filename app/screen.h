@@ -951,7 +951,7 @@ static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsig
 #define ROLL_T          58                  /* the roll's top (the header's) */
 #define ROLL_K          182                 /* the keys' top: the playhead */
 #define ROLL_B          199                 /* under the keys */
-#define S_ROLL_BLK      SC(22, 25, 33)      /* a black key's column in the roll */
+#define S_ROLL_IN       SC(26, 30, 40)      /* a lane in the scale (lighter: included; the owner, 2026-12-01) */
 #define S_KEY_W         SC(206, 210, 218)
 #define S_KEY_B         SC(78, 86, 104)
 static int roll_black(unsigned n) { return (0x54Au >> (n % 12)) & 1; }     /* C# D# F# G# A# */
@@ -1045,7 +1045,7 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
         unsigned n = v->roll_low + k, lit = 0;
         int x = RX(k), w = RX(k + 1) - x;
         if (y0 < ROLL_K)
-            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_dark(v, n) ? S_ROLL_BLK : S_BG);
+            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_dark(v, n) ? S_BG : S_ROLL_IN);
         if (y1 > ROLL_K) {
             for (i = 0; i < v->roll_n && !lit; i++)
                 lit = v->roll[i].key == n && roll_sounds(v, &v->roll[i], pos) ? 1 : 0;

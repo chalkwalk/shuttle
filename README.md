@@ -206,7 +206,7 @@ for the grid. There is no long press.
 | KEEP + REC | keep the last bars just played (notes, or audio on a looper) |
 | TRACKS + NO | BACK: the last take, wipe, swap, load or store undone; again: forward |
 | TRACKS held + a stage button | focus that track; hold one, tap others: a key group |
-| TRACKS held + OK | the set (SONG page 1); again: out |
+| TRACKS held + OK | the set (SONG page 1); again, or TRACKS alone: out |
 | TRACKS tapped twice | the SET face latched: as TRACKS held (buttons pick, black keys mute/state/scene, encoders levels); one tap: back |
 | TRACKS held + black keys | low five: that track's mute, on the grid (double tap: now); middle: the focused track's states; high: scenes |
 | KEEP + a black key | store a state or a scene; a track: bounce it to audio in place |

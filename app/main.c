@@ -1404,8 +1404,12 @@ static void key_land(void)
     static const signed char flat_at[7] = { 7, 5, 3, 1, 6, 4, 2 };  /* (modtime.h's mt_scale) */
     int r = key_root_of(mix[X_KEY]), i, b;
     host_time.key_root = r < 0 ? 0 : (r + decks[deck_on].xpose + 12) % 12, host_time.key_mode = (int32_t)(mix[X_MODE] + 0.5f) - 1;
-    for (i = 0, b = host_time.key_mode + 1; i < 22; i++)    /* half select's white keys: the scale as heard */
-        ui.white_semi[i] = (int8_t)(host_time.key_root + i / 7 * 12 + lydian[i % 7] - (i % 7 && flat_at[i % 7] <= b));
+    /* half select's white keys: the scale as heard, its root the lowest C's. A root of F# or higher
+     * starts below that C, the rest above, so each key stays within half an octave of its own pitch
+     * (the owner, 2026-12-01: B major put the lowest C on the B near a third of the way up) */
+    int lo = host_time.key_root >= 6 ? host_time.key_root - 12 : host_time.key_root;
+    for (i = 0, b = host_time.key_mode + 1; i < 22; i++)
+        ui.white_semi[i] = (int8_t)(lo + i / 7 * 12 + lydian[i % 7] - (i % 7 && flat_at[i % 7] <= b));
 }
 /* half or full select at start: MIX's "keys" (the gesture changes it till the next start only) */
 static void keys_default(void) { ui.half = mix[X_KEYS] > 0.5f; }

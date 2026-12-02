@@ -849,6 +849,21 @@ static void half_test(void)
           "half: white keys in D Dorian: %u %u %u (base %u)", ui.key_note[white_key(0)], ui.key_note[white_key(1)],
           ui.key_note[white_key(2)], base);
     hr_key_up(white_key(0)), hr_key_up(white_key(1)), hr_key_up(white_key(2)), hr_run(2);
+    {   /* the owner (2026-12-01): the keys stay near their own pitches. A root of F# or higher starts
+         * the scale below the lowest C (G major: the lowest C plays the G under it, the fourth white
+         * key C itself); F and lower above it */
+        static const struct { float key; int k0, k3; } kc[3] = { { 7, -5, 0 }, { 6, -6, -1 }, { 5, 5, 10 } };
+        unsigned c;
+        for (c = 0; c < 3; c++) {
+            mix[X_KEY] = kc[c].key, mix[X_MODE] = 1, key_land(), hr_run(2);
+            hr_key_down(white_key(0)), hr_key_down(white_key(3));
+            CHECK((int)ui.key_note[white_key(0)] - (int)base == kc[c].k0 && (int)ui.key_note[white_key(3)] - (int)base == kc[c].k3,
+                  "half: root %g major: the lowest C plays %+d, the fourth %+d (not %+d, %+d)", kc[c].key,
+                  (int)ui.key_note[white_key(0)] - (int)base, (int)ui.key_note[white_key(3)] - (int)base, kc[c].k0, kc[c].k3);
+            hr_key_up(white_key(0)), hr_key_up(white_key(3)), hr_run(2);
+        }
+        mix[X_KEY] = 2, mix[X_MODE] = 3, key_land(), hr_run(2);
+    }
     ui.half = 0;                            /* TRACKS held: the scale too (the owner: as before) */
     hr_down(B_TRACKS), hr_key_down(white_key(0));
     CHECK(ui.key_note[white_key(0)] == base + 2, "half: TRACKS held: a white key not in the scale (%u)", ui.key_note[white_key(0)]);
@@ -6100,6 +6115,12 @@ int main(int argc, char **argv)
                                             /* its list, since the page budget); out of the set, as it was */
         hr_run(500), set_back();
         CHECK(!set_paged && !set_focus && ui.focus == 4, "Setup still open (focus %u)", ui.focus);
+        hr_run(500), set_go();          /* the owner (2026-12-01): TRACKS alone leaves the set too */
+        CHECK(set_focus, "the set: not in");
+        hr_run(500), hr_press(B_TRACKS), hr_run(5);
+        CHECK(!set_focus && ui.focus == 4 && ui.face == UI_SOUND_FACE, "a TRACKS tap: still in the set (%d, focus %u, face %u, %s)",
+              set_focus, ui.focus, ui.face, status);
+        hr_run(500);
         /* Setup over a module's stage: the setting changes and acts, the module is left alone
          * (Setup's knobs once set the MIX value but sent it on to the voice's module instead) */
         {
@@ -6628,8 +6649,8 @@ int main(int argc, char **argv)
             hr_press(stage_btn[1]), hr_run(5);
             CHECK(set_stage == 1 && !tracks[1].muted && !tracks[1].mute_due, "SEND A's button in the set: stage %u, T2 kept", set_stage);
             hr_press(B_TRACKS), hr_run(5);
-            CHECK(set_focus && ui.face == UI_SOUND_FACE && strstr(status, "twice"), "TRACKS tapped once in the set: only the hint (%d %u %s)",
-                  set_focus, ui.face, status);
+            CHECK(!set_focus && ui.face == UI_SOUND_FACE && strstr(status, "out of the set"), "TRACKS tapped once in the set: not out (%d %u %s)",
+                  set_focus, ui.face, status);   /* (the owner, 2026-12-01: TRACKS alone leaves the set) */
             hr_press(B_TRACKS), hr_run(5);
             CHECK(!set_focus && ui.face == UI_SET_FACE, "TRACKS twice in the set: the SET face, the set left (%d %u)", set_focus, ui.face);
             face(UI_SOUND_FACE);

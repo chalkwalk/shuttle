@@ -503,14 +503,14 @@ int main(int argc, char **argv)
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
             flush_all();
-            CHECK(fb[yl * W + fx] == S_ROLL_BLK && fb[yl * W + fsx] == S_BG, "roll: D major's lanes: F %04x, F# %04x",
+            CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == S_ROLL_IN, "roll: D major's lanes (in the scale lighter): F %04x, F# %04x",
                   fb[yl * W + fx], fb[yl * W + fsx]);
             ppm(dir, "roll_scale");
             rv.roll_scale = 0;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
             flush_all();
-            CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == S_ROLL_BLK, "roll: no scale: the piano's lanes");
+            CHECK(fb[yl * W + fx] == S_ROLL_IN && fb[yl * W + fsx] == S_BG, "roll: no scale: the piano's lanes (white lighter)");
         }
         {   /* recording (the owner, 2026-12-01: know it's happening, see the bars go by, the keys flash
              * as you play): a key held lights at once (the keys alone, not the roll's full redraw); the

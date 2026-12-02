@@ -240,7 +240,7 @@ static void view_roll(struct shuttle_view *v, unsigned ss)
     {                                       /* the song's scale as heard (key_land's, half select's) */
         unsigned i;
         for (i = 0, v->roll_scale = 0; i < 7; i++)
-            v->roll_scale |= 1u << (ui.white_semi[i] % 12);
+            v->roll_scale |= 1u << ((ui.white_semi[i] % 12 + 12) % 12);   /* (below C: negative) */
     }
     if (sl->param_page == 1 && sl->desc->npages >= 2) {    /* the edit page: the cursor; stopped, the */
         unsigned win = v->roll_zoom ? v->roll_zoom * 24 : 384;  /* window holds it (a window at a time) */

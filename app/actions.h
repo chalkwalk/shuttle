@@ -1593,7 +1593,11 @@ static void act(const struct ui_action *a)
         snprintf(status, sizeof status, "transpose %+d", ui.transpose);
         break;
     case UI_FACE_HINT:
-        snprintf(status, sizeof status, "TRACKS twice: SET face");
+        if (set_focus) {                    /* in the set, TRACKS alone leaves it (the owner, 2026-12-01: */
+            set_leave();                    /* only TRACKS + OK did); twice quickly, the SET face after */
+            snprintf(status, sizeof status, "out of the set");
+        } else
+            snprintf(status, sizeof status, "TRACKS twice: SET face");
         break;
     case UI_HALF:                           /* (its first tap focused the track) */
         ui.half = !ui.half;
