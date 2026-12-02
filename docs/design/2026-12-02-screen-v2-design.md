@@ -40,7 +40,7 @@ template). The screen serves all three: where you are in the set and what is on 
 **Anti-goals**
 - Anything needed mid-gesture that only the screen shows (§15, kept).
 - Fields that move or resize with state, or rows that open and push others aside. Overlays
-  that briefly cover the body (the paginator, a popover, a message) are allowed: nothing under
+  that briefly cover the body (a message) are allowed: nothing under
   them shifts, and they go by themselves.
 - A canvas able to draw outside the body, use colours outside the palette, or stall audio.
 - A screen that costs audio blocks: the draw stays within the piece scheduler's budget.
@@ -125,8 +125,11 @@ the strip, the chain and REC's circle carry it.
 **Page row**: the module's pages by name (`page_names`, six letters or so; a module without
 names gets numbers), the shown page lit, in 6x10, above the knobs; at its right the module's
 status word (the existing `status` field: macro's model, seq's mode), cyan. A module with more
-pages than fit shows the names around the shown one. This replaces the header's page name and
-the page dots' transient row. The paginator overlay may stay as an overlay (above).
+pages than fit shows the names around the shown one (none does today: at most five pages,
+whose names fit in 240 px). This replaces the header's page name, the page dots' transient row
+and **the page popover** (`sc_pop`: for a second after paging it covered the body with the
+previous, current and next page names and `2/5`; the page row shows all of that always, and
+the picture is no longer hidden while you page; the owner, 2026-12-02).
 
 **Knobs**: four cells of 50 px (today 84): the parameter's name in 6x10 at the top, the ring
 (radius 18) under it with the value and unit inside; a stub at the left as today.
@@ -158,7 +161,7 @@ Stage 6 audits them, puts the kinds and their differences to the owner (a round)
 each kind one look and one behaviour: one list (rows, the selected one, the letter index, a
 right-justified detail such as a licence or a date), one knob page, one table.
 
-**Popovers and messages**: as today (the popover over the body; messages in the status line).
+**Messages**: in the band over the body's foot (above); the page popover goes.
 
 ## The ABI: view kinds plus a canvas
 
