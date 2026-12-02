@@ -4878,6 +4878,7 @@ static void level(unsigned st, int d)
 static void deck_view_patch(struct shuttle_view *v);     /* (build.h) */
 static const char *list_held_text(void);  /* (actions.h: the lists a song is in, KEEP held) */
 static unsigned list_target(void);        /* (actions.h: the song the list keys mean) */
+static int rec_has_loop(unsigned t);       /* (looper.h) */
 #include "view.h"                        /* the screen's view of Shuttle (screen.h draws it) and the console text */
 
 #include "bounce.h"                       /* bounce and the loop engine (before the actions: NO calls one off) */

@@ -84,16 +84,17 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   counts down in amber (`T1 LAST BAR: 4`, 3, 2, 1). A new seq's `length` reads `rec` (the take
   sets it); while recording it grows a bar at a time. Set a length first and the take keeps it
   (it loops in it); a step written by hand sets 16.
-- **Add to it**: REC on a track with material records over it (`T1 DUBBING | REC: end`); REC again
-  ends it on the grid, a double tap ends it now.
+- **Add to it**: REC on a track with material, playing: a **dub starts at once** (nothing played,
+  nothing changes, so it needn't wait); a **replace waits for the grid** (it wipes as it goes), and
+  a double tap starts it now. REC again ends a take on the grid, a double tap ends it now.
 - **Replace or dub**: **NO then REC** (NO held, REC pressed) flips how every take goes over a
   loop, recording or not: **dub** adds what you play; **replace** wipes what passes, each pass,
-  until REC (`T1 REPLACING`). The title shows it as one mark left of the track: its shape is what
-  REC does on the track (a disc: record or replace, and always on an empty track, a first take;
-  a ring: overdub), its colour when (grey: if you press REC; red blinking: pending; red: now).
-  REC's LED is lit longer replacing. A flip mid-take changes it at once; the sliver NO wiped
-  before REC landed comes back. Not saved: every start is dub. A first take never goes on
-  replacing.
+  until REC (`T1 REPLACING`). A flip mid-take changes it at once; the sliver NO wiped before REC
+  landed comes back. Not saved: every start is dub. A first take never goes on replacing.
+- **The REC circle** on the title, left of the track, always there: its colour is how REC writes
+  on the track (**blue**: overdub; **red**: replace, and always on an empty track, a first take;
+  grey: REC can't record here), its size when: **small** if you press REC, **large blinking**
+  pending, **large** recording. The roll's keys you play take the same colours.
 - **Knob moves**: while a seq's take records or dubs, turn any knob of the track's stages (not the
   level, pan or sends, which are MIX's) and the moves are kept, four points a step, and played back
   smoothly with the loop: the knob moves on the screen, a red dot by its name. Four knobs a track

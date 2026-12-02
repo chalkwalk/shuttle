@@ -990,31 +990,41 @@ int main(int argc, char **argv)
             }
             t.cpu = 50, t.dropped = 0;
         }
-        {                                   /* REC on the title (the owner, 2026-12-01): one mark, six
-                                             * states. Its shape is what REC does on the track (a disc:
-                                             * record or replace; a ring: overdub), its colour when (grey:
-                                             * if you press REC; blinking red: pending; red: now) */
+        {                                   /* REC on the title (the owner, 2026-12-01): always there, in
+                                             * a place kept for the large circle (nothing moves). Its colour
+                                             * is how REC writes (blue overdub, red replace or a first take),
+                                             * its size when: small if you press REC, large blinking pending,
+                                             * large solid recording; grey small where REC can't record */
             struct shuttle_view r = t;
-            int cx = 4 + SC_LB + 5, cy = 10;
-            r.rec_mode = 'R', r.rec = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_MUTED, "replace if you record: no grey disc (%04x)", fb[cx + cy * W]);
-            r.rec_mode = 'D', status_all(&r);
-            CHECK(fb[cx + cy * W] != S_MUTED && fb[cx + 3 + cy * W] == S_MUTED, "overdub if you record: not a grey ring (%04x %04x)",
-                  fb[cx + cy * W], fb[cx + 3 + cy * W]);
-            r.rec_mode = 'R', r.rec = 1, r.blink = 1, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_RED, "record pending, blink on: no red disc");
+            int cx = 4 + SC_LB + 5, cy = 10, tx;
+            uint16_t row[W];
+            r.rec_mode = 'D', r.rec = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_BLUE && fb[cx + 4 + cy * W] != S_BLUE, "overdub if you record: not a small blue circle (%04x %04x)",
+                  fb[cx + cy * W], fb[cx + 4 + cy * W]);
+            memcpy(row, fb + 3 * W, sizeof row);    /* (the text's row: where T1 is) */
+            for (tx = cx + 7; tx < W && row[tx] != S_TEXT; tx++)
+                ;
+            r.rec_mode = 'R', status_all(&r);
+            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 4 + cy * W] != S_RED, "replace if you record: not a small red circle");
+            r.rec = 1, r.blink = 1, status_all(&r);
+            CHECK(fb[cx + 4 + cy * W] == S_RED, "replace pending, blink on: not large (%04x)", fb[cx + 4 + cy * W]);
             r.blink = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_MUTED, "record pending, blink off: not the grey disc (%04x)", fb[cx + cy * W]);
-            r.rec_mode = 'D', r.blink = 1, status_all(&r);
-            CHECK(fb[cx + cy * W] != S_RED && fb[cx + 3 + cy * W] == S_RED, "overdub pending: not a red ring");
-            r.rec_mode = 'R', r.rec = 2, r.blink = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 5 + cy * W] == S_TEXT, "recording: no red disc (%04x %04x)",
-                  fb[cx + cy * W], fb[cx + 5 + cy * W]);
-            r.rec_mode = 'D', r.rec = 3, status_all(&r);
-            CHECK(fb[cx + cy * W] != S_RED && fb[cx + 3 + cy * W] == S_RED, "overdubbing: not a red ring (%04x %04x)",
-                  fb[cx + cy * W], fb[cx + 3 + cy * W]);
-            r.rec_mode = 0, r.rec = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] != S_RED && fb[cx + cy * W] != S_MUTED, "a track that doesn't record: a mark left");
+            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 4 + cy * W] != S_RED, "replace pending, blink off: not small");
+            r.rec_mode = 'D', r.rec = 1, r.blink = 1, status_all(&r);
+            CHECK(fb[cx + 4 + cy * W] == S_BLUE, "overdub pending: not large blue");
+            r.rec = 3, r.blink = 0, status_all(&r);
+            CHECK(fb[cx + 4 + cy * W] == S_BLUE && fb[cx + 5 + cy * W] == S_TEXT, "overdubbing: not large solid blue (%04x %04x)",
+                  fb[cx + 4 + cy * W], fb[cx + 5 + cy * W]);
+            r.rec_mode = 'R', r.rec = 2, status_all(&r);
+            CHECK(fb[cx + 4 + cy * W] == S_RED && fb[cx + cy * W] == S_RED, "replacing: not large solid red");
+            {
+                int tx2;
+                for (tx2 = cx + 7; tx2 < W && fb[3 * W + tx2] != S_TEXT; tx2++)
+                    ;
+                CHECK(tx2 == tx, "the text moved with the circle's size (%d, %d)", tx, tx2);
+            }
+            r.rec_mode = 'N', r.rec = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_MUTED && fb[cx + 4 + cy * W] != S_MUTED, "no recorder: not a small grey circle");
         }
         {                                   /* five colours, each its own */
             const uint16_t c[5] = { S_BAR_OK, S_BAR_EST, S_BAR_NEAR, S_BAR_HIGH, S_BAR_OVER };

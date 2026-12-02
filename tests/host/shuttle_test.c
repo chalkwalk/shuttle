@@ -7133,17 +7133,16 @@ int main(int argc, char **argv)
                 track_use(2), rec_here(), track_use(0); /* (the dub, ended on the grid) */
                 for (nb = 0; lp->st != LP_PLAY && nb < 3000; nb++)
                     hr_block();
-                {                           /* running, REC on a loop that plays: an overdub armed, on 
-                                             * Shuttle's grid as seq's; REC again ends it on the grid (PLAN 2.4) */
+                {                           /* running, REC on a loop that plays: an overdub at once (the
+                                             * owner, 2026-12-01: a dub with nothing played costs nothing);
+                                             * REC again ends it on the grid (PLAN 2.4) */
                     unsigned g = (unsigned)mix[X_GRID];
                     mix[X_GRID] = 2;
+                    CHECK(rec_has_loop(2), "looper: a take that plays isn't a loop to dub over");
                     track_use(2), rec_here(), track_use(0);
-                    CHECK(lp->st == LP_PLAY && lp->dub_armed && (rec_state(2) == MOD_RS_ARMED) && tracks[2].rec_due == MOD_REC_START,
-                          "looper: running, REC arms an overdub (%u, %u): %s", lp->st, rec_state(2), status);
-                    for (nb = 0; lp->st != LP_DUB && nb < 3000; nb++)
-                        hr_block();
-                    CHECK(lp->st == LP_DUB && !lp->dub_armed && (clk.pos - 1) % grid_ticks() < 24,
-                          "looper: the overdub began on the grid (%u, at tick %u)", lp->st, (clk.pos - 1) % grid_ticks());
+                    CHECK(lp->st == LP_DUB && !lp->dub_armed && !tracks[2].rec_due,
+                          "looper: running, REC on a loop: not an overdub at once (%u, %u): %s", lp->st, rec_state(2), status);
+                    rec_tap_t = 0;                  /* (the next REC isn't a double tap) */
                     track_use(2), rec_here(), track_use(0);
                     CHECK(lp->st == LP_DUB && tracks[2].rec_due == MOD_REC_END, "looper: REC: the dub ends at the grid (%s)", status);
                     for (nb = 0; lp->st != LP_PLAY && nb < 3000; nb++)
@@ -7778,10 +7777,11 @@ int main(int argc, char **argv)
                       "REC playing: %s", status);
                 hr_press(B_NO), hr_run(5);      /* NO: called off */
                 CHECK(!trk->rec_due && rec_state(0) == MOD_RS_IDLE, "NO: the take still waits (%u)", rec_state(0));
-                seq_set(SEQ_STEP + 3, 64 + 2048);   /* with a step: an overdub */
-                hr_press(B_REC);
-                UNTIL(rec_state(0) != MOD_RS_ARMED, 3000);
-                CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "DUBBING | REC: end") && !trk->rec_due, "at the bar: %s, %u",
+                seq_set(SEQ_STEP + 3, 64 + 2048);   /* with a step: an overdub, at once (the owner, 2026-12-01:
+                                                     * a dub with nothing played costs nothing, so no wait) */
+                CHECK(rec_has_loop(0), "a seq with a step: no loop to dub over");
+                hr_run(UI_DOUBLE + 10), hr_press(B_REC), hr_run(5);
+                CHECK(rec_state(0) == MOD_RS_DUBBING && strstr(status, "DUBBING | REC: end") && !trk->rec_due, "dub at once: %s, %u",
                       status, rec_state(0));
                 hr_press(B_REC), hr_run(5);     /* REC: the end, on the grid; again quickly: now */
                 CHECK(trk->rec_due == MOD_REC_END && strstr(status, "DUBBING | ends at grid") && rec_state(0) == MOD_RS_DUBBING,
@@ -7789,6 +7789,16 @@ int main(int argc, char **argv)
                 hr_press(B_REC), hr_run(5);     /* a double tap: now */
                 CHECK(rec_state(0) == MOD_RS_IDLE && strstr(status, "REC off") && !trk->rec_due, "REC twice: %s, %u",
                       status, rec_state(0));
+                rec_replace = 1;                /* replace waits for the grid (it wipes); a double tap: now */
+                hr_run(UI_DOUBLE + 10), hr_press(B_REC), hr_run(5);
+                CHECK(rec_state(0) == MOD_RS_ARMED && trk->rec_due == MOD_REC_START && strstr(status, "at the grid"),
+                      "replace: not waiting for the grid (%u, %s)", rec_state(0), status);
+                hr_press(B_REC), hr_run(5);
+                CHECK(rec_state(0) == MOD_RS_DUBBING && sq->value[SEQ_RMODE] > 0.5f && !trk->rec_due,
+                      "replace double tapped: not now (%u, mode %g, %s)", rec_state(0), sq->value[SEQ_RMODE], status);
+                hr_run(UI_DOUBLE + 10), hr_press(B_REC), hr_run(5), hr_press(B_REC), hr_run(5);
+                CHECK(rec_state(0) == MOD_RS_IDLE, "replace: a double tap didn't end it (%u)", rec_state(0));
+                rec_replace = 0, hr_run(UI_DOUBLE + 10);
                 mix[X_GRID] = 0;                /* the grid now: at once; stopping ends a take */
                 hr_press(B_REC), hr_run(5);
                 CHECK(rec_state(0) == MOD_RS_DUBBING, "REC, grid now: %u", rec_state(0));
@@ -7807,7 +7817,8 @@ int main(int argc, char **argv)
                     seq_set(SEQ_STEP + i, 60 + i + 2048);
                 mix[X_GRID] = 2;
                 play_stop(), hr_run(5);
-                hr_press(B_REC), hr_run(5);
+                rec_replace = 1;                /* (a start that waits for the grid: a replace; a dub starts at once) */
+                hr_run(UI_DOUBLE + 10), hr_press(B_REC), hr_run(5);
                 CHECK(rec_state(0) == MOD_RS_ARMED, "wipe-armed: armed (%u)", rec_state(0));
                 hr_down(B_NO), hr_run(5);
                 CHECK(strstr(status, "holds into REC"), "wipe-armed status: %s", status);
@@ -7819,7 +7830,7 @@ int main(int argc, char **argv)
                 for (i = n = 0; i < 4; i++)
                     n += !((unsigned)sq->value[SEQ_STEP + i] >> 7 & 3);
                 CHECK(n < 4, "wipe-armed cleared steps (%u left)", n);
-                play_stop(), hr_run(50);
+                play_stop(), hr_run(50), rec_replace = 0;
                 /* REC's mode (the owner, 2026-12-01): NO + REC flips replace / dub for every take,
                  * recording or not (not saved: a start is dub); a take over steps records in it. Replace
                  * wipes what passes, every pass, until REC ends it (it no longer turns to dub itself). */

@@ -925,6 +925,27 @@ static int looper_record(void *mem, unsigned verb)
     return lp_state(s);
 }
 
+/* Track t has a loop to record over (a dub or a replace), not a first take to make: the looper
+ * holding a take; a notes recorder with its length set, or seq with a step that isn't a rest */
+static int rec_has_loop(unsigned t)
+{
+    int k = rec_k(t);
+    const struct slot *sl;
+    unsigned i;
+    if (k < 0)
+        return 0;
+    sl = &tracks[t].slots_[k];
+    if (k == S_ENGINE)
+        return sl->desc->record != looper_record || ((const struct looper_state *)sl->mem)->st >= LP_PLAY;
+    if (rec_param(t, "length", 0) > 0.5f)
+        return 1;
+    if (!strcmp(sl->desc->name, "seq"))
+        for (i = 0; i < SEQ_MAX; i++)
+            if (seq_kind((unsigned)mod_round(sl->value[SEQ_STEP + i])))
+                return 1;
+    return 0;
+}
+
 /* Track t's looper armed to start at a level: the level (1-6), else 0 (the REC action says so) */
 static unsigned looper_waits(unsigned t)
 {

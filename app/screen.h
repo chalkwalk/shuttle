@@ -163,7 +163,7 @@ struct shuttle_view {
     unsigned trk_on;                        /* keystrip: the tracks that sound (bits 0-4), lit as the SET LEDs */
     unsigned estimate;                      /* every track at its voice limit, tenths of a % (0: none) */
     unsigned dropped;                       /* a late block or a governor's cut, this last second */
-    unsigned rec_mode;                      /* REC's mark's shape: 'R' a disc (record, replace), 'D' a ring (dub), 0 none */
+    unsigned rec_mode;                      /* REC's mark's colour: 'R' red (replace, a first take), 'D' blue (dub), 'N' grey (no recorder), 0 none */
     unsigned rec, blink;                    /* the focused track's recording (ui.rec: 1 armed, 2 recording,
                                              * 3 dubbing), and the armed blink's phase (1 shown) */
     unsigned bg;                            /* the background song's view (its palette) */
@@ -500,16 +500,18 @@ static int sc_status(const struct shuttle_view *v)
         fb_rect(0, 18, W, 3, bar);
         sc_latch_block(v);
         fb_text(4 + SC_LB, 3, l, S_TEXT, FB_CLEAR, 1);
-        if (v->rec_mode) {                  /* REC (the owner, 2026-12-01): one mark, six states. Its shape
-                                             * is what REC does here (a disc: record or replace; a ring:
-                                             * overdub), its colour when: grey if you press REC, red
-                                             * blinking pending, red now (white-edged, to show on the red bar) */
-            int cx = 4 + SC_LB + 5, cy = 10, red = v->rec >= 2 || (v->rec == 1 && v->blink);
-            if (red)
-                fb_ring(cx, cy, 5, 0, S_TEXT);
-            fb_ring(cx, cy, 4, 0, red ? S_RED : S_MUTED);
-            if (v->rec_mode == 'D')
-                fb_ring(cx, cy, 2, 0, bar);
+        if (v->rec_mode) {                  /* REC (the owner, 2026-12-01): always there, the large
+                                             * circle's place kept so nothing moves. Its colour is how REC
+                                             * writes (blue overdub, red replace or a first take; grey: REC
+                                             * can't record here), its size when: small if you press REC,
+                                             * large blinking pending, large solid recording (white-edged,
+                                             * to show on the red bar) */
+            int cx = 4 + SC_LB + 5, cy = 10, big = v->rec >= 2 || (v->rec == 1 && v->blink);
+            uint16_t ink = v->rec_mode == 'D' ? S_BLUE : v->rec_mode == 'R' ? S_RED : S_MUTED;
+            if (big)
+                fb_ring(cx, cy, 5, 0, S_TEXT), fb_ring(cx, cy, 4, 0, ink);
+            else
+                fb_ring(cx, cy, 2, 0, ink);
         }
         sc_sig[37][0] = 0;                  /* the right, on the new bar */
         return 1;

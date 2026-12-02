@@ -808,17 +808,17 @@ static const char *send_fx_name(unsigned b)
 }
 static unsigned est_line, est_blk, est_have, est_trk[NTRACKS];  /* the line, and each track's (the scope's columns) */
 static int src_con(unsigned s, char *line, size_t z);   /* source.h */
-/* REC's mark's shape on the title (screen.h): what REC does on track t, 'R' a disc (record, replace),
- * 'D' a ring (overdub), 0 a track that doesn't record. Recording or replacing a disc, dubbing a ring;
- * not yet, an empty track (length 0: a first take) a disc, else the replace/dub mode's. */
+/* REC's mark on the title (screen.h): how REC writes on track t. 'D' blue: an overdub; 'R' red: a
+ * replace, or a first take (an empty track, whatever the mode; an empty SOURCE too, REC loads a seq);
+ * 'N' grey: REC can't record here. Recording, what it does now. */
 static unsigned rec_mark(unsigned t)
 {
     unsigned rs = rec_state(t) & 0xFFu;
     if (rec_k(t) < 0)
-        return 0;
+        return tracks[t].slots_[S_MIDI].mem ? 'N' : 'R';
     if (rs >= MOD_RS_RECORDING)
         return rs == MOD_RS_DUBBING && seq_rmode_of(t) <= 0 ? 'D' : 'R';
-    return rec_param(t, "length", 1) == 0 || rec_replace ? 'R' : 'D';
+    return !rec_has_loop(t) || rec_replace ? 'R' : 'D';
 }
 
 static int show(void)

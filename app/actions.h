@@ -645,6 +645,8 @@ static void rec_here(void)
                                              * already, the grid now: the second starts nothing) */
         if (st == MOD_RS_DUBBING)
             rec_go(t, MOD_REC_END);
+        else if (st == MOD_RS_ARMED && trk->rec_due == MOD_REC_START)
+            rec_go(t, MOD_REC_START);       /* a start waiting for the grid (a replace, a first take): now */
         else
             trk->rec_due = 0, rec_words(t, 0);
         song_edit();
@@ -676,11 +678,14 @@ static void rec_here(void)
         st = (unsigned)rec_verb(t, MOD_REC_ARM) & 0xFFu;
         if (st != MOD_RS_IDLE)              /* (not taken: the recorder said why) */
             rec_words(t, 0);
-    } else if (launch_grid) {
+    } else if (launch_grid && (rec_replace || !rec_has_loop(t))) {
+        /* a replace waits for the grid, it wipes (the owner, 2026-12-01: no racing to play before
+         * it clears), and a first take, it sets the loop; a double tap starts either now */
         rec_verb(t, MOD_REC_ARM);
         trk->rec_due = MOD_REC_START;
         rec_words(t, 0);
-    } else
+        rec_tap_t = t + 1, rec_tap_at = ui.now;
+    } else                                  /* a dub over a loop: at once (with nothing played it costs nothing) */
         rec_go(t, MOD_REC_START);
     if (looper_waits(t))                    /* a looper's `start` at a level: the sound starts it, not
                                              * PLAY, a key or the grid */
