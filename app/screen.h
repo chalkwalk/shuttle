@@ -36,6 +36,7 @@ static unsigned sc_pal;                     /* 1: the background view's, as last
 #define S_CYAN          SC(99, 208, 230)
 #define S_RED           SC(255, 59, 48)
 #define S_GREEN         SC(76, 217, 100)
+#define S_BLUE          SC(64, 128, 255)
 /* The title bar, by the load (the owner, 2026-11-30): green all fits; yellow the estimate over
  * (every track at its limit) but what runs is fine; orangey yellow what runs at 65 %; reddy
  * orange at 85 %; red for a second when something was dropped (a late block, or the governor
@@ -956,12 +957,13 @@ static int roll_sounds(const struct shuttle_view *v, const struct sc_note *n, in
     p = ((uint32_t)pos + L - n->start % L) % L;
     return p < n->len;
 }
-/* While a take records (the owner, 2026-12-01: know it's happening), the playhead over the keys red */
+/* While a take records (the owner, 2026-12-01: know it's happening), the playhead over the keys in
+ * the recording's colour: blue dubbing, red recording or replacing */
 static void roll_rec_line(const struct shuttle_view *v, int y0, int y1)
 {
     int a = ROLL_K - 2 > y0 ? ROLL_K - 2 : y0, b = ROLL_K < y1 ? ROLL_K : y1;
     if (v->rec >= 2 && a < b)
-        fb_rect(0, a, W, b - a, S_RED);
+        fb_rect(0, a, W, b - a, v->rec == 3 ? S_BLUE : S_RED);
 }
 
 /* A first take has no loop to fall from, so its time runs upward (the owner, 2026-12-01: see the
@@ -997,7 +999,7 @@ static void roll_rising(const struct shuttle_view *v, int now, int y0, int y1, u
             } else {
                 if (!v->roll_down || !v->roll_held || n >= 128 || !v->roll_held[n] || v->roll_down[n] < 0)
                     continue;
-                t0 = v->roll_down[n], t1 = now, ink = S_CYAN;
+                t0 = v->roll_down[n], t1 = now, ink = S_RED;    /* (as its key, recording) */
             }
             if (t1 < now - win || t0 > now)
                 continue;
@@ -1036,11 +1038,14 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
         if (y1 > ROLL_K) {
             for (i = 0; i < v->roll_n && !lit; i++)
                 lit = v->roll[i].key == n && roll_sounds(v, &v->roll[i], pos) ? 1 : 0;
-            if (!lit && v->roll_held && n < 128 && v->roll_held[n])
-                lit = 2;
+            if (v->roll_held && n < 128 && v->roll_held[n] && (!lit || v->rec >= 2))
+                lit = 2;                    /* (recording, your key's colour wins) */
             {
                 int ky = y0 > ROLL_K ? y0 : ROLL_K, kh = y1 - ky, kb = ROLL_K + 10;   /* a black key's foot */
-                uint16_t ink = lit == 1 ? S_AMBER : lit == 2 ? S_CYAN : roll_black(n) ? S_KEY_B : S_KEY_W;
+                /* (the owner, 2026-12-01) green sounding (the notes, your keys not recording); your
+                 * keys recording: blue dubbing, red recording or replacing */
+                uint16_t ink = lit == 2 && v->rec == 3 ? S_BLUE : lit == 2 && v->rec == 2 ? S_RED
+                             : lit ? S_GREEN : roll_black(n) ? S_KEY_B : S_KEY_W;
                 fb_rect(x, ky, w, kh, S_BG);
                 fb_rect(x, ky, w - 1, kh - (y1 >= ROLL_B ? 1 : 0), ink);
                 if (roll_black(n) && !lit && y1 > kb)   /* under it, the white keys' (shorter, as on a piano) */
@@ -1084,7 +1089,7 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
                 continue;
             k = n->key - v->roll_low;
             fb_rect(RX(k) + 1, ya, RX(k + 1) - RX(k) - 2 > 0 ? RX(k + 1) - RX(k) - 2 : 1, yb - ya + 1,
-                    t0 <= now ? S_AMBER : S_CYAN);
+                    t0 <= now ? (t1 > now ? S_GREEN : S_AMBER) : S_CYAN);   /* sounding: green, as its key */
         }
         if (v->roll_cur >= 0 && v->roll_cur_key >= v->roll_low && v->roll_cur_key < v->roll_low + nk) {
             int t0 = base + v->roll_cur, ya = RY(t0 + 24) + 1, yb = RY(t0), x0, x1, yy;   /* the cursor: */

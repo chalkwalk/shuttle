@@ -460,8 +460,8 @@ int main(int argc, char **argv)
         screen_draw_all(&rv);
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "roll");
-        CHECK(fb[(ROLL_K + 6) * W + cx] == S_AMBER, "roll: C3's key not lit (%04x)", fb[(ROLL_K + 6) * W + cx]);
-        CHECK(fb[(ROLL_K - 2) * W + cx] == S_AMBER, "roll: C3's bar not down to the keys");
+        CHECK(fb[(ROLL_K + 6) * W + cx] == S_GREEN, "roll: C3's key not lit green (%04x)", fb[(ROLL_K + 6) * W + cx]);
+        CHECK(fb[(ROLL_K - 2) * W + cx] == S_GREEN, "roll: C3's bar not down to the keys, green as it sounds");
         CHECK(fb[(ROLL_K + 6) * W + ex] == S_KEY_W, "roll: E3's key lit before it sounds (%04x)", fb[(ROLL_K + 6) * W + ex]);
         for (y = ROLL_T; y < ROLL_K; y++)
             cyan += fb[y * W + ex] == S_CYAN;
@@ -526,14 +526,22 @@ int main(int argc, char **argv)
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
             held[52] = 100, rv.roll_held = held;
-            for (k = 0; k < 3 && fb[(ROLL_K + 6) * W + ex] != S_CYAN; k++)
+            for (k = 0; k < 3 && fb[(ROLL_K + 6) * W + ex] != S_GREEN; k++)
                 screen_draw(&rv);
-            CHECK(fb[(ROLL_K + 6) * W + ex] == S_CYAN, "roll: E3 held not lit at once (%04x after %u)", fb[(ROLL_K + 6) * W + ex], k);
+            CHECK(fb[(ROLL_K + 6) * W + ex] == S_GREEN, "roll: E3 held not lit green at once (%04x after %u)", fb[(ROLL_K + 6) * W + ex], k);
+            rv.rec = 3;                     /* the owner (2026-12-01): your keys blue dubbing, red replacing */
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            CHECK(fb[(ROLL_K + 6) * W + ex] == S_BLUE, "roll: E3 held dubbing not blue (%04x)", fb[(ROLL_K + 6) * W + ex]);
+            rv.rec = 2;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            CHECK(fb[(ROLL_K + 6) * W + ex] == S_RED, "roll: E3 held replacing not red (%04x)", fb[(ROLL_K + 6) * W + ex]);
             held[52] = 0;
             rv.rec = 3, rv.roll_pos = 24;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            CHECK(fb[(ROLL_K - 1) * W + 2] == S_RED, "roll: the playhead not red dubbing (%04x)", fb[(ROLL_K - 1) * W + 2]);
+            CHECK(fb[(ROLL_K - 1) * W + 2] == S_BLUE, "roll: the playhead not blue dubbing (%04x)", fb[(ROLL_K - 1) * W + 2]);
             for (k = 0; k < 128; k++)
                 down[k] = -1;
             held[64] = 90, down[64] = 250;
@@ -544,7 +552,7 @@ int main(int argc, char **argv)
             ppm(dir, "roll_first_take");
             CHECK(fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx] == S_AMBER, "first take: the note played not risen (%04x)",
                   fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx]);
-            CHECK(fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx] == S_CYAN, "first take: the held note not growing (%04x)",
+            CHECK(fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx] == S_RED, "first take: the held note not growing red (%04x)",
                   fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx]);
             CHECK(fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1] == S_DIM, "first take: no bar line (%04x)",
                   fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1]);
@@ -559,7 +567,7 @@ int main(int argc, char **argv)
         for (k = 0; screen_draw(&rv) && k < 80; k++)
             ;
         flush_all();
-        CHECK(fb[(ROLL_K + 6) * W + ex] == S_AMBER, "roll: E3's key not lit as it sounds");
+        CHECK(fb[(ROLL_K + 6) * W + ex] == S_GREEN, "roll: E3's key not lit as it sounds");
         memcpy(inc, fb, sizeof fb);
         screen_reset();
         screen_draw_all(&rv);
