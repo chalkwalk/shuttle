@@ -202,7 +202,7 @@ for the grid. There is no long press.
 | keys, UP/DOWN | play the focused track (or the key group); octave |
 | REC | record on the focused track: stopped, armed (PLAY or the first key starts it); playing, from the next grid line (OK: now); again: the end on the grid (a double tap: now). A first take goes on as a dub (a double tap: no dub); left running it stops at the most (seq 64 steps, seq2 128), its last bar counted down in amber. A track with material: a take over it, dub or replace (NO then REC). Knobs turned while seq records are kept as moves and played with the loop (four a track; NO held + turn clears one). On seq's step page with REC lit, the keys write steps |
 | NO held while recording | wipe what passes (a tap: nothing wiped) |
-| NO held + REC | replace or dub: how every take goes over a loop (global, not saved; `R`/`D` on the top line). To clear a track, hold NO through a dub's loop |
+| NO held + REC | replace or dub: how every take goes over a loop (global, not saved; the title's mark: a disc replace, a ring dub). To clear a track, hold NO through a dub's loop |
 | KEEP + REC | keep the last bars just played (notes, or audio on a looper) |
 | TRACKS + NO | BACK: the last take, wipe, swap, load or store undone; again: forward |
 | TRACKS held + a stage button | focus that track; hold one, tap others: a key group |

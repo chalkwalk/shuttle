@@ -88,9 +88,11 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   ends it on the grid, a double tap ends it now.
 - **Replace or dub**: **NO then REC** (NO held, REC pressed) flips how every take goes over a
   loop, recording or not: **dub** adds what you play; **replace** wipes what passes, each pass,
-  until REC (`T1 REPLACING`). The top line shows `D` or `R` after the track on a track that
-  records; REC's LED is lit longer replacing. A flip mid-take changes it at once; the sliver NO
-  wiped before REC landed comes back. Not saved: every start is dub. A first take never goes on
+  until REC (`T1 REPLACING`). The title shows it as one mark left of the track: its shape is what
+  REC does on the track (a disc: record or replace, and always on an empty track, a first take;
+  a ring: overdub), its colour when (grey: if you press REC; red blinking: pending; red: now).
+  REC's LED is lit longer replacing. A flip mid-take changes it at once; the sliver NO wiped
+  before REC landed comes back. Not saved: every start is dub. A first take never goes on
   replacing.
 - **Knob moves**: while a seq's take records or dubs, turn any knob of the track's stages (not the
   level, pan or sends, which are MIX's) and the moves are kept, four points a step, and played back

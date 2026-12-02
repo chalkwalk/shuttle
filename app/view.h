@@ -200,7 +200,7 @@ static void view_roll(struct shuttle_view *v, unsigned ss)
     static const void *mem;
     const struct slot *sl = &slots[ss];
     int g = sl->desc->pos ? sl->desc->pos(sl->mem, 1) : 0;
-    unsigned oct = (unsigned)param_named(ss, "octaves", 3), low = (unsigned)param_named(ss, "low", 2);
+    unsigned oct = (unsigned)param_named(ss, "octaves", 3);
     if (g != gen || sl->mem != mem) {
         static uint8_t b[MOD_STATE_MAX];
         unsigned n = sl->desc->save ? sl->desc->save(sl->mem, b, sizeof b) : 0, k;
@@ -216,7 +216,10 @@ static void view_roll(struct shuttle_view *v, unsigned ss)
     oct = oct < 1 ? 1 : oct > 3 ? 3 : oct;
     v->roll = notes, v->roll_n = nn, v->roll_gen = (unsigned)g;
     v->roll_len = (unsigned)param_named(ss, "length", 0) * 24, v->roll_zoom = (unsigned)param_named(ss, "zoom", 16);
-    v->roll_nkeys = 12 * oct + 1, v->roll_low = 12 * (low + 1);
+    v->roll_nkeys = 12 * oct + 1;
+    /* from the keyboard's lowest key, so the roll's keys are the keys under your hands and the
+     * octave buttons move it (the owner, 2026-12-01; seq2's own `low` put it an octave down) */
+    v->roll_low = (unsigned)(UI_LOWEST + 12 * ui.octave);
     v->roll_bar = (host_time.meter ? host_time.meter : 4) * (host_time.unit == 8 ? 48 : 96);
     v->roll_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
     v->roll_held = keys_vel;
@@ -792,6 +795,19 @@ static const char *send_fx_name(unsigned b)
 }
 static unsigned est_line, est_blk, est_have, est_trk[NTRACKS];  /* the line, and each track's (the scope's columns) */
 static int src_con(unsigned s, char *line, size_t z);   /* source.h */
+/* REC's mark's shape on the title (screen.h): what REC does on track t, 'R' a disc (record, replace),
+ * 'D' a ring (overdub), 0 a track that doesn't record. Recording or replacing a disc, dubbing a ring;
+ * not yet, an empty track (length 0: a first take) a disc, else the replace/dub mode's. */
+static unsigned rec_mark(unsigned t)
+{
+    unsigned rs = rec_state(t) & 0xFFu;
+    if (rec_k(t) < 0)
+        return 0;
+    if (rs >= MOD_RS_RECORDING)
+        return rs == MOD_RS_DUBBING && seq_rmode_of(t) <= 0 ? 'D' : 'R';
+    return rec_param(t, "length", 1) == 0 || rec_replace ? 'R' : 'D';
+}
+
 static int show(void)
 {
     int drawn;
@@ -848,7 +864,7 @@ static int show(void)
     }
     v.dropped = gov_flash && (int32_t)(gov_flash - ui.now) > 0;
     v.rec = ui.rec, v.blink = ui.now / (UI_RATE / 2) % 2 == 0;   /* (armed: as REC's LED blinks) */
-    v.rec_mode = rec_k(focus_track) >= 0 ? (rec_replace ? 'R' : 'D') : 0;   /* (a track that records) */
+    v.rec_mode = rec_mark(focus_track);
     v.info = pending >= 0 ? files[pending].info : 0;
     v.stage_label = st == ST_SEND ? (send_sel ? "SEND B" : "SEND A") : st == ST_MFX ? mfx_label() : 0;
     v.focus = st;

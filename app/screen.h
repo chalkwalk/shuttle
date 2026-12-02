@@ -161,7 +161,7 @@ struct shuttle_view {
     unsigned trk_on;                        /* keystrip: the tracks that sound (bits 0-4), lit as the SET LEDs */
     unsigned estimate;                      /* every track at its voice limit, tenths of a % (0: none) */
     unsigned dropped;                       /* a late block or a governor's cut, this last second */
-    unsigned rec_mode;                      /* REC's mode after the track: 'R' replace, 'D' dub, 0 none */
+    unsigned rec_mode;                      /* REC's mark's shape: 'R' a disc (record, replace), 'D' a ring (dub), 0 none */
     unsigned rec, blink;                    /* the focused track's recording (ui.rec: 1 armed, 2 recording,
                                              * 3 dubbing), and the armed blink's phase (1 shown) */
     unsigned bg;                            /* the background song's view (its palette) */
@@ -430,11 +430,10 @@ static int sc_status(const struct shuttle_view *v)
     char l[40], r[28], sig[80], st[8] = "", sc[8] = "", tail[20] = "";
     uint16_t bar;
     unsigned cpu = v->cpu > 99 ? 99 : v->cpu, tcpu = v->tcpu > 99 ? 99 : v->tcpu;
-    snprintf(l, sizeof l, "%s%s%s%s%s%s%s", v->rec ? "  " : "", v->track ? (v->tscope ? "[T1] " : "T1 ") : "",
-             v->rec_mode == 'R' ? "R " : v->rec_mode == 'D' ? "D " : "", v->song,
+    snprintf(l, sizeof l, "%s%s%s%s%s%s", v->rec_mode ? "  " : "", v->track ? (v->tscope ? "[T1] " : "T1 ") : "", v->song,
              v->dirty ? "*" : "", v->setst[0] ? " " : "", v->setst);   /* (the song heard, always: the review C18) */
     if (v->track)
-        l[(v->rec ? 2 : 0) + (v->tscope ? 2 : 1)] = (char)('0' + v->track);
+        l[(v->rec_mode ? 2 : 0) + (v->tscope ? 2 : 1)] = (char)('0' + v->track);
     if (v->scene_no)
         snprintf(st, sizeof st, " St%u", v->scene_no);
     if (v->set_no)
@@ -489,7 +488,7 @@ static int sc_status(const struct shuttle_view *v)
     /* Two pieces: the bar and the left (the song, the track: seldom), and the right (the beat,
      * the CPU: every beat), which clears only its own place. The whole line was 0.46 ms, more
      * than a busy song leaves, so the beat stopped (2026-11-04). */
-    snprintf(sig, sizeof sig, "%s|%x|%x%x|%u%u", l, bar, v->latch_on, v->latch_mask, v->rec, v->rec == 1 && v->blink);
+    snprintf(sig, sizeof sig, "%s|%x|%x%x|%u%u", l, bar, v->latch_on, v->latch_mask, v->rec * 256 + v->rec_mode, v->rec == 1 && v->blink);
     if (strcmp(sc_sig[0], sig)) {
         if (!sc_changed(0, sig))
             return 0;
@@ -499,13 +498,15 @@ static int sc_status(const struct shuttle_view *v)
         fb_rect(0, 18, W, 3, bar);
         sc_latch_block(v);
         fb_text(4 + SC_LB, 3, l, S_TEXT, FB_CLEAR, 1);
-        if (v->rec && (v->rec != 1 || v->blink)) {  /* REC (the owner, 2026-12-01: the LED takes learning):
-                                             * a red disc recording, a ring dubbing, the disc blinking armed;
-                                             * white-edged, to show on the red bar too */
-            int cx = 4 + SC_LB + 5, cy = 10;
-            fb_ring(cx, cy, 5, 0, S_TEXT);
-            fb_ring(cx, cy, 4, 0, S_RED);
-            if (v->rec == 3)
+        if (v->rec_mode) {                  /* REC (the owner, 2026-12-01): one mark, six states. Its shape
+                                             * is what REC does here (a disc: record or replace; a ring:
+                                             * overdub), its colour when: grey if you press REC, red
+                                             * blinking pending, red now (white-edged, to show on the red bar) */
+            int cx = 4 + SC_LB + 5, cy = 10, red = v->rec >= 2 || (v->rec == 1 && v->blink);
+            if (red)
+                fb_ring(cx, cy, 5, 0, S_TEXT);
+            fb_ring(cx, cy, 4, 0, red ? S_RED : S_MUTED);
+            if (v->rec_mode == 'D')
                 fb_ring(cx, cy, 2, 0, bar);
         }
         sc_sig[37][0] = 0;                  /* the right, on the new bar */

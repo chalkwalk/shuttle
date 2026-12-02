@@ -493,7 +493,7 @@ int main(int argc, char **argv)
             memcpy(d0, fb, sizeof d0);
             av.rec_mode = 'R';
             screen_draw_all(&av), flush_all();
-            CHECK(memcmp(d0, fb, sizeof d0), "top line: no R for REC's mode");
+            CHECK(memcmp(d0, fb, sizeof d0), "top line: no mark for REC's mode");
         }
         {   /* the lanes out of the song's scale dark (item 6, 2026-12-01): D major's F dark, its F# not;
              * none given, the piano's (C major's) */
@@ -939,23 +939,31 @@ int main(int argc, char **argv)
             }
             t.cpu = 50, t.dropped = 0;
         }
-        {                                   /* REC on the title (the owner, 2026-12-01: the LED takes
-                                             * learning): a red disc recording, a ring dubbing, the disc
-                                             * blinking armed; the text after it moves over */
+        {                                   /* REC on the title (the owner, 2026-12-01): one mark, six
+                                             * states. Its shape is what REC does on the track (a disc:
+                                             * record or replace; a ring: overdub), its colour when (grey:
+                                             * if you press REC; blinking red: pending; red: now) */
             struct shuttle_view r = t;
             int cx = 4 + SC_LB + 5, cy = 10;
-            r.rec = 2, r.blink = 1, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 5 + cy * W] == S_TEXT, "REC: no red disc (%04x %04x)",
-                  fb[cx + cy * W], fb[cx + 5 + cy * W]);
-            r.rec = 3, status_all(&r);
-            CHECK(fb[cx + cy * W] != S_RED && fb[cx + 3 + cy * W] == S_RED, "dub: not a ring (%04x %04x)",
+            r.rec_mode = 'R', r.rec = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_MUTED, "replace if you record: no grey disc (%04x)", fb[cx + cy * W]);
+            r.rec_mode = 'D', status_all(&r);
+            CHECK(fb[cx + cy * W] != S_MUTED && fb[cx + 3 + cy * W] == S_MUTED, "overdub if you record: not a grey ring (%04x %04x)",
                   fb[cx + cy * W], fb[cx + 3 + cy * W]);
-            r.rec = 1, r.blink = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] != S_RED, "armed, blink off: the disc shown");
-            r.blink = 1, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_RED, "armed, blink on: no disc");
-            r.rec = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] != S_RED, "not recording: a disc left");
+            r.rec_mode = 'R', r.rec = 1, r.blink = 1, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_RED, "record pending, blink on: no red disc");
+            r.blink = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_MUTED, "record pending, blink off: not the grey disc (%04x)", fb[cx + cy * W]);
+            r.rec_mode = 'D', r.blink = 1, status_all(&r);
+            CHECK(fb[cx + cy * W] != S_RED && fb[cx + 3 + cy * W] == S_RED, "overdub pending: not a red ring");
+            r.rec_mode = 'R', r.rec = 2, r.blink = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 5 + cy * W] == S_TEXT, "recording: no red disc (%04x %04x)",
+                  fb[cx + cy * W], fb[cx + 5 + cy * W]);
+            r.rec_mode = 'D', r.rec = 3, status_all(&r);
+            CHECK(fb[cx + cy * W] != S_RED && fb[cx + 3 + cy * W] == S_RED, "overdubbing: not a red ring (%04x %04x)",
+                  fb[cx + cy * W], fb[cx + 3 + cy * W]);
+            r.rec_mode = 0, r.rec = 0, status_all(&r);
+            CHECK(fb[cx + cy * W] != S_RED && fb[cx + cy * W] != S_MUTED, "a track that doesn't record: a mark left");
         }
         {                                   /* five colours, each its own */
             const uint16_t c[5] = { S_BAR_OK, S_BAR_EST, S_BAR_NEAR, S_BAR_HIGH, S_BAR_OVER };

@@ -11,7 +11,7 @@
  *     before the take. NO held while dubbing wipes what passes (as seq); a key meanwhile only its note;
  *   - the keys pass through, recording or not;
  *   - quantize moves each start to the nearest line as it plays; nothing stored changes;
- *   - zoom, octaves and low are the page's (Shuttle draws the roll from save() and pos());
+ *   - zoom and octaves are the page's (Shuttle draws the roll from save() and pos());
  *   - editing (the "edit" page, 2026-12-01): a cursor, `at` (16ths) and `key`; the note under it
  *     (its start in that 16th, that key) is `note len` (16ths; 0: none: up from 0 adds one, down
  *     to 0 deletes it) and `note vel`. The four mirror the note as the cursor moves, so setting the
@@ -33,7 +33,7 @@ static const struct mod_param params[NP] = {
     { "quantize", "",  0, 4, 0,   MOD_INT },         /* off, 1/32, 1/16, 1/8, 1/4: at playback */
     { "zoom",     "",  4, 32, 16, MOD_INT },         /* steps on the screen */
     { "octaves",  "",  1, 3, 3,   MOD_INT },         /* the keys shown */
-    { "low",      "",  0, 6, 2,   MOD_INT },         /* the lowest C shown: C0 .. C6 (48 = C3) */
+    { "low",      "",  0, 6, 2,   MOD_INT, MOD_P_NO_STATE | MOD_P_HIDDEN },   /* unused: the roll follows the keys and their octave (kept so the indices stay) */
     { "at",       "",  0, MAX_STEPS - 1, 0, MOD_INT, MOD_P_NO_STATE },   /* the cursor: a 16th */
     { "key",      "",  0, 127, 60, MOD_INT, MOD_P_NO_STATE },
     { "note len", "",  0, 64, 0,  MOD_INT, MOD_P_NO_STATE },   /* the note under the cursor, 16ths */
@@ -604,9 +604,8 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
-static const uint8_t page_map[12] = { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_AT, P_KEY, P_NLEN, P_NVEL,
-                                      P_LOW, MOD_PAGE_NONE, MOD_PAGE_NONE, MOD_PAGE_NONE };
-static const char *const page_names[3] = { "roll", "edit", "keys" };
+static const uint8_t page_map[8] = { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_AT, P_KEY, P_NLEN, P_NVEL };
+static const char *const page_names[2] = { "roll", "edit" };   /* (the keys page's `low` went: the roll follows the keys) */
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "seq2", "ELZ_1 platform", "MIT",
@@ -615,7 +614,7 @@ const struct mod_desc module_desc = {
     0, MOD_F_REC_NOTES, clock, label, record,
     "A piano roll: notes fall onto the keys. REC records as played (length rec: the take sets it).",
     0, pos,
-    0, 3, page_map, page_names,             /* voices; pages */
+    0, 2, page_map, page_names,             /* voices; pages */
     0, 0, 0,                                /* grid */
     0,                                      /* status */
     0, 0, { 0 }, 0,                         /* cost, version, cost_m, pad */

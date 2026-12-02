@@ -2958,6 +2958,7 @@ static void seq2_app_test(void)
     CHECK(slots[S_MIDI].mem && !strcmp(slots[S_MIDI].desc->name, "seq2") && rec_k(0) == S_MIDI, "seq2: not loaded (%d)", rec_k(0));
     mix[X_GRID] = 0;
     hr_press(B_REC), hr_run(5);
+    CHECK(rec_mark(0) == 'R', "REC's mark armed on an empty track (a first take, dub mode): %c", rec_mark(0));
     CHECK(rec_state(0) == MOD_RS_ARMED, "seq2: REC from a stop not armed (%u)", rec_state(0));
     for (i = 0; i < 3; i++)                 /* three notes, the first starts it */
         hr_key_down(white_key(7 + 2 * i)), hr_run(60), hr_key_up(white_key(7 + 2 * i)), hr_run(60);
@@ -2970,6 +2971,19 @@ static void seq2_app_test(void)
     memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
     CHECK(rv.view == VIEW_ROLL && rv.roll_n == 3 && rv.roll_len == 24 * (unsigned)param_named(S_MIDI, "length", 0)
           && rv.roll_nkeys == 37, "seq2: the roll has %u notes, a loop of %u", rv.roll_n, rv.roll_len);
+    CHECK(rec_mark(0) == 'D', "REC's mark after a take in dub: %c", rec_mark(0));
+    rec_replace = 1;
+    CHECK(rec_mark(0) == 'R', "REC's mark after a take in replace: %c", rec_mark(0));
+    rec_replace = 0;
+    CHECK(rv.roll_low == UI_LOWEST + 12 * ui.octave, "seq2: the roll starts at %u, the keys at %d",
+          rv.roll_low, UI_LOWEST + 12 * ui.octave);
+    {   /* the owner (2026-12-01): the roll follows the octave shift, so 1 or 2 octaves can look anywhere */
+        int o = ui.octave;
+        ui.octave = 1, memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
+        CHECK(rv.roll_low == UI_LOWEST + 12, "seq2: octave +1 left the roll at %u", rv.roll_low);
+        ui.octave = o;
+    }
+    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
     n0 = rv.roll_n;
     hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(5);   /* BACK */
     memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
