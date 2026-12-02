@@ -58,6 +58,14 @@ and the principles and goals open to review. Mocks: `tools/uimock.py`, rounds in
 ## Open
 
 - Fonts on the real panel (6x10 against font15) when the owner is at the unit.
-- The ABI: declared view kinds (roll, steps, rings, wave, meter) with one data callback; live
-  outputs for meters; a short status word per module; short and long parameter names.
+- The ABI, decided (owner, 2026-12-02): **declared view kinds plus a canvas as the last resort**.
+  Kinds (steps, rings, wave/envelope, meter, text lines) are drawn by the host from one data
+  callback; a module whose picture fits none (seq2's roll, its rising first take and live keys)
+  draws its own on a canvas. My calls, to confirm in the design: the canvas is the body region
+  only, through the SDK's small draw set (rect, line, text in the two fonts, the palette's
+  colours, no free RGB), called only when the module says its picture changed, its time counted
+  in the cost line; the host keeps the bars, strip, status, dashes and knobs. The per-module
+  host code (seq grid, euclid rings, seq2 roll, waves, lanes) moves to kinds or to canvases.
+- Also in the ABI: live outputs for the strip's meters; a short status word per module; short
+  and long parameter names.
 - The north star and GOALS, reviewed with the owner.
