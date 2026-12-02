@@ -14,6 +14,7 @@
 
 #include "fmt.h"
 #include "names.h"                          /* the songs' names: their words (SONG's name page) */
+#include "font10.h"                         /* screen v2's small font, 6x10 (tools/font10.py) */
 #define snprintf(...)   fmt_snprintf(__VA_ARGS__)
 
 #define SC(r, g, b)     BGR565(r, g, b)
@@ -410,6 +411,44 @@ static const uint8_t sc_tiny_rows[10][5] = {   /* L A T C H 1 2 3 4 5: three bit
     { 4, 4, 4, 4, 7 }, { 2, 5, 7, 5, 5 }, { 7, 2, 2, 2, 2 }, { 3, 4, 4, 4, 3 }, { 5, 5, 7, 5, 5 },
     { 2, 6, 2, 2, 7 }, { 6, 1, 2, 4, 7 }, { 6, 1, 2, 1, 6 }, { 5, 5, 7, 1, 1 }, { 7, 4, 6, 1, 6 },
 };
+/* Screen v2's small text (6x10, 6 px a letter, no gap of its own: the glyphs keep one): for
+ * secondary words (units, labels, the set's place). bg FB_CLEAR leaves the background.
+ * Returns the width drawn. */
+static int sc_small(int x, int y, const char *s, uint16_t fg, uint16_t bg)
+{
+    int x0 = x;
+    for (; *s; s++, x += 6) {
+        unsigned ch = (unsigned char)*s, col, r;
+        if (ch < 0x20 || ch > 0x7E)
+            ch = '?';
+        for (col = 0; col < 6; col++) {
+            unsigned bits = FONT10_COLS[ch - 0x20][col];
+            for (r = 0; r < FONT10_H; r++)
+                if (bits >> r & 1)
+                    fb_pixel(x + (int)col, y + (int)r, fg);
+                else if (bg != FB_CLEAR)
+                    fb_pixel(x + (int)col, y + (int)r, bg);
+        }
+    }
+    return x - x0;
+}
+
+static int sc_small_width(const char *s)
+{
+    return 6 * (int)strlen(s);
+}
+
+/* The side strips' letters (5x8): 'M' over the master, '%' over the CPU. */
+static void sc_cap(int x, int y, char c, uint16_t fg)
+{
+    const uint8_t *g = FONT10_CAPS[c == '%'];
+    unsigned col, r;
+    for (col = 0; col < 5; col++)
+        for (r = 0; r < 8; r++)
+            if (g[col] >> r & 1)
+                fb_pixel(x + (int)col, y + (int)r, fg);
+}
+
 static void sc_tiny(int x, int y, unsigned g, uint16_t c)
 {
     unsigned r, b;

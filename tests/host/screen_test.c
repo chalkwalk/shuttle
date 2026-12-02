@@ -105,6 +105,23 @@ int main(int argc, char **argv)
     struct shuttle_view v;
     unsigned i, calls;
     uint32_t before;
+    {                                       /* the small font (screen v2): 6x10, 6 px a letter, nothing
+                                             * outside its 10 rows */
+        unsigned x, y, in = 0, out = 0;
+        fb_rect(0, 0, W, 40, S_BG);
+        CHECK(sc_small(10, 10, "Ab", S_TEXT, S_BG) == 12, "small: width of Ab");
+        CHECK(sc_small_width("abc") == 18, "small: width of abc");
+        for (y = 0; y < 40; y++)
+            for (x = 0; x < 40; x++)
+                if (fb[y * W + x] == S_TEXT)
+                    *(y >= 10 && y < 20 && x >= 10 && x < 22 ? &in : &out) += 1;
+        CHECK(in > 10 && !out, "small: ink in its box %u, outside %u", in, out);
+        sc_cap(30, 0, 'M', S_TEXT);
+        for (y = 0, in = 0; y < 8; y++)
+            for (x = 30; x < 35; x++)
+                in += fb[y * W + x] == S_TEXT;
+        CHECK(in > 5, "small: the M cap drew %u", in);
+    }
     {                                       /* a pick table's column names fit their 46 px (the user,
                                              * 2026-11-30: wavedrum's "kick start" ran into the next) */
         char s[16];
