@@ -44,7 +44,8 @@ def load_small(name="5x8"):
     return ImageFont.load(base + ".pil")
 
 
-SMALL = load_small("5x8")
+FONTS = {"5x8": (load_small("5x8"), 5), "6x10": (load_small("6x10"), 6)}
+SMALL = FONTS["5x8"][0]
 
 
 class Frame:
@@ -57,21 +58,23 @@ class Frame:
             self.d.rectangle([x, y, x + w - 1, y + h - 1], fill=C.get(col, col) if isinstance(col, str) else col)
 
     def text(self, x, y, s, col, small=False):
+        """small: False (the panel's 6x13), True (5x8), or a font's name ("5x8", "6x10")"""
         col = C[col] if isinstance(col, str) else col
-        if small and SMALL:
-            self.d.text((x, y), s, font=SMALL, fill=col)
-            return x + 5 * len(s)
+        if small:
+            font, adv = FONTS["5x8" if small is True else small]
+            self.d.text((x, y), s, font=font, fill=col)
+            return x + adv * len(s)
         for ch in s:
             g = F15[(ord(ch) - 32) if 32 <= ord(ch) < 127 else 31]
             for c in range(6):
                 for r in range(15):
-                    if g[c] >> r & 1:
+                    if g[c] >> r & 1 and 0 <= x + c < W and 0 <= y + r < H:
                         self.im.putpixel((x + c, y + r), col)
             x += 7
         return x
 
     def width(self, s, small=False):
-        return (5 if small and SMALL else 7) * len(s)
+        return (FONTS["5x8" if small is True else small][1] if small else 7) * len(s)
 
     def text_r(self, xr, y, s, col, small=False):
         self.text(xr - self.width(s, small), y, s, col, small)
@@ -104,6 +107,50 @@ SCENE = dict(song="CyPh", dirty=True, setpos="3/8", nxt="FaWi", bpm="120.0", pos
 
 V2 = dict(top=16, chain_h=22, header=16, knobs=64, status=16, bottom=16, dashes="above", strips=True,
           half_style="bar", latch_mark="dot", groups="letters", small_labels=False, cpu_in_top=False)
+# round 1's winners (the owner, 2026-12-02): letters (small, coloured perhaps), the whole bar violet,
+# dashes above the knobs, knobs 64, side strips, the latch as a cyan edge; the font still open
+V2R2 = dict(V2, latch_mark="edge", small_labels="6x10", letter_font="5x8", letter_colour="group",
+            bottom_rows=1, top_order="song", clock="icon")
+
+
+def clock_icon(f, x, y, kind, style):
+    """the clock's source: a little clock and I (internal), E (external), or crossed (lost)"""
+    if style == "text":
+        return f.text(x, y + 4, {"int": "INT", "ext": "EXT", "lost": "LOST"}[kind], "text", small=True)
+    f.d.ellipse([x, y + 3, x + 8, y + 11], outline=C["text"])
+    f.rect(x + 4, y + 5, 1, 3, "text"), f.rect(x + 4, y + 7, 2, 1, "text")
+    if kind == "lost":
+        f.d.line([(x, y + 12), (x + 9, y + 2)], fill=C["red"], width=2)
+        return x + 11
+    return f.text(x + 10, y + 4, "I" if kind == "int" else "E", "text", small=True)
+
+
+def top_r2(f, s, o):
+    """the top bar: the song and the transport (REC, PLAY's state, the clock)"""
+    h = o["top"]
+    f.rect(0, 0, W, h, "bar_ok")
+    f.rect(0, h - 1, W, 1, "bg")
+    col = "blue" if s["rec"] == "dub" else "red"
+    if s["rec_big"]:
+        f.disc(7, 7, 6, "text"), f.disc(7, 7, 5, col)
+    else:
+        f.disc(7, 7, 2, col)
+    song = s["song"] + ("*" if s["dirty"] else " ")
+    setp = "%s>%s" % (s["setpos"], s["nxt"])
+    run = (">" if s["run"] else "#") + s["pos"]
+    if o["top_order"] == "song":           # REC, the song, the set ... the clock, tempo, transport
+        x = f.text(16, 0, song, "text")
+        f.text(x + 4, 1 if o["small_labels"] else 0, setp, "text", small=o["small_labels"])
+        x = clock_icon(f, 136, 0, s.get("clock", "int"), o["clock"])
+        f.text(x + 3, 0, s["bpm"], "text")
+        f.text_r(W - 10, 0, run, "text")
+    else:                                   # REC, transport, tempo, the clock ... the song, the set
+        x = f.text(16, 0, run, "text")
+        x = f.text(x + 4, 0, s["bpm"], "text")
+        x = clock_icon(f, x + 3, 0, s.get("clock", "int"), o["clock"])
+        f.text_r(W - 10, 1 if o["small_labels"] else 0, setp, "text", small=o["small_labels"])
+        f.text_r(W - 14 - f.width(setp, o["small_labels"]), 0, song, "text")
+    f.rect(W - 7, 4, 5, 9, "muted"), f.rect(W - 6, 5, 3, 3, "bar_ok")    # battery: three quarters
 
 
 def top_v2(f, s, o):
@@ -235,6 +282,111 @@ def bottom_v2(f, s, y, o):
         x += 6
 
 
+def bottom_r2(f, s, y, o):
+    """the keyboard: left the white keys (key, scale, octave/transpose), right the black keys
+    (tracks, the focused track's states, scenes); violet when half select is on"""
+    h = o["bottom"]
+    half = s["half"]
+    f.rect(0, y, W, h, "half" if half else "bar")
+    ink_off = "half_dim" if half else "bg"
+    lab = "%s %s" % (s["key"], s["octave"])
+    two = o["bottom_rows"] == 2
+    lf = o["letter_font"]
+    if two:                                 # a thin row each: the white keys over the black keys
+        f.text(3, y + 1, lab, "bg" if half else "muted", small="6x10")
+        f.text_r(W - 3, y + 1, "half" if half else "full", "bg" if half else "muted", small="6x10")
+        ry, rh, x = y + 12, h - 12, 3
+    else:
+        x = f.text(3, y + (h - 15) // 2, lab, "bg" if half else "muted") + 4
+        ry, rh = y, h
+    groups = [("T", s["sounding"], None, "amber"), ("st", s["st_used"], s["st_on"], "green"),
+              ("sc", s["sc_used"], s["sc_on"], "cyan")]
+    cw = 10 if two else 8                  # (one row: key and octave take 74 px, so 8 px cells)
+    for g, (name, bits, on, col) in enumerate(groups):
+        lc = col if o["letter_colour"] == "group" else ("bg" if half else "muted")
+        if o["letter_colour"] == "group" and half:
+            lc = "bg"
+        x = f.text(x, ry + (rh - 8) // 2, name, lc, small=lf) + 1
+        for i in range(5):
+            lit = bits[i] if g == 0 else (i + 1 == on)
+            used = s["used"][i] if g == 0 else bits[i]
+            f.rect(x, ry, cw - 1, rh, C[col] if lit else ink_off)
+            if rh >= 14:
+                f.text(x + (cw - 7) // 2 + (1 if cw > 8 else 0), ry + (rh - 15) // 2, str(i + 1), "bg" if lit else ("text" if used else "dim"))
+            else:
+                f.text(x + (cw - 6) // 2, ry + (rh - 10) // 2, str(i + 1), "bg" if lit else ("text" if used else "dim"), small="6x10")
+            if g == 0 and s["muted"][i]:
+                f.rect(x, ry + rh // 2, cw - 1, 1, "red")
+            if g == 0 and i + 1 == s["track"]:
+                f.rect(x, ry + rh - 2, cw - 1, 2, "text")
+            if g == 0 and s["latched"][i]:
+                f.rect(x, ry, cw - 1, 2, "cyan")
+            x += cw
+        x += 4
+
+
+def frame_r2(s, o):
+    f = Frame()
+    top_r2(f, s, o)
+    y = o["top"]
+    chain(f, s, y, o["chain_h"])
+    y += o["chain_h"]
+    header_v2(f, s, y, o["header"], o)
+    y += o["header"]
+    bottom_y = H - o["bottom"]
+    knob_y = bottom_y - 2 - o["knobs"]
+    dash_y = knob_y - 3
+    status_y = dash_y - 1 - o["status"]
+    body(f, s, 4, y, W - 4, status_y)
+    side_strips(f, s, y, status_y)
+    status(f, s, status_y, o["status"])
+    dashes(f, s, dash_y)
+    knobs(f, s, knob_y, o["knobs"], o["small_labels"])
+    bottom_r2(f, s, bottom_y, o)
+    return f
+
+
+def round2(out):
+    os.makedirs(out, exist_ok=True)
+    s = SCENE
+    pairs = []
+
+    def pair(name, fa, fb, la, lb, q):
+        fa.save(os.path.join(out, name + "_a.png")), fb.save(os.path.join(out, name + "_b.png"))
+        pairs.append(dict(a=name + "_a.png", b=name + "_b.png", a_label=la, b_label=lb, question=q))
+
+    r2 = lambda **k: frame_r2(s, dict(V2R2, **k))
+    pair("rows", r2(), r2(bottom_rows=2, bottom=24), "one row", "two rows",
+         "The bottom bar (the keyboard): one dense row (key and octave beside the groups), or two thin rows "
+         "(white keys above: key, octave, full/half; black keys below)?")
+    pair("order", r2(top_order="song"), r2(top_order="transport"), "song first", "transport first",
+         "The top bar's order: the song and set on the left and the clock and transport on the right, or "
+         "the transport by REC's circle and the song on the right?")
+    pair("letters", r2(letter_colour="group"), r2(letter_colour="muted"), "letters coloured", "letters grey",
+         "T, st and sc in their group's colour (amber, green, cyan), or grey? (On violet both are dark.)")
+    pair("letters_off", frame_r2(dict(s, half=False), dict(V2R2, letter_colour="group")),
+         frame_r2(dict(s, half=False), dict(V2R2, letter_colour="muted")), "coloured, full", "grey, full",
+         "The same with half select off (the bar not violet): coloured or grey letters?")
+    pair("font_mid", r2(small_labels="6x10"), r2(small_labels="5x8"), "6x10", "5x8",
+         "Labels (knob names and units, the set position): the in-between 6x10 font, or the 5x8?")
+    pair("font_big", r2(small_labels="6x10"), r2(small_labels=False), "6x10", "panel font",
+         "Labels: the in-between 6x10 font, or the panel's own (6x13)?")
+    pair("clock", r2(clock="icon"), r2(clock="text"), "icon", "text",
+         "The clock's source (internal here): a little clock with I, or the word INT?")
+    pair("clock_lost", frame_r2(dict(s, clock="lost"), dict(V2R2, clock="icon")),
+         frame_r2(dict(s, clock="lost"), dict(V2R2, clock="text")), "icon crossed", "LOST",
+         "The clock lost (an external clock stopped arriving): a crossed clock, or the word LOST?")
+    spec = dict(title="Shuttle screen v2, round 2",
+                brief="Round 1's winners are in every mock (letters, the whole bar violet, dashes above the "
+                      "knobs, 64 px knobs, side strips, the latch as a cyan edge). The top bar is the song and "
+                      "the transport; the bottom bar is the keyboard (white keys left, black keys right). Each "
+                      "pair differs in one thing. On a phone the size is near the panel's; on a desktop, "
+                      "lean back. The fonts can be tried on the unit later.",
+                columns=["rather have", "note"], pairs=pairs)
+    json.dump(spec, open(os.path.join(out, "spec.json"), "w"), indent=1)
+    return spec
+
+
 def frame_v2(s, o):
     f = Frame()
     top_v2(f, s, o)
@@ -320,4 +472,5 @@ def round1(out):
 
 
 if __name__ == "__main__":
-    round1(sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
+    which = sys.argv[2] if len(sys.argv) > 2 else "1"
+    (round2 if which == "2" else round1)(sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
