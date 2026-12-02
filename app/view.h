@@ -935,6 +935,7 @@ static int show(void)
         if (sets[s].used)
             v.sc_used |= 1u << s;
     }
+    v.half = ui.half;
     v.keystrip = v.tscope || ui.tracks_down || ui.keep_down || ui.half;   /* (half: what the black keys do) */
     if (v.keystrip) {
         static char klabel[24];

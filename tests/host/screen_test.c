@@ -803,6 +803,24 @@ int main(int argc, char **argv)
         CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "a countdown: one column");
         flush_all();
         CHECK(writes - before < 48 * 160, "a countdown wrote %u px", writes - before);
+        {   /* half select seen (the owner, 2026-12-01: it was invisible): the column heads violet (the
+             * focused one bright), the key strip's label on violet, the title's track on a violet chip */
+            unsigned hp = 0, x, y;
+            tv.half = 1;
+            for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
+                ;
+            CHECK(fb[62 * W + 2 * SC_COL + 2] == S_HALF_DIM && fb[62 * W + SC_COL + 2] == S_HALF,
+                  "half: the heads not violet (%04x %04x)", fb[62 * W + 2 * SC_COL + 2], fb[62 * W + SC_COL + 2]);
+            CHECK(fb[221 * W + 2] == S_HALF, "half: the key strip's label not on violet (%04x)", fb[221 * W + 2]);
+            for (y = 2; y < 17; y++)
+                for (x = 0; x < 120; x++)
+                    hp += fb[y * W + x] == S_HALF;
+            CHECK(hp > 20, "half: no violet chip on the title (%u px)", hp);
+            tv.half = 0;
+            for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
+                ;
+            CHECK(fb[62 * W + 2 * SC_COL + 2] == S_CELL && fb[221 * W + 2] != S_HALF, "half off: still violet");
+        }
         screen_draw_all(&v);
         flush_all();
         CHECK(!memcmp(was, fb, sizeof was), "out of the scope: the stage isn't back");

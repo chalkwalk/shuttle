@@ -37,6 +37,8 @@ static unsigned sc_pal;                     /* 1: the background view's, as last
 #define S_RED           SC(255, 59, 48)
 #define S_GREEN         SC(76, 217, 100)
 #define S_BLUE          SC(64, 128, 255)
+#define S_HALF          SC(160, 110, 245)   /* half select (white keys in the scale): its own colour */
+#define S_HALF_DIM      SC(72, 52, 124)
 /* The title bar, by the load (the owner, 2026-11-30): green all fits; yellow the estimate over
  * (every track at its limit) but what runs is fine; orangey yellow what runs at 65 %; reddy
  * orange at 85 %; red for a second when something was dropped (a late block, or the governor
@@ -159,6 +161,7 @@ struct shuttle_view {
     unsigned track, tscope;                 /* the focused track 1-5 (0: none shown); track scope */
     unsigned keystrip;                      /* show the T/st/sc keystrip at y=220 (SET, or TRACKS/KEEP held) */
     const char *keystrip_label;             /* left label on the keystrip (song key or "KEEP") */
+    unsigned half;                          /* half select on (ui.half): violet heads, label, a chip on the title */
     unsigned trk_used, st_used, sc_used;    /* keystrip: bits 0-4 used (empty=dim, used=text, active=lit) */
     unsigned trk_on;                        /* keystrip: the tracks that sound (bits 0-4), lit as the SET LEDs */
     unsigned estimate;                      /* every track at its voice limit, tenths of a % (0: none) */
@@ -490,7 +493,8 @@ static int sc_status(const struct shuttle_view *v)
     /* Two pieces: the bar and the left (the song, the track: seldom), and the right (the beat,
      * the CPU: every beat), which clears only its own place. The whole line was 0.46 ms, more
      * than a busy song leaves, so the beat stopped (2026-11-04). */
-    snprintf(sig, sizeof sig, "%s|%x|%x%x|%u%u", l, bar, v->latch_on, v->latch_mask, v->rec * 256 + v->rec_mode, v->rec == 1 && v->blink);
+    snprintf(sig, sizeof sig, "%s|%x|%x%x|%u%u%u", l, bar, v->latch_on, v->latch_mask, v->rec * 256 + v->rec_mode, v->rec == 1 && v->blink,
+             v->half);
     if (strcmp(sc_sig[0], sig)) {
         if (!sc_changed(0, sig))
             return 0;
@@ -499,6 +503,11 @@ static int sc_status(const struct shuttle_view *v)
         fb_rect(0, 0, sc_rx, 18, bar);
         fb_rect(0, 18, W, 3, bar);
         sc_latch_block(v);
+        if (v->half && v->track) {          /* half select: the track on a violet chip (the owner, 2026-12-01) */
+            char pre[4];
+            snprintf(pre, sizeof pre, "%s%s", v->rec_mode ? "  " : "", v->tscope ? "[" : "");
+            fb_rect(4 + SC_LB + fb_text_width(pre, 1) - 1, 2, fb_text_width("T1", 1) + 2, 15, S_HALF);
+        }
         fb_text(4 + SC_LB, 3, l, S_TEXT, FB_CLEAR, 1);
         if (v->rec_mode) {                  /* REC (the owner, 2026-12-01): always there, the large
                                              * circle's place kept so nothing moves. Its colour is how REC
@@ -845,7 +854,7 @@ static int sc_stage(const struct shuttle_view *v)
             snprintf(b + strlen(b), sizeof b - strlen(b), "|S%u,%08x", v->list_pos, (unsigned)h);
         }
         snprintf(b + strlen(b), sizeof b - strlen(b), "|%.50s|K%u,%x,%x,%x,%x,%u,%u,%u", v->message ? v->message : "",
-                 v->keystrip, v->trk_used, v->trk_on, v->st_used, v->sc_used, v->track, v->scene_no, v->set_no + 256 * v->set_dev);
+                 v->keystrip + 2 * v->half, v->trk_used, v->trk_on, v->st_used, v->sc_used, v->track, v->scene_no, v->set_no + 256 * v->set_dev);
         if (strcmp(sc_sig[35], b)) {
             snprintf(sc_sig[35], sizeof sc_sig[35], "%s", b);
             sc_sig[5][0] = 0;
@@ -2117,10 +2126,10 @@ static int sc_mgrid(const struct shuttle_view *v)
 /* Track scope: five columns over what the stage showed. A column a call, cleared in slices
  * first, as a held MENU must not cost a late block. */
 #define SC_COL          48
-static void sc_col(const struct track_col *c, unsigned t)
+static void sc_col(const struct track_col *c, unsigned t, unsigned half)
 {
     int x = (int)t * SC_COL, mid = x + SC_COL / 2, w = SC_COL - 2, on = c->name[1] != 0;
-    uint16_t head = c->focus ? S_AMBER : c->group ? S_CYAN : S_CELL;
+    uint16_t head = c->focus ? (half ? S_HALF : S_AMBER) : c->group ? S_CYAN : half ? S_HALF_DIM : S_CELL;   /* (half: violet) */
     char s[16];
     fb_rect(x, 58, SC_COL, 146, S_BG);
     fb_rect(x, 58, w, 14, head);
@@ -2128,7 +2137,7 @@ static void sc_col(const struct track_col *c, unsigned t)
     /* the tag set as the black keys that pick the track lie: a pair, then three (the user,
      * 2026-11-20); only the tag moves, the column stays under its button and knob */
     static const int8_t key_ofs[5] = { 8, -8, 8, 0, -8 };
-    fb_text_centre(mid - 1 + key_ofs[t], 58, s, c->focus || c->group ? S_BG : S_MUTED, FB_CLEAR, 1);
+    fb_text_centre(mid - 1 + key_ofs[t], 58, s, c->focus || c->group ? S_BG : half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     snprintf(s, sizeof s, "%.6s", c->name);   /* (eight pixels a letter, the column is 48) */
     fb_text_centre(mid - 1, 75, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
     if (!on)
@@ -2175,8 +2184,10 @@ static void sc_keystrip(const struct shuttle_view *v)
     int x = W - 2 - 3 * 5 * 9 - 2 * 6 - 8 - 16 - 16;
     char s[12];
     fb_rect(0, 220, W, 16, S_BAR);
+    if (v->half)                            /* half select: the scale the white keys play, on violet */
+        fb_rect(0, 220, x - 4, 16, S_HALF);
     snprintf(s, sizeof s, "%.*s", (x - 8) / 8, k);
-    fb_text(4, 223, s, S_MUTED, FB_CLEAR, 1);
+    fb_text(4, 223, s, v->half ? S_BG : S_MUTED, FB_CLEAR, 1);
     for (g = 0; g < 3; g++) {
         fb_text(x, 223, grp[g], S_MUTED, FB_CLEAR, 1);
         x += g ? 16 : 8;
@@ -2215,16 +2226,16 @@ static int sc_tracks(const struct shuttle_view *v)
     }
     for (t = 0; t < 5; t++) {
         const struct track_col *c = &v->col[t];
-        snprintf(sig, sizeof sig, "%s|%u|%u|%u|%u|%u%u|%u%u|%u|%u|%u|%s|%u|%u|%u", c->name, c->voices, c->limit, c->level, c->state,
+        snprintf(sig, sizeof sig, "%s|%u|%u|%u|%u|%u%u|%u%u|%u|%u|%u|%s|%u|%u|%u|%u", c->name, c->voices, c->limit, c->level, c->state,
                  c->deviated, c->changed, c->muted, c->mute_dev, c->focus, c->group, c->cost, c->due ? c->due : "", c->wait, c->held,
-                 c->midi ? c->out_ch + 1 : 0);
+                 c->midi ? c->out_ch + 1 : 0, v->half);
         if (sc_changed(13 + t, sig)) {
-            sc_col(c, t);
+            sc_col(c, t, v->half);
             return 1;
         }
     }
     snprintf(sig, sizeof sig, "%.40s|%.10s|%u|%x|%x|%x|%u", v->message && *v->message ? v->message : "-",
-             v->keystrip_label ? v->keystrip_label : "", v->track * 32 + v->trk_on, v->trk_used, v->st_used, v->sc_used,
+             v->keystrip_label ? v->keystrip_label : "", v->track * 32 + v->trk_on + 1024 * v->half, v->trk_used, v->st_used, v->sc_used,
              v->scene_no * 16 + v->set_no + 256 * v->set_dev);
     if (sc_changed(18, sig)) {
         if (v->message && *v->message && strncmp(v->message, "key ", 4)) {
