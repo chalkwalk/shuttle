@@ -563,6 +563,24 @@ int main(int argc, char **argv)
             held[64] = 0, rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.rec = 0, rv.roll_down = 0, rv.roll_bar = 384;
             rv.roll_held = 0;
         }
+        {   /* half select on seq2's roll (the owner, 2026-12-01): the black keys' strip there too, and
+             * it follows a mute */
+            rv.keystrip = 1, rv.half = 1, rv.keystrip_label = "C Ion", rv.trk_on = 1;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            CHECK(fb[221 * W + 2] == S_HALF, "roll, half: no key strip (%04x)", fb[221 * W + 2]);
+            rv.trk_on = 3;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            {
+                int x2 = W - 2 - 3 * 5 * 9 - 2 * 6 - 8 - 16 - 16 + 8 + 9;   /* T2's box */
+                CHECK(fb[221 * W + x2 + 1] == S_AMBER, "roll, half: the strip didn't follow T2 sounding (%04x)", fb[221 * W + x2 + 1]);
+            }
+            rv.keystrip = 0, rv.half = 0, rv.keystrip_label = 0, rv.trk_on = 0;
+            for (k = 0; screen_draw(&rv) && k < 80; k++)
+                ;
+            CHECK(fb[221 * W + 2] != S_HALF, "roll: the strip left behind");
+        }
         rv.roll_pos = 200;                  /* E3 sounds now */
         for (k = 0; screen_draw(&rv) && k < 80; k++)
             ;

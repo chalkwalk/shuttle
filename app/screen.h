@@ -1141,6 +1141,23 @@ static int sc_roll(const struct shuttle_view *v)
         roll_band(v, v->roll_pos, ROLL_K, ROLL_B);
         return 1;
     }
+    {   /* the black keys' strip under the roll, as on every page (half select: always; the owner,
+         * 2026-12-01), redrawn alone when what it shows changes */
+        static char ks[96];
+        char k[96];
+        snprintf(k, sizeof k, "%u|%u|%.10s|%x|%x|%x|%x|%u|%u|%u", v->keystrip, v->half, v->keystrip_label ? v->keystrip_label : "",
+                 v->trk_on, v->trk_used, v->st_used, v->sc_used, v->track, v->scene_no, v->set_no + 256 * v->set_dev);
+        if (band < 0 && strcmp(ks, k)) {
+            if (!sc_more(SC_BODY_STRIP))
+                return 0;
+            strcpy(ks, k);
+            if (v->keystrip)
+                sc_keystrip(v);
+            else
+                fb_rect(0, 220, W, 16, S_BG);
+            return 1;
+        }
+    }
     if (band < 0) {
         whole = !sc_sig[11][0];             /* come to it: under the keys too, and OUT again */
         int win = (int)(v->roll_zoom ? v->roll_zoom : 16) * 24, px;
@@ -1159,8 +1176,10 @@ static int sc_roll(const struct shuttle_view *v)
     y0 = ROLL_T + 16 * band, y1 = y0 + 16 > ROLL_B ? ROLL_B : y0 + 16;
     roll_band(v, fpos, y0, y1);
     if (y1 >= ROLL_B && whole) {
-        fb_rect(0, ROLL_B, W, 236 - ROLL_B, S_BG);
+        fb_rect(0, ROLL_B, W, (v->keystrip ? 220 : 236) - ROLL_B, S_BG);    /* (the strip's row kept) */
         sc_sig[3][0] = sc_sig[4][0] = 0, whole = 0;
+        if (v->keystrip)
+            sc_keystrip(v);
     }
     band = y1 >= ROLL_B ? -1 : band + 1;
     return 1;
