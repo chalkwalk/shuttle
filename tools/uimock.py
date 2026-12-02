@@ -19,7 +19,7 @@ W, H, SCALE = 240, 320, 3
 C = dict(bg=(0, 0, 0), bar=(27, 33, 48), cell=(18, 23, 34), line=(42, 50, 68), dim=(58, 67, 88),
          muted=(126, 138, 163), text=(233, 237, 243), amber=(243, 195, 74), cyan=(99, 208, 230),
          red=(255, 59, 48), green=(76, 217, 100), blue=(64, 128, 255), half=(160, 110, 245),
-         half_dim=(72, 52, 124), bar_ok=(18, 72, 42), bar_near=(214, 110, 0))
+         half_dim=(72, 52, 124), bar_ok=(18, 72, 42), bar_near=(214, 110, 0), load_fill=(52, 168, 88))
 
 
 def load_font15():
@@ -533,6 +533,33 @@ def message_band(f, s, y0, y1):
     f.text(4, y1 - 15, m.lstrip("!"), "bg" if alert else "cyan")
 
 
+def side_strips_v2(f, s, y0, y1, caps):
+    """the fine tuning (2026-12-02): the left strip is the master (the set's output), stereo, an
+    audio meter's colours; the right is the CPU, one bar in blocks in the top bar's load colours
+    with ticks at 50 and 75 %; caps: a letter over each (M, %)"""
+    if caps:
+        f.text(0, y0, "M", "muted", small="5x8")
+        f.text(W - 5, y0, "%", "muted", small="5x8")
+        y0 += 9
+    h = y1 - y0
+    for k, lv in enumerate((s["level"], s.get("level_r", s["level"] - .08))):
+        x = k * 3
+        f.rect(x, y0, 2, h, "cell")
+        n = int(h * lv)
+        for yy in range(y1 - n, y1):                # green, amber over -6 dB, red over -1 dB
+            fr = (y1 - yy) / h
+            f.rect(x, yy, 2, 1, "red" if fr > .92 else "amber" if fr > .75 else "green")
+        f.rect(x, y1 - int(h * min(1, lv + .1)), 2, 1, "text")     # the peak held
+    cpu = s["cpu"]
+    f.rect(W - 5, y0, 5, h, "bar_ok")
+    filled = int(h * cpu / 100)
+    for yy in range(y1 - filled, y1, 4):            # blocks of 3, a gap of 1
+        f.rect(W - 4, yy, 3, min(3, y1 - yy), "bar_near" if cpu >= 65 else "load_fill")
+    for t in (.5, .75):
+        f.rect(W - 5, y1 - int(h * t), 1, 1, "text")
+    f.rect(W - 5, y1 - int(h * s["cpu_peak"] / 100), 5, 1, "text")
+
+
 def frame_r5(s, o):
     f = Frame()
     top_r3(f, s, o)
@@ -545,7 +572,11 @@ def frame_r5(s, o):
     knob_y = bottom_y - 2 - o["knobs"]
     page_y = knob_y - 11
     body(f, s, 4, y, W - 4, page_y - 1)
-    side_strips(f, s, y, page_y - 1)
+    if o.get("sides", "plain") == "plain":
+        side_strips(f, s, y, page_y - 1)
+    else:
+        f.rect(0, y, 7, page_y - 1 - y, "bg"), f.rect(W - 7, y, 7, page_y - 1 - y, "bg")
+        side_strips_v2(f, s, y, page_y - 1, o["sides"] == "caps")
     message_band(f, s, y, page_y - 1)
     page_row(f, s, page_y, 10)
     knobs(f, s, knob_y, o["knobs"], o["small_labels"], True)
@@ -554,6 +585,34 @@ def frame_r5(s, o):
 
 
 V2R5 = None
+
+
+def round4(out):
+    os.makedirs(out, exist_ok=True)
+    s = SCENE
+    pairs = []
+
+    def pair(name, fa, fb, la, lb, q):
+        fa.save(os.path.join(out, name + "_a.png")), fb.save(os.path.join(out, name + "_b.png"))
+        pairs.append(dict(a=name + "_a.png", b=name + "_b.png", a_label=la, b_label=lb, question=q))
+
+    r5 = lambda sc=s, **k: frame_r5(sc, dict(V2R4, **k))
+    pair("sides", r5(), r5(sides="shape"), "plain strips", "shaped strips",
+         "The body's two side strips. Left is the master's level (the set's output; each track's is in "
+         "the strip at the top), right the CPU. Plain (two thin bars alike), or shaped (the master a "
+         "stereo pair in a meter's green, amber, red; the CPU one bar in blocks, in the top bar's load "
+         "colours, ticks at 50 and 75 %)? Which tells them apart at a glance?")
+    pair("caps", r5(sides="shape"), r5(sides="caps"), "shaped", "shaped + letters",
+         "Shaped strips alone, or with a small letter over each (M the master, % the CPU)?")
+    hot = dict(s, cpu=82, cpu_peak=91, level=.97, level_r=.9)
+    pair("hot", r5(sc=hot, sides="shape"), r5(sc=hot, sides="caps"), "shaped, busy", "letters, busy",
+         "A check, not a contest: a busy, loud moment (CPU 82 %, the master near clipping). Do both "
+         "strips still read as what they are? Score '=' if both work; note what doesn't.")
+    spec = dict(title="Shuttle screen v2, round 4: the side strips",
+                brief="Fine tuning: telling the CPU strip from the level strip, and saying the level is the "
+                      "master's (the tracks' levels are in the strip at the top).",
+                columns=["rather have", "note"], pairs=pairs)
+    json.dump(spec, open(os.path.join(out, "spec.json"), "w"), indent=1)
 
 
 def current(out):
@@ -695,4 +754,4 @@ def round1(out):
 
 if __name__ == "__main__":
     which = sys.argv[2] if len(sys.argv) > 2 else "1"
-    dict(zip("123c", (round1, round2, round3, current)))[which](sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
+    dict(zip("1234c", (round1, round2, round3, round4, current)))[which](sys.argv[1] if len(sys.argv) > 1 else "work/uimock")
