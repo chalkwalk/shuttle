@@ -914,6 +914,7 @@ static unsigned slot_peak(unsigned s)       /* tenths of a % of a block */
  * below works on `trk` (the names here are its fields): the focused track, except while
  * the audio block runs each track in turn (track_use). Track 1 is the old single chain. */
 #define NTRACKS         5
+static float trk_peak[NTRACKS];             /* each track's, after its level and mute (the strip) */
 /* MIX's modulation (mod_block): each track's two LFOs, and the mod wheel and aftertouch (the
  * focused track's); a source's state is the track's, so every track's LFOs run (the user,
  * 2026-11-10: "they should continue"), focused or not */
@@ -6055,10 +6056,15 @@ static void shuttle_block(void)
                     m0 *= trk->duck_g, m1 *= d1, trk->duck_g = d1;
                 }
                 dm = (m1 - m0) / BLOCK_FRAMES;
-                for (i = 0; i < BLOCK_FRAMES; i++) {
-                    float mg = m0 + dm * (float)i, x = mg * gl * tl[i], y = mg * gr * tr[i];
-                    l[i] += x, r[i] += y;   /* all of it; a send takes a copy */
-                    sl[i] += sd * x, sr[i] += sd * y, bl[i] += sd2 * x, br[i] += sd2 * y;
+                {
+                    float pk = trk_peak[t];
+                    for (i = 0; i < BLOCK_FRAMES; i++) {
+                        float mg = m0 + dm * (float)i, x = mg * gl * tl[i], y = mg * gr * tr[i], ax = fabsf(x), ay = fabsf(y);
+                        l[i] += x, r[i] += y;   /* all of it; a send takes a copy */
+                        sl[i] += sd * x, sr[i] += sd * y, bl[i] += sd2 * x, br[i] += sd2 * y;
+                        pk = ax > pk ? ax : ay > pk ? ay : pk;  /* (the strip's meter: one compare a sample) */
+                    }
+                    trk_peak[t] = pk > 1 ? 1 : pk;
                 }
                 loop_feeds(t, m0, dm, g, sl, sr, bl, br);
                 bounce_track(t, tl, tr, m0, dm, gl, gr);
@@ -6140,6 +6146,8 @@ static void shuttle_block(void)
     if (ui.bypass & 1u << S_MIX)        /* MIX bypassed: the output muted */
         master = 0;
     out_peak *= 0.97f;                  /* about 60 ms to fall by half */
+    for (i = 0; i < NTRACKS; i++)
+        trk_peak[i] *= 0.97f;
     memset(ck, 0, sizeof ck);
     click_render(ck);
     go_heard = song_go;                 /* (a press after this, "now": the next block fades first) */

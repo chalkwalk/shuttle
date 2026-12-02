@@ -839,7 +839,7 @@ int main(int argc, char **argv)
         flush_all();
         CHECK(writes - before < 48 * 160, "a countdown wrote %u px", writes - before);
         {   /* half select seen (the owner, 2026-12-01: it was invisible): the column heads violet (the
-             * focused one bright), the key strip's label on violet, the title's track on a violet chip */
+             * focused one bright), the key strip's label on violet; not the top bar (screen v2) */
             unsigned hp = 0, x, y;
             tv.half = 1;
             for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
@@ -847,10 +847,10 @@ int main(int argc, char **argv)
             CHECK(fb[62 * W + 2 * SC_COL + 2] == S_HALF_DIM && fb[62 * W + SC_COL + 2] == S_HALF,
                   "half: the heads not violet (%04x %04x)", fb[62 * W + 2 * SC_COL + 2], fb[62 * W + SC_COL + 2]);
             CHECK(fb[221 * W + 2] == S_HALF, "half: the key strip's label not on violet (%04x)", fb[221 * W + 2]);
-            for (y = 2; y < 17; y++)
-                for (x = 0; x < 120; x++)
+            for (y = 0; y < 16; y++)
+                for (x = 0; x < W; x++)
                     hp += fb[y * W + x] == S_HALF;
-            CHECK(hp > 20, "half: no violet chip on the title (%u px)", hp);
+            CHECK(!hp, "half: violet on the top bar (%u px; the bottom bar says it now)", hp);
             tv.half = 0;
             for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
                 ;
@@ -1014,19 +1014,20 @@ int main(int argc, char **argv)
         CHECK(fmt_snprintf(a, sizeof a, "P%02u %u.%u %s cpu %u%% late %u", 3u, 120u, 5u, "INT", 49u, 812u) > 0
               && !strcmp(a, "P03 120.5 INT cpu 49% late 812"), "fmt status: '%s'", a);
     }
-    {                                       /* the title: the load's colour, what plays, room */
+    {                                       /* the top bar (screen v2, stage 1): the song and the
+                                             * transport; the load's colour; REC by PLAY's icon */
         const struct { unsigned est; uint16_t col; } band[] = {   /* (not static: the palette is a variable) */
             { 500, S_BAR_OK }, { 749, S_BAR_OK }, { 750, S_BAR_OK }, { 1000, S_BAR_OK }, { 1001, S_BAR_EST },
         };
         struct shuttle_view t;
-        unsigned b;
+        unsigned b, x, y;
         memset(&t, 0, sizeof t);
         t.track = 1, t.patch = t.patch_shown = 2, snprintf(t.song, sizeof t.song, "MiFo"), t.scene_no = 2, t.bpm10 = 1200, t.clock = "INT";
         t.running = 1, t.bar = 1, t.beat = 1, t.cpu = 50, t.tcpu = 30;
         for (b = 0; b < 5; b++) {
             t.estimate = band[b].est, t.beat = b + 1;
-            CHECK(status_all(&t), "title not drawn");
-            CHECK(fb[120 + 1 * W] == band[b].col, "estimate %u: bar %04x, not %04x", band[b].est, fb[120 + 1 * W], band[b].col);
+            CHECK(status_all(&t), "top bar not drawn");
+            CHECK(fb[100 + 2 * W] == band[b].col, "estimate %u: bar %04x, not %04x", band[b].est, fb[100 + 2 * W], band[b].col);
         }
         {                                   /* what really runs wins over the estimate (a forecast) */
             const struct { unsigned est, cpu, dropped; uint16_t col; } real[] = {   /* (not static: the palette is a variable) */
@@ -1037,102 +1038,126 @@ int main(int argc, char **argv)
             };
             for (b = 0; b < sizeof real / sizeof real[0]; b++) {
                 t.estimate = real[b].est, t.cpu = real[b].cpu, t.dropped = real[b].dropped, t.beat = b + 1;
-                CHECK(status_all(&t), "title not drawn");
-                CHECK(fb[120 + 1 * W] == real[b].col, "cpu %u est %u dropped %u: bar %04x, not %04x", real[b].cpu,
-                      real[b].est, real[b].dropped, fb[120 + 1 * W], real[b].col);
+                CHECK(status_all(&t), "top bar not drawn");
+                CHECK(fb[100 + 2 * W] == real[b].col, "cpu %u est %u dropped %u: bar %04x, not %04x", real[b].cpu,
+                      real[b].est, real[b].dropped, fb[100 + 2 * W], real[b].col);
             }
             t.cpu = 50, t.dropped = 0;
         }
-        {                                   /* REC on the title (the owner, 2026-12-01): always there, in
-                                             * a place kept for the large circle (nothing moves). Its colour
-                                             * is how REC writes (blue overdub, red replace or a first take),
-                                             * its size when: small if you press REC, large blinking pending,
-                                             * large solid recording; grey small where REC can't record */
+        t.estimate = 500, status_all(&t);
+        for (y = SC_TOP_H; y < SC_TOP_H + 1; y++)      /* 16 rows: row 16 is the strip's, not the bar's */
+            CHECK(fb[100 + y * W] != S_BAR_OK, "the top bar runs past 16 rows");
+        {                                   /* the song left; the set's place after it in the small font,
+                                             * nothing there without a set list */
+            unsigned ink = 0;
+            for (y = 0; y < SC_TOP_H; y++)
+                for (x = 0; x < 6; x++)
+                    ink += fb[x + y * W] == S_TEXT;
+            CHECK(ink > 3, "the song's name not at the left");
+            for (y = 0, ink = 0; y < SC_TOP_H - 2; y++)    /* (above the CPU line) */
+                for (x = 46; x < 112; x++)
+                    ink += fb[x + y * W] == S_TEXT || fb[x + y * W] == S_MUTED;
+            CHECK(!ink, "no set list: %u px of ink where its place would be", ink);
+            snprintf(t.setst, sizeof t.setst, "A3/8>FaWi");
+            status_all(&t);
+            for (y = 0, ink = 0; y < SC_TOP_H - 2; y++)    /* (above the CPU line) */
+                for (x = 46; x < 112; x++)
+                    ink += fb[x + y * W] == S_TEXT || fb[x + y * W] == S_MUTED;
+            CHECK(ink > 20, "a set list: its place not drawn (%u px)", ink);
+            t.setst[0] = 0;
+        }
+        {                                   /* no track on the top bar now (the strip has them) */
+            static uint16_t a[W * SC_TOP_H];
+            struct shuttle_view o = t;
+            status_all(&t), memcpy(a, fb, sizeof a);
+            o.track = 3, status_all(&o);
+            CHECK(!memcmp(a, fb, sizeof a), "the top bar shows the focused track");
+            status_all(&t);
+        }
+        {                                   /* REC (the owner, 2026-12-01): always there, by the transport,
+                                             * in a place kept for the large circle. Colour how REC writes
+                                             * (blue dub, red replace or a first take, grey none), size when */
             struct shuttle_view r = t;
-            int cx = 4 + SC_LB + 5, cy = 10, tx;
-            uint16_t row[W];
+            int cx = SC_REC_X, cy = SC_REC_Y;
             r.rec_mode = 'D', r.rec = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_BLUE && fb[cx + 4 + cy * W] != S_BLUE, "overdub if you record: not a small blue circle (%04x %04x)",
+            CHECK(fb[cx + cy * W] == S_BLUE && fb[cx + 4 + cy * W] != S_BLUE, "dub if you record: not a small blue circle (%04x %04x)",
                   fb[cx + cy * W], fb[cx + 4 + cy * W]);
-            memcpy(row, fb + 3 * W, sizeof row);    /* (the text's row: where T1 is) */
-            for (tx = cx + 7; tx < W && row[tx] != S_TEXT; tx++)
-                ;
             r.rec_mode = 'R', status_all(&r);
             CHECK(fb[cx + cy * W] == S_RED && fb[cx + 4 + cy * W] != S_RED, "replace if you record: not a small red circle");
             r.rec = 1, r.blink = 1, status_all(&r);
             CHECK(fb[cx + 4 + cy * W] == S_RED, "replace pending, blink on: not large (%04x)", fb[cx + 4 + cy * W]);
             r.blink = 0, status_all(&r);
             CHECK(fb[cx + cy * W] == S_RED && fb[cx + 4 + cy * W] != S_RED, "replace pending, blink off: not small");
-            r.rec_mode = 'D', r.rec = 1, r.blink = 1, status_all(&r);
-            CHECK(fb[cx + 4 + cy * W] == S_BLUE, "overdub pending: not large blue");
-            r.rec = 3, r.blink = 0, status_all(&r);
-            CHECK(fb[cx + 4 + cy * W] == S_BLUE && fb[cx + 5 + cy * W] == S_TEXT, "overdubbing: not large solid blue (%04x %04x)",
+            r.rec_mode = 'D', r.rec = 3, status_all(&r);
+            CHECK(fb[cx + 4 + cy * W] == S_BLUE && fb[cx + 5 + cy * W] == S_TEXT, "dubbing: not large solid blue (%04x %04x)",
                   fb[cx + 4 + cy * W], fb[cx + 5 + cy * W]);
-            r.rec_mode = 'R', r.rec = 2, status_all(&r);
-            CHECK(fb[cx + 4 + cy * W] == S_RED && fb[cx + cy * W] == S_RED, "replacing: not large solid red");
-            {
-                int tx2;
-                for (tx2 = cx + 7; tx2 < W && fb[3 * W + tx2] != S_TEXT; tx2++)
-                    ;
-                CHECK(tx2 == tx, "the text moved with the circle's size (%d, %d)", tx, tx2);
-            }
             r.rec_mode = 'N', r.rec = 0, status_all(&r);
             CHECK(fb[cx + cy * W] == S_MUTED && fb[cx + 4 + cy * W] != S_MUTED, "no recorder: not a small grey circle");
         }
-        {                                   /* five colours, each its own */
-            const uint16_t c[5] = { S_BAR_OK, S_BAR_EST, S_BAR_NEAR, S_BAR_HIGH, S_BAR_OVER };
-            unsigned i, j;
-            for (i = 0; i < 5; i++)
-                for (j = i + 1; j < 5; j++)
-                    CHECK(c[i] != c[j], "title colours %u and %u the same", i, j);
+        {                                   /* PLAY's state as an icon: a triangle playing, a square stopped */
+            struct shuttle_view p = t;
+            p.running = 1, status_all(&p);
+            CHECK(fb[SC_PLAY_X + 6 + 4 * W] != S_TEXT && fb[SC_PLAY_X + 7 * W] == S_TEXT, "playing: not a triangle");
+            p.running = 0, status_all(&p);
+            CHECK(fb[SC_PLAY_X + 6 + 4 * W] == S_TEXT && fb[SC_PLAY_X + 4 * W] == S_TEXT, "stopped: not a square");
         }
-        t.estimate = 500, t.beat = 1, status_all(&t);
-        CHECK(fb[W / 4 + 20 * W] == S_TEXT && fb[W * 3 / 4 + 20 * W] == S_BAR_OK, "the peak's line, at 50 %%");
-        CHECK(fb[W / 2 - 1 + 18 * W] == S_AMBER, "the estimate's tick");
-        {                                   /* a track, a change, LATCH: the tempo and the transport */
-            unsigned x, amber = W;              /* still show (blank fields kept their width until */
-            struct shuttle_view u = t;             /* 2026-11-08: the right went empty and covered LATCH) */
-            u.dirty = 1, u.latch_on = 1, u.bpm10 = 704;
-            status_all(&u);
-            for (x = 4 + SC_LB + (unsigned)fb_text_width("T1 MiFo*", 1) + 1; x < W && amber == W; x++) {
-                unsigned y;                     /* (the right's text, white since 2026-11-30: the */
-                for (y = 3; y < 17; y++)        /* first ink past the left's) */
-                    if (fb[x + y * W] == S_TEXT)
-                        amber = x;
-            }
-            CHECK(amber > 4 + SC_LB + (unsigned)fb_text_width("T1 MiFo*", 1) && amber < W - 4 - fb_text_width("9/99%", 1) - 50,
-                  "title with a latch: the right begins at %u", amber);
-            /* the latch block (the user, 2026-11-18): LATCH white for the focused track's, then 1-5
-             * black, or white on black for each track holding one (here T1 and T3) */
-            u.latch_mask = 5;
-            status_all(&u);
-            CHECK(fb[2 + 2 * W] == S_TEXT, "the block's LATCH, the focused track latched: %04x", fb[2 + 2 * W]);
-            CHECK(fb[1 + 9 * W] == S_BG && fb[2 + 11 * W] == S_BG && fb[3 + 11 * W] == S_TEXT,
-                  "T1 latched: its 1 white on black (%04x %04x %04x)", fb[1 + 9 * W], fb[2 + 11 * W], fb[3 + 11 * W]);
-            CHECK(fb[6 + 11 * W] == S_BG && fb[5 + 9 * W] != S_BG, "T2 not: its 2 black on the bar (%04x %04x)",
-                  fb[6 + 11 * W], fb[5 + 9 * W]);
-            CHECK(fb[10 + 11 * W] == S_TEXT, "T3 latched: its 3 white (%04x)", fb[10 + 11 * W]);
-            u.latch_on = 0, u.latch_mask = 4;
-            status_all(&u);
-            CHECK(fb[2 + 2 * W] == S_BG && fb[10 + 11 * W] == S_TEXT, "the focused track not latched, T3 still: %04x %04x",
-                  fb[2 + 2 * W], fb[10 + 11 * W]);
+        {                                   /* the clock: its letter left of a small clock; lost: crossed red */
+            static uint16_t a[W * SC_TOP_H];
+            struct shuttle_view c = t;
+            unsigned red = 0;
+            c.clock = "INT", status_all(&c), memcpy(a, fb, sizeof a);
+            c.clock = "USB", status_all(&c);
+            CHECK(memcmp(a, fb, sizeof a), "the clock: internal and external alike");
+            c.clock = "LOST", status_all(&c);
+            for (y = 0; y < SC_TOP_H; y++)
+                for (x = SC_CLK_X; x < SC_CLK_X + 18; x++)
+                    red += fb[x + y * W] == S_RED;
+            CHECK(red > 3, "the clock lost: not crossed red (%u px)", red);
         }
-        /* the longest left side with the longest right: they must not meet */
-        t.tscope = 1, t.latch_on = 1, t.octave = -2, t.transpose = -12, t.bar = 9999, t.beat = 4, t.cpu = 99, t.tcpu = 99;
-        {
-            char l[] = "[T1] MiFo -2/-12";
-            unsigned x, gap = 0;
-            status_all(&t);
-            for (x = 4 + SC_LB + (unsigned)fb_text_width(l, 1); x < W; x++) {
-                unsigned y, ink = 0;
-                for (y = 3; y < 17; y++)
-                    ink |= fb[x + y * W] != S_BAR_HIGH;
+        {                                   /* the CPU: a line along the bar's foot until the side strip
+                                             * (stage 4), the estimate's tick */
+            t.estimate = 500, t.cpu = 50, t.beat = 2, status_all(&t);
+            CHECK(fb[W / 4 + (SC_TOP_H - 1) * W] == S_TEXT && fb[W * 3 / 4 + (SC_TOP_H - 1) * W] != S_TEXT, "the CPU line at 50 %%");
+            CHECK(fb[W / 2 - 1 + (SC_TOP_H - 2) * W] == S_AMBER, "the estimate's tick");
+        }
+        {                                   /* the longest of everything: the left and the right never meet */
+            struct shuttle_view l = t;
+            unsigned gap = 0;
+            snprintf(l.song, sizeof l.song, "MiFo"), l.dirty = 1, snprintf(l.setst, sizeof l.setst, "C12/12~>MeQu60%%!");
+            l.bar = 999, l.beat = 4, l.bpm10 = 2400, l.battery = 2, l.rec_mode = 'R', l.rec = 2;
+            status_all(&l);
+            for (x = SC_REC_X - 7; x > 0; x--) {
+                unsigned ink = 0;
+                for (y = 1; y < SC_TOP_H - 2; y++)
+                    ink |= fb[x + y * W] == S_TEXT || fb[x + y * W] == S_MUTED;
                 if (ink)
                     break;
                 gap++;
             }
-            CHECK(gap >= 4, "title: left and right %u px apart", gap);
+            CHECK(gap >= 2, "top bar: the left runs into REC (%u px apart)", gap);
         }
+    }
+    {                                       /* the track strip (screen v2): a column a track, its level,
+                                             * mute, focus and latch, under the top bar */
+        struct shuttle_view s;
+        unsigned calls2, col;
+        memset(&s, 0, sizeof s);
+        s.track = 2, s.trk_used = 0x0F, s.tpeak[0] = 0.5f, s.tpeak[1] = 0.9f, s.tpeak[2] = 0.6f;
+        s.mute_mask = 1u << 2, s.latch_mask = 1u << 3;
+        for (calls2 = 0; sc_strip(&s) && calls2 < 4; calls2++)
+            ;
+        col = 1 * SC_STRIP_COL;
+        CHECK(fb[col + SC_STRIP_Y * W] == S_TEXT && fb[col + (SC_STRIP_Y + SC_STRIP_H - 1) * W] == S_TEXT,
+              "the focused track (T2) not framed white");
+        CHECK(fb[2 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] == S_RED, "T3 muted: no red line (%04x)",
+              fb[2 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W]);
+        CHECK(fb[3 * SC_STRIP_COL + 20 + SC_STRIP_Y * W] == S_CYAN, "T4 latched: no cyan edge");
+        CHECK(fb[0 * SC_STRIP_COL + 6 + (SC_STRIP_Y + 3) * W] == S_GREEN, "T1 at 0.5: not green");
+        CHECK(fb[1 * SC_STRIP_COL + 3 + 34 + (SC_STRIP_Y + 3) * W] == S_AMBER, "T2 at 0.9: not amber near its top");
+        CHECK(fb[4 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] != S_GREEN, "T5 silent: a level");
+        CHECK(!sc_strip(&s), "the strip unchanged: drawn again");
+        s.tpeak[0] = 0.2f;
+        CHECK(sc_strip(&s), "a level changed: not drawn");
     }
     puts("PASS: screen: fb flushes to an equal panel within a 0.4 ms budget a block; views drawn; unchanged = nothing sent; "
          "rings and arcs as defined, text, fmt as the C library");

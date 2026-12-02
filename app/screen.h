@@ -85,7 +85,9 @@ struct shuttle_view {
     char song[16];                          /* the song heard's short form (names.h): FaWi; BACKGROUND FaWi */
     char setst[24];                         /* the set: the list's place, the song behind (C2/5~ >MeQu60%!) */
     uint8_t battery;                        /* 0: AC (hidden), 1: BAT!, 2: B1, 3: B2, 4: B3 */
-    unsigned latch_mask;                    /* bit t: track t + 1 holds a latch (the bar's block) */
+    unsigned latch_mask;                    /* bit t: track t + 1 holds a latch (the strip's cyan edge) */
+    unsigned mute_mask;                     /* bit t: track t + 1 muted (the strip's red line) */
+    float tpeak[5];                         /* each track's output peak now, 0-1 (the strip's meters) */
     unsigned mixer;                         /* track scope: a mixer page (TYPE is track 1) */
     unsigned bar, beat;                     /* the song position: bar and beat from 1 */
     int octave, transpose;
@@ -236,13 +238,14 @@ static char *sc_fixed(char *s, float x, int d)
     return s;
 }
 
-static char sc_sig[50][160];              /* 0 status, 1 chain, 2 stage, 3 keys, 4 OUT, 5 stage body, 6-9 cells,
+static char sc_sig[59][160];              /* 0 status, 1 chain, 2 stage, 3 keys, 4 OUT, 5 stage body, 6-9 cells,
                                              * 10 the rings' markers, 12 scope clearing,
                                              * 13-17 its columns, 18 its message, 19-22 seq's grid, 23-28 a module's grid,
                                              * 29 the master's TYPE cell, 30 its picture, 31-34 the cells' values,
                                              * 35 what the body shows (levels, voices, message),
                                              * 36 the stage's status (seq's mode), 37 the status line's right, 41 the page popover,
-                                             * (44 was the naming screen, gone in phase 5), 45-49 the set strip's columns */
+                                             * (44 was the naming screen, gone in phase 5), 45-49 the set strip's columns,
+                                             * 58 the track strip (screen v2) */
 /* A budget for one call of screen_draw (cycles; 0: none): a piece whose last drawing took more
  * waits for a call with more room (sc_skipped says one did), so drawing never runs past the
  * time the audio has left. The host, and the tests, set none. */
@@ -267,7 +270,7 @@ static uint32_t sc_from;
 #define SC_VTEXT        54                  /* and its value alone after a turn (54-57; the ring 31-34): */
                                             /* parts of a knob each about as dear as the others, so one */
                                             /* fits where the whole didn't (the user, 2026-11-21) */
-static uint32_t sc_cost[58];                /* each piece's drawing, its recent longest */
+static uint32_t sc_cost[59];                /* each piece's drawing, its recent longest */
 static int sc_skipped, sc_last = -1;        /* sc_last: the piece this call drew */
 static uint32_t sc_t0;                      /* when it began drawing */
 
@@ -401,16 +404,6 @@ static void sc_message(const char *m)
     fb_text(4, 206, m, S_CYAN, FB_CLEAR, 1);
 }
 
-static int sc_rx = W;                       /* where the status line's right began */
-
-/* The latch at a glance (the user, 2026-11-18): at the bar's left, "LATCH" small, white when the
- * focused track holds one, black when not; under it 1-5, black, or white on black for each track
- * holding one. Read by its shape, not as text. A 3x5 font of these ten letters only. */
-#define SC_LB           22                  /* the block's width, and the left text after it */
-static const uint8_t sc_tiny_rows[10][5] = {   /* L A T C H 1 2 3 4 5: three bits a row, high first */
-    { 4, 4, 4, 4, 7 }, { 2, 5, 7, 5, 5 }, { 7, 2, 2, 2, 2 }, { 3, 4, 4, 4, 3 }, { 5, 5, 7, 5, 5 },
-    { 2, 6, 2, 2, 7 }, { 6, 1, 2, 4, 7 }, { 6, 1, 2, 1, 6 }, { 5, 5, 7, 1, 1 }, { 7, 4, 6, 1, 6 },
-};
 /* Screen v2's small text (6x10, 6 px a letter, no gap of its own: the glyphs keep one): for
  * secondary words (units, labels, the set's place). bg FB_CLEAR leaves the background.
  * Returns the width drawn. */
@@ -449,146 +442,157 @@ static void sc_cap(int x, int y, char c, uint16_t fg)
                 fb_pixel(x + (int)col, y + (int)r, fg);
 }
 
-static void sc_tiny(int x, int y, unsigned g, uint16_t c)
+/* The top bar (screen v2, docs/design/2026-12-02-screen-v2-design.md): the song and the transport.
+ * Left the song's short name (and * unsaved), then the set's place in the small font; right, at
+ * fixed places so nothing moves: REC's circle, PLAY's icon, bar.beat, the tempo, the clock (its
+ * letter left of a small clock; lost: crossed red), the battery on batteries. The fill is the
+ * load's colour; until the CPU's side strip (stage 4) a line along the foot says the CPU. The
+ * track, the latch, the octave, the state and the scene left it (the strip; the bottom bar). */
+#define SC_TOP_H        16
+#define SC_REC_X        121                 /* REC's circle: its centre */
+#define SC_REC_Y        7
+#define SC_PLAY_X       129                 /* PLAY's icon: 7 px */
+#define SC_BEAT_X       138                 /* bar.beat: five letters */
+#define SC_TEMPO_X      176                 /* the tempo: five letters */
+#define SC_CLK_X        213                 /* the clock's letter, then its icon (9 px) */
+#define SC_BAT_X        232                 /* the battery: 6 px */
+
+static uint16_t sc_load_colour(const struct shuttle_view *v)
 {
-    unsigned r, b;
-    for (r = 0; r < 5; r++)
-        for (b = 0; b < 3; b++)
-            if (sc_tiny_rows[g][r] >> (2 - b) & 1)
-                fb_pixel(x + (int)b, y + (int)r, c);
-}
-static void sc_latch_block(const struct shuttle_view *v)
-{
-    unsigned i;
-    for (i = 0; i < 5; i++)
-        sc_tiny(2 + 4 * (int)i, 2, i, v->latch_on ? S_TEXT : S_BG);
-    for (i = 0; i < 5; i++) {
-        int on = v->latch_mask >> i & 1;
-        if (on)
-            fb_rect(1 + 4 * (int)i, 9, 4, 8, S_BG);
-        sc_tiny(2 + 4 * (int)i, 11, 5 + i, on ? S_TEXT : S_BG);
-    }
-}
-static int sc_status(const struct shuttle_view *v)
-{
-    char l[40], r[28], sig[80], st[8] = "", sc[8] = "", tail[20] = "";
-    uint16_t bar;
-    unsigned cpu = v->cpu > 99 ? 99 : v->cpu, tcpu = v->tcpu > 99 ? 99 : v->tcpu;
-    snprintf(l, sizeof l, "%s%s%s%s%s%s", v->rec_mode ? "  " : "", v->track ? (v->tscope ? "[T1] " : "T1 ") : "", v->song,
-             v->dirty ? "*" : "", v->setst[0] ? " " : "", v->setst);   /* (the song heard, always: the review C18) */
-    if (v->track)
-        l[(v->rec_mode ? 2 : 0) + (v->tscope ? 2 : 1)] = (char)('0' + v->track);
-    if (v->scene_no)
-        snprintf(st, sizeof st, " St%u", v->scene_no);
-    if (v->set_no)
-        snprintf(sc, sizeof sc, " Sc%u%s", v->set_no, v->set_dev ? "*" : "");
-    if (v->octave || v->transpose)
-        snprintf(tail + strlen(tail), sizeof tail - strlen(tail), " %+d/%+d", v->octave, v->transpose);
-    {                                       /* what's held matters more: the scene, then the state, give way */
-        int room = W - 12 - SC_LB - fb_text_width("120.0 >12.1 9/12%", 1)   /* the right, its padding gone */ - fb_text_width(l, 1) - fb_text_width(tail, 1);
-        if (fb_text_width(st, 1) + fb_text_width(sc, 1) > room)
-            sc[0] = 0;
-        if (fb_text_width(st, 1) > room)
-            st[0] = 0;
-        snprintf(l + strlen(l), sizeof l - strlen(l), "%s%s%s", st, sc, tail);
-    }
-    /* Each field keeps its place, in widths that fit any value, so nothing jumps as the numbers
-     * change. When the left side needs the room the right gets shorter: the clock's name goes
-     * first, then the padding, the tempo's tenth, the track's share, the position, the tempo. The font is
-     * fixed-width, so blanking a field (as until 2026-11-08) kept its width: the tempo and the
-     * transport went blank and the right still covered the left's end (LATCH, a state). */
-    {
-        static const char *const bat_s[4] = { " BAT!", " B1", " B2", " B3" };
-        const char *bat = v->battery >= 1 && v->battery <= 4 ? bat_s[v->battery - 1] : "";
-        int bw = bat[0] ? fb_text_width(bat, 1) : 0;
-        unsigned bar = v->bar % 1000, more = 0;
-        const char *run = v->running ? ">" : "#";
-        do {
-            if (more == 0)
-                snprintf(r, sizeof r, "%3u.%u %-4s %s%3u.%u %2u/%2u%%", v->bpm10 / 10, v->bpm10 % 10,
-                         v->clock, run, bar, v->beat % 10, tcpu, cpu);
-            else if (more == 1)
-                snprintf(r, sizeof r, "%3u.%u %s%3u.%u %2u/%2u%%", v->bpm10 / 10, v->bpm10 % 10,
-                         run, bar, v->beat % 10, tcpu, cpu);
-            else if (more == 2)
-                snprintf(r, sizeof r, "%u.%u %s%u.%u %u/%u%%", v->bpm10 / 10, v->bpm10 % 10,
-                         run, bar, v->beat % 10, tcpu, cpu);
-            else if (more == 3)
-                snprintf(r, sizeof r, "%u %s%u.%u %u/%u%%", (v->bpm10 + 5) / 10, run, bar, v->beat % 10, tcpu, cpu);
-            else if (more == 4)
-                snprintf(r, sizeof r, "%u %s%u.%u %u%%", (v->bpm10 + 5) / 10, run, bar, v->beat % 10, cpu);
-            else if (more == 5)                 /* the position goes; the tempo and the transport stay */
-                snprintf(r, sizeof r, "%u %s %u%%", (v->bpm10 + 5) / 10, run, cpu);
-            else
-                snprintf(r, sizeof r, "%s%u%%", run, cpu);
-        } while (SC_LB + fb_text_width(l, 1) + fb_text_width(r, 1) + bw > W - 12 && ++more < 7);
-    }
-    /* The bar's colour is what fits (every track at its limit); its lower edge what plays
-     * now, with a tick where the estimate is. */
     /* What really runs wins over the estimate, which is a forecast: lates began at about 79 % on
      * the unit, and one flashes red itself. */
-    bar = v->dropped ? S_BAR_OVER : v->cpu >= 85 ? S_BAR_HIGH : v->cpu >= 65 ? S_BAR_NEAR
-          : v->estimate > 1000 ? S_BAR_EST : v->estimate ? S_BAR_OK : S_BAR;
-    /* Two pieces: the bar and the left (the song, the track: seldom), and the right (the beat,
-     * the CPU: every beat), which clears only its own place. The whole line was 0.46 ms, more
-     * than a busy song leaves, so the beat stopped (2026-11-04). */
-    snprintf(sig, sizeof sig, "%s|%x|%x%x|%u%u%u", l, bar, v->latch_on, v->latch_mask, v->rec * 256 + v->rec_mode, v->rec == 1 && v->blink,
-             v->half);
+    return v->dropped ? S_BAR_OVER : v->cpu >= 85 ? S_BAR_HIGH : v->cpu >= 65 ? S_BAR_NEAR
+           : v->estimate > 1000 ? S_BAR_EST : v->estimate ? S_BAR_OK : S_BAR;
+}
+
+/* Two pieces: the bar (seldom: the song, REC, the tempo, the clock) and the beat with the CPU
+ * line (every beat, rate limited), which clears only its own place. */
+static int sc_status(const struct shuttle_view *v)
+{
+    char sig[96], s[16];
+    uint16_t bar = sc_load_colour(v);
+    unsigned cpu = v->cpu > 99 ? 99 : v->cpu;
+    int big = v->rec >= 2 || (v->rec == 1 && v->blink);
+    snprintf(sig, sizeof sig, "%s%s|%s|%x|%u%c%d|%u|%u|%s|%u", v->song, v->dirty ? "*" : "", v->setst, bar, v->rec, v->rec_mode ? v->rec_mode : '-',
+             big, v->running, v->bpm10, v->clock ? v->clock : "", v->battery);
     if (strcmp(sc_sig[0], sig)) {
+        int x;
         if (!sc_changed(0, sig))
             return 0;
-        /* up to the right's text only: that stays, on the old colour, until it has room to
-         * redraw (painted over, it was gone for good at 89 %: no room came, 2026-11-30) */
-        fb_rect(0, 0, sc_rx, 18, bar);
-        fb_rect(0, 18, W, 3, bar);
-        sc_latch_block(v);
-        if (v->half && v->track) {          /* half select: the track on a violet chip (the owner, 2026-12-01) */
-            char pre[4];
-            snprintf(pre, sizeof pre, "%s%s", v->rec_mode ? "  " : "", v->tscope ? "[" : "");
-            fb_rect(4 + SC_LB + fb_text_width(pre, 1) - 1, 2, fb_text_width("T1", 1) + 2, 15, S_HALF);
+        fb_rect(0, 0, SC_BEAT_X, SC_TOP_H - 2, bar);
+        fb_rect(SC_BEAT_X + 35, 0, W - SC_BEAT_X - 35, SC_TOP_H - 2, bar);
+        fb_rect(0, SC_TOP_H - 2, W, 2, bar);
+        snprintf(s, sizeof s, "%s%s", v->song, v->dirty ? "*" : "");
+        x = 2 + fb_text(2, 1, s, S_TEXT, FB_CLEAR, 1);
+        if (v->setst[0]) {                  /* the set's place, the next song (the review C18) */
+            char st[24];
+            int room = (SC_REC_X - 9 - x) / 6;
+            snprintf(st, sizeof st, "%.*s", room > 0 ? room : 0, v->setst);
+            sc_small(x + 2, 4, st, S_TEXT, FB_CLEAR);
         }
-        fb_text(4 + SC_LB, 3, l, S_TEXT, FB_CLEAR, 1);
         if (v->rec_mode) {                  /* REC (the owner, 2026-12-01): always there, the large
-                                             * circle's place kept so nothing moves. Its colour is how REC
-                                             * writes (blue overdub, red replace or a first take; grey: REC
-                                             * can't record here), its size when: small if you press REC,
-                                             * large blinking pending, large solid recording (white-edged,
-                                             * to show on the red bar) */
-            int cx = 4 + SC_LB + 5, cy = 10, big = v->rec >= 2 || (v->rec == 1 && v->blink);
+                                             * circle's place kept. Its colour is how REC writes (blue
+                                             * dub, red replace or a first take; grey: REC can't record
+                                             * here), its size when: small if you press REC, large
+                                             * blinking pending, large solid recording (white-edged, to
+                                             * show on the red bar) */
             uint16_t ink = v->rec_mode == 'D' ? S_BLUE : v->rec_mode == 'R' ? S_RED : S_MUTED;
             if (big)
-                fb_ring(cx, cy, 5, 0, S_TEXT), fb_ring(cx, cy, 4, 0, ink);
+                fb_ring(SC_REC_X, SC_REC_Y, 5, 0, S_TEXT), fb_ring(SC_REC_X, SC_REC_Y, 4, 0, ink);
             else
-                fb_ring(cx, cy, 2, 0, ink);
+                fb_ring(SC_REC_X, SC_REC_Y, 2, 0, ink);
         }
-        sc_sig[37][0] = 0;                  /* the right, on the new bar */
+        if (v->running) {                   /* PLAY's state: a triangle playing, a square stopped */
+            int c;
+            for (c = 0; c < 5; c++)
+                fb_rect(SC_PLAY_X + c, 3 + c, 1, 9 - 2 * c, S_TEXT);
+        } else
+            fb_rect(SC_PLAY_X, 4, 7, 7, S_TEXT);
+        snprintf(s, sizeof s, "%3u.%u", v->bpm10 / 10, v->bpm10 % 10);
+        fb_text(SC_TEMPO_X, 1, s, S_TEXT, FB_CLEAR, 1);
+        {                                   /* the clock: I internal, E outside (USB, SYNC); lost: crossed */
+            int lost = v->clock && !strcmp(v->clock, "LOST"), cx = SC_CLK_X + 11;
+            if (!lost)
+                sc_small(SC_CLK_X, 3, v->clock && !strcmp(v->clock, "INT") ? "I" : "E", S_TEXT, FB_CLEAR);
+            fb_ring(cx, SC_REC_Y, 4, 3, S_TEXT);
+            fb_rect(cx, SC_REC_Y - 2, 1, 3, S_TEXT), fb_rect(cx, SC_REC_Y, 2, 1, S_TEXT);
+            if (lost)
+                fb_line(cx - 6, SC_REC_Y + 5, cx + 5, SC_REC_Y - 5, S_RED), fb_line(cx - 5, SC_REC_Y + 5, cx + 6, SC_REC_Y - 5, S_RED);
+        }
+        if (v->battery) {                   /* on batteries: a cell, filled by its level (BAT! red) */
+            uint16_t c = v->battery == 1 ? S_RED : v->battery == 2 ? S_AMBER : S_TEXT;
+            int fill = v->battery == 1 ? 2 : 2 * (v->battery - 1) + 1;
+            fb_frame(SC_BAT_X, 3, 6, 10, c), fb_rect(SC_BAT_X + 2, 2, 2, 1, c);
+            fb_rect(SC_BAT_X + 1, 12 - fill, 4, fill, c);
+        }
+        sc_sig[37][0] = 0;                  /* the beat, on the new bar */
         return 1;
     }
-    snprintf(sig, sizeof sig, "%s|%u|%u|%u", r, cpu, v->estimate, v->battery);
-    {                                       /* right side (bar.beat, CPU %): coprime rate ceiling */
-        static uint32_t at;                 /* (SC_BAR_: 67 -> 89 ms), skipped if left just redrew (sc_sig[37] empty) */
+    snprintf(sig, sizeof sig, "%u.%u|%u|%u|%x", v->bar % 1000, v->beat % 10, cpu, v->estimate, bar);
+    {                                       /* the beat and the CPU: coprime rate ceiling */
+        static uint32_t at;                 /* (SC_BAR_: 67 -> 89 ms), skipped if the bar just redrew (sc_sig[37] empty) */
         if (sc_sig[37][0] && sc_too_soon(at, v->cpu, SC_BAR_FAST_MS, SC_BAR_SLOW_MS))
             return 0;
         if (!sc_changed(37, sig))
             return 0;
         at = FB_CYCLES();
     }
-    {
-        static const char *const bat_s[4] = { " BAT!", " B1", " B2", " B3" };
-        const char *bat = v->battery >= 1 && v->battery <= 4 ? bat_s[v->battery - 1] : "";
-        int bw = bat[0] ? fb_text_width(bat, 1) : 0;
-        int x = W - 4 - bw - fb_text_width(r, 1), from = x < sc_rx ? x : sc_rx;
-        fb_rect(from, 0, W - from, 18, bar);
-        fb_rect(0, 18, W, 3, bar);
-        fb_rect(0, 19, W * (int)cpu / 100, 2, S_TEXT);    /* (the bar's colour says how much) */
-        if (v->estimate) {
-            unsigned e = v->estimate > 1000 ? 1000 : v->estimate;
-            fb_rect((int)(W * e / 1000) - 1, 18, 2, 3, S_AMBER);
+    fb_rect(SC_BEAT_X, 0, 35, SC_TOP_H - 2, bar);
+    fb_rect(0, SC_TOP_H - 2, W, 2, bar);
+    snprintf(s, sizeof s, "%3u.%u", v->bar % 1000, v->beat % 10);
+    fb_text(SC_BEAT_X, 1, s, S_TEXT, FB_CLEAR, 1);
+    fb_rect(0, SC_TOP_H - 1, W * (int)cpu / 100, 1, S_TEXT);    /* (the bar's colour says how much) */
+    if (v->estimate) {
+        unsigned e = v->estimate > 1000 ? 1000 : v->estimate;
+        fb_rect((int)(W * e / 1000) - 1, SC_TOP_H - 2, 2, 2, S_AMBER);
+    }
+    return 1;
+}
+
+/* The track strip (screen v2): under the top bar, a column a track over its button, its level
+ * now (green, amber near the top), muted a red line in its place, the focused track framed
+ * white, a latch a cyan edge along its top. A live readout: rate limited as the master's meters. */
+#define SC_STRIP_Y      SC_TOP_H
+#define SC_STRIP_H      7
+#define SC_STRIP_COL    48
+#define SC_STRIP_SIG    58                  /* (44-57 are taken: SC_WAVE, the cells' costs) */
+static int sc_strip(const struct shuttle_view *v)
+{
+    char head[48], sig[96];
+    unsigned t;
+    size_t n;
+    int lv[5];
+    static uint32_t at;
+    for (t = 0; t < 5; t++) {
+        float p = v->tpeak[t] > 1 ? 1 : v->tpeak[t] < 0 ? 0 : v->tpeak[t];
+        lv[t] = v->mute_mask >> t & 1 ? -1 : (int)(p * 41 + 0.5f);
+    }
+    snprintf(head, sizeof head, "%u|%x|%x|%x", v->track, v->mute_mask, v->latch_mask, v->trk_used);
+    snprintf(sig, sizeof sig, "%s|%d %d %d %d %d", head, lv[0], lv[1], lv[2], lv[3], lv[4]);
+    n = strlen(head);                       /* only a level changed: it can wait its turn */
+    if (sc_sig[SC_STRIP_SIG][0] && !strncmp(sc_sig[SC_STRIP_SIG], head, n) && sc_sig[SC_STRIP_SIG][n] == '|'
+        && sc_too_soon(at, v->cpu, 53, 353))
+        return 0;
+    if (!sc_changed(SC_STRIP_SIG, sig))
+        return 0;
+    at = FB_CYCLES();
+    fb_rect(0, SC_STRIP_Y, W, SC_STRIP_H + 1, S_BG);
+    for (t = 0; t < 5; t++) {
+        int x = (int)t * SC_STRIP_COL, mx = x + 3, mw = SC_STRIP_COL - 7, my = SC_STRIP_Y + 2, foc = (int)t + 1 == (int)v->track;
+        fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, foc ? S_LINE : S_CELL);
+        fb_rect(mx, my, mw, 3, S_BG);
+        if (lv[t] < 0)
+            fb_rect(mx, my + 1, mw, 1, S_RED);
+        else if (lv[t] > 0) {
+            int g = lv[t] < 31 ? lv[t] : 31;
+            fb_rect(mx, my, g, 3, S_GREEN);
+            if (lv[t] > 31)
+                fb_rect(mx + 31, my, lv[t] - 31, 3, S_AMBER);
         }
-        fb_text(x, 3, r, S_TEXT, FB_CLEAR, 1);  /* white: red on the red bar couldn't be read */
-        if (bw)
-            fb_text(W - 4 - bw, 3, bat, v->battery == 1 ? S_RED : v->battery == 2 ? S_AMBER : S_MUTED, FB_CLEAR, 1);
-        sc_rx = x;
+        if (foc)
+            fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, S_TEXT);
+        if (v->latch_mask >> t & 1)
+            fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, S_CYAN);
     }
     return 1;
 }
@@ -601,7 +605,7 @@ static int sc_chain(const struct shuttle_view *v)
              v->stage_mod[0], v->stage_mod[1], v->stage_mod[2], v->stage_mod[3], v->stage_mod[4], v->mfx_byp);
     if (!sc_changed(1, sig))
         return 0;
-    fb_rect(0, 22, W, 36, S_BG);
+    fb_rect(0, 24, W, 34, S_BG);            /* (from under the track strip; stage 4 makes it 22 px) */
     /* five boxes over the track scope's five columns (SC_COL), each button's tab over its track:
      * the sends' A and B at the end went (the user, 2026-11-21: the set names them now) */
     for (i = 0; i < 5; i++) {
@@ -2377,10 +2381,11 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 9: return !v->tscope && sc_keyboard(v) ? 4 : 0;
     case 10: return !v->tscope && sc_out(v) ? 5 : 0;
     case 15: return !v->tscope && sc_pop(v) ? 10 : 0;
+    case 16: return sc_strip(v) ? SC_STRIP_SIG : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
     }
 }
-#define SC_PIECES 16
+#define SC_PIECES 17
 
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and

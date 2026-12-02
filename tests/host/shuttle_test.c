@@ -1211,12 +1211,16 @@ static void panic_quiet(void)
     track_use(focus_track = 0);
     hr_run(1500);
     CHECK(hr_peak > 1e-3, "panic: nothing sounding before (%g)", hr_peak);
+    /* the track strip's meters (screen v2): each track's own peak, after its level and mute */
+    CHECK(trk_peak[0] > 1e-3 && trk_peak[1] > 1e-3 && trk_peak[2] < 1e-6, "strip: the tracks' peaks %g %g %g",
+          trk_peak[0], trk_peak[1], trk_peak[2]);
     with(B_NO, B_OK);
     hr_run(8000);                           /* (wind swells away over its swell) */
     hr_run(300);
     CHECK(hr_peak < 1e-4, "panic: still sounding after NO + OK (%g): track 1 muted %u, track 2's note",
           hr_peak, tracks[0].muted);
     CHECK(tracks[0].muted && tracks[0].live_mute && !tracks[1].muted, "panic: the drone track not muted, or the other muted");
+    CHECK(trk_peak[0] < 1e-4, "strip: the muted drone still metered (%g)", trk_peak[0]);
     CHECK(!strcmp(status, "notes off, 1 drone muted"), "panic: the status line: %s", status);
     {                                       /* TAP + OK: all on again, the drone back */
         for (t = 0; t < NTRACKS; t++)

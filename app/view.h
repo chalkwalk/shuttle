@@ -424,6 +424,17 @@ static void view_wave(struct shuttle_view *v, const struct slot *sl)
         v->wave_mark[c] = f >= a && f <= b ? SC_WAVE_X + (int)((uint64_t)(f - a) * (SC_WAVE_N - 1) / (b - a)) : -1;
     }
 }
+/* The track strip's (screen v2): each track muted, and its output's peak now. */
+static unsigned view_mutes(float *peak)
+{
+    unsigned t, m = 0;
+    for (t = 0; t < NTRACKS && t < 5; t++) {
+        m |= (tracks[t].muted ? 1u : 0u) << t;
+        peak[t] = trk_peak[t];
+    }
+    return m;
+}
+
 static void view_slot_pages(struct shuttle_view *v, const struct slot *sl)
 {
     if (!slot_mapped(sl))
@@ -852,7 +863,7 @@ static int show(void)
         unsigned tpb = host_time.unit == 8 ? CLOCK_PPQN / 2 : CLOCK_PPQN, m = host_time.meter ? host_time.meter : 4;
         v.bar = host_time.pos / (tpb * m) + 1, v.beat = host_time.pos / tpb % m + 1;
     }
-    v.cpu = busy_pct > cpu_peak ? busy_pct : cpu_peak, v.tcpu = tcpu_peak,   /* the real total (the audio: lab row 15) */ v.latch_on = latch, v.latch_mask = latch_mask(), v.octave = ui.octave, v.transpose = ui.transpose, v.clock = clk.lost ? "LOST" : clock_name[clk.source];
+    v.cpu = busy_pct > cpu_peak ? busy_pct : cpu_peak, v.tcpu = tcpu_peak,   /* the real total (the audio: lab row 15) */ v.latch_on = latch, v.latch_mask = latch_mask(), v.mute_mask = view_mutes(v.tpeak), v.octave = ui.octave, v.transpose = ui.transpose, v.clock = clk.lost ? "LOST" : clock_name[clk.source];
 #ifdef _TMS320C6X
     {
         int bat = controls_battery();
