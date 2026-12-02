@@ -176,6 +176,8 @@ struct shuttle_view {
     unsigned tcpu;                          /* the focused track's share of a block, % (peak) */
     unsigned scene_no;                        /* the focused track's state, 1-7 (0: not shown) */
     unsigned set_no;                          /* the scene playing, 1-8 (0: none) */
+    unsigned sc_due;                        /* the scene waiting for the grid, 1-8 (0: none): it blinks */
+    const char *keyline;                    /* the bottom bar's left: key, scale, octave/transpose */
     unsigned set_dev;                         /* its mix ridden since: `Sc2*` */
     unsigned dirty;                           /* changed since saved: So01* */
     struct track_col col[5];                /* with tscope */
@@ -238,14 +240,14 @@ static char *sc_fixed(char *s, float x, int d)
     return s;
 }
 
-static char sc_sig[59][160];              /* 0 status, 1 chain, 2 stage, 3 keys, 4 OUT, 5 stage body, 6-9 cells,
+static char sc_sig[60][160];              /* 0 status, 1 chain, 2 stage, 3 keys, 4 OUT, 5 stage body, 6-9 cells,
                                              * 10 the rings' markers, 12 scope clearing,
                                              * 13-17 its columns, 18 its message, 19-22 seq's grid, 23-28 a module's grid,
                                              * 29 the master's TYPE cell, 30 its picture, 31-34 the cells' values,
                                              * 35 what the body shows (levels, voices, message),
                                              * 36 the stage's status (seq's mode), 37 the status line's right, 41 the page popover,
                                              * (44 was the naming screen, gone in phase 5), 45-49 the set strip's columns,
-                                             * 58 the track strip (screen v2) */
+                                             * 58 the track strip, 59 the bottom bar (screen v2) */
 /* A budget for one call of screen_draw (cycles; 0: none): a piece whose last drawing took more
  * waits for a call with more room (sc_skipped says one did), so drawing never runs past the
  * time the audio has left. The host, and the tests, set none. */
@@ -270,7 +272,7 @@ static uint32_t sc_from;
 #define SC_VTEXT        54                  /* and its value alone after a turn (54-57; the ring 31-34): */
                                             /* parts of a knob each about as dear as the others, so one */
                                             /* fits where the whole didn't (the user, 2026-11-21) */
-static uint32_t sc_cost[59];                /* each piece's drawing, its recent longest */
+static uint32_t sc_cost[60];                /* each piece's drawing, its recent longest */
 static int sc_skipped, sc_last = -1;        /* sc_last: the piece this call drew */
 static uint32_t sc_t0;                      /* when it began drawing */
 
@@ -593,6 +595,56 @@ static int sc_strip(const struct shuttle_view *v)
             fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, S_TEXT);
         if (v->latch_mask >> t & 1)
             fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, S_CYAN);
+    }
+    return 1;
+}
+
+/* The bottom bar (screen v2): the keyboard, always shown. Left, what the white keys play (key,
+ * scale, octave/transpose), the whole bar violet in half select; right, the black keys in three
+ * groups, each a letter in its colour on a dark chip and five cells: M the mutes (lit red), st the
+ * focused track's states (the one playing lit green), sc the scenes (lit cyan, a waiting one
+ * blinking). Empty slots dim. */
+#define SC_BOT_Y        304
+#define SC_BOT_H        16
+#define SC_BOT_SIG      59
+#define SC_BOT_X0       76                  /* where the groups begin: the key's text fits before */
+static const char *const sc_bot_grp[3] = { "M", "st", "sc" };
+static int sc_bot_x(unsigned g, unsigned i)  /* group g's cell i (0-4): its left */
+{
+    int x = SC_BOT_X0;
+    unsigned k;
+    for (k = 0; k < g; k++)
+        x += sc_small_width(sc_bot_grp[k]) + 2 + 1 + 5 * 8 + 1;
+    return x + sc_small_width(sc_bot_grp[g]) + 2 + 1 + 8 * (int)i;
+}
+static int sc_bottom(const struct shuttle_view *v)
+{
+    char sig[96], s[16];
+    uint16_t bg = v->half ? S_HALF : S_BAR, off = v->half ? S_HALF_DIM : S_BG;
+    unsigned g, i, due_on = v->sc_due && v->blink;
+    snprintf(sig, sizeof sig, "%u|%.12s|%x|%x|%x|%x|%u|%u|%u%u|%u", v->half, v->keyline ? v->keyline : "", v->mute_mask, v->trk_used,
+             v->st_used, v->sc_used, v->scene_no, v->set_no, v->set_dev, v->sc_due, due_on);
+    if (!sc_changed(SC_BOT_SIG, sig))
+        return 0;
+    fb_rect(0, SC_BOT_Y, W, SC_BOT_H, bg);
+    snprintf(s, sizeof s, "%.10s", v->keyline ? v->keyline : "");
+    fb_text(3, SC_BOT_Y + 1, s, v->half ? S_BG : S_MUTED, FB_CLEAR, 1);
+    for (g = 0; g < 3; g++) {
+        uint16_t lit_c = g == 0 ? S_RED : g == 1 ? S_GREEN : S_CYAN;
+        int cx = sc_bot_x(g, 0), lw = sc_small_width(sc_bot_grp[g]) + 2;
+        fb_rect(cx - 1 - lw, SC_BOT_Y + 2, lw, SC_BOT_H - 4, S_BAR);      /* its dark chip */
+        sc_small(cx - lw, SC_BOT_Y + 3, sc_bot_grp[g], g == 0 ? S_RED : lit_c, FB_CLEAR);
+        for (i = 0; i < 5; i++) {
+            unsigned used = (g == 0 ? v->trk_used : g == 1 ? v->st_used : v->sc_used) >> i & 1;
+            int lit = g == 0 ? (int)(v->mute_mask >> i & 1) : g == 1 ? v->scene_no == i + 1
+                      : v->set_no == i + 1 || (v->sc_due == i + 1 && due_on);
+            int x = sc_bot_x(g, i);
+            fb_rect(x, SC_BOT_Y, 7, SC_BOT_H, lit ? lit_c : off);
+            snprintf(s, sizeof s, "%u", i + 1);
+            fb_text(x, SC_BOT_Y + 1, s, lit ? S_BG : used ? S_TEXT : S_DIM, FB_CLEAR, 1);
+            if (g == 2 && v->set_no == i + 1 && v->set_dev)     /* the scene's mix ridden since: a bar over it */
+                fb_rect(x, SC_BOT_Y, 7, 2, S_TEXT);
+        }
     }
     return 1;
 }
@@ -1775,12 +1827,12 @@ static const char *sc_knob_word(const char *nm, int pick, int max)
 static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, const char *num, int narrow, int k, int half)
 {
     char s[16];
-    int mid = x + cw / 2, cy = narrow ? 279 : 281, r = narrow ? 19 : 22;
+    int mid = x + cw / 2, cy = narrow ? 277 : 279, r = narrow ? 19 : 22;
     const struct mod_param *p;
     float a, b;
     if (half == 0) {
-        fb_rect(x, 238, cw, 80, S_CELL);
-        fb_text_centre(mid, 303, num, S_DIM, FB_CLEAR, 1);
+        fb_rect(x, 238, cw, 64, S_CELL);    /* (to 301: the bottom bar is under it; the numbers went) */
+        (void)num;
     }
     if (!v->params || i >= v->nparams)
         return;
@@ -1834,7 +1886,7 @@ static int sc_value_fits(const struct shuttle_view *v, unsigned i, int narrow, i
 static int sc_knob_ring(const struct shuttle_view *v, unsigned i, int x, int cw, int narrow, int k)
 {
     char s[16];
-    int mid = x + cw / 2, cy = narrow ? 279 : 281, r = narrow ? 19 : 22, tw;
+    int mid = x + cw / 2, cy = narrow ? 277 : 279, r = narrow ? 19 : 22, tw;
     const struct mod_param *p = &v->params[i];
     float a, b, a0 = sc_drawn[k].a, b0 = sc_drawn[k].b;
     if (!sc_value_fits(v, i, narrow, k, s, sizeof s, &tw))
@@ -1855,7 +1907,7 @@ static int sc_knob_ring(const struct shuttle_view *v, unsigned i, int x, int cw,
 static int sc_knob_text(const struct shuttle_view *v, unsigned i, int x, int cw, int narrow, int k)
 {
     char s[16];
-    int mid = x + cw / 2, cy = narrow ? 279 : 281, room = narrow ? 20 : 28, tw;
+    int mid = x + cw / 2, cy = narrow ? 277 : 279, room = narrow ? 20 : 28, tw;
     if (!sc_value_fits(v, i, narrow, k, s, sizeof s, &tw))
         return 0;
     fb_rect(mid - room / 2, cy - 9, room + 1, FONT15_H, S_CELL);
@@ -1942,11 +1994,11 @@ static int sc_cell(const struct shuttle_view *v, unsigned k)
                 sc_knob(v, (unsigned)ti, 1, cw, "TYPE", 1, -1, part - 3);
             else {                          /* TYPE: a cell like the others, off the edge */
                 int tx = x - step;
-                fb_rect(0, 238, tx + cw, 80, S_CELL);
-                fb_arc(tx + cw / 2, 281, 22, 18, -2.3561945f, 4.712389f, v->pending ? S_CYAN : S_LINE);
+                fb_rect(0, 238, tx + cw, 64, S_CELL);
+                fb_arc(tx + cw / 2, 279, 22, 18, -2.3561945f, 4.712389f, v->pending ? S_CYAN : S_LINE);
                 /* 24 px show and TYPE is 32 wide: two lines inside the ring, as the others hold their value */
-                fb_text_centre(9, 265, "TY", v->pending ? S_TEXT : S_MUTED, FB_CLEAR, 1);
-                fb_text_centre(9, 280, "PE", v->pending ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+                fb_text_centre(9, 263, "TY", v->pending ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+                fb_text_centre(9, 278, "PE", v->pending ? S_TEXT : S_MUTED, FB_CLEAR, 1);
             }
             return 1;
         }
@@ -1954,9 +2006,9 @@ static int sc_cell(const struct shuttle_view *v, unsigned k)
     {                                       /* around the cell: the gaps, the rows above and below */
         int left = k == 0 ? 0 : x - 1, right = k == 3 ? W : x + step - 1;
         fb_rect(left, 236, right - left, 2, S_BG);
-        fb_rect(left, 318, right - left, H - 318, S_BG);
-        fb_rect(left, 238, x - left, 80, S_BG);
-        fb_rect(x + cw, 238, right - x - cw, 80, S_BG);
+        fb_rect(left, 302, right - left, 2, S_BG);
+        fb_rect(left, 238, x - left, 64, S_BG);
+        fb_rect(x + cw, 238, right - x - cw, 64, S_BG);
     }
     sc_knob(v, i, x, cw, k == 0 ? "1" : k == 1 ? "2" : k == 2 ? "3" : "4", five, (int)k, 0);
     return 1;
@@ -2236,39 +2288,12 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
  * matching the black keys with TRACKS held: mutes, the focused track's states, scenes. Empty=dim,
  * used=white, active=lit. The mutes are lit as the SET face's LEDs (the tracks that sound), and
  * the focused track's number is bold and underlined: the states beside it are its. */
+/* The key strip's old row (220, over the knobs) is the page dots' only: the bottom bar shows the
+ * black keys always now (screen v2, stage 2). Track scope leaves the row empty. */
 static void sc_keystrip(const struct shuttle_view *v)
 {
-    static const char *const grp[3] = { "T", "st", "sc" };
-    const char *k = v->keystrip_label ? v->keystrip_label
-                  : v->message && !strncmp(v->message, "key ", 4) ? v->message + 4 : "";
-    unsigned now[3] = { v->track, v->scene_no, v->set_no };
-    unsigned used[3] = { v->trk_used, v->st_used, v->sc_used }, g, i;
-    int x = W - 2 - 3 * 5 * 9 - 2 * 6 - 8 - 16 - 16;
-    char s[12];
-    fb_rect(0, 220, W, 16, S_BAR);
-    if (v->half)                            /* half select: the scale the white keys play, on violet */
-        fb_rect(0, 220, x - 4, 16, S_HALF);
-    snprintf(s, sizeof s, "%.*s", (x - 8) / 8, k);
-    fb_text(4, 223, s, v->half ? S_BG : S_MUTED, FB_CLEAR, 1);
-    for (g = 0; g < 3; g++) {
-        fb_text(x, 223, grp[g], S_MUTED, FB_CLEAR, 1);
-        x += g ? 16 : 8;
-        for (i = 1; i <= 5; i++, x += 9) {
-            int lit = g ? now[g] == i : (int)(v->trk_on >> (i - 1) & 1u);
-            int foc = !g && v->track == i;
-            int has = (int)(used[g] >> (i - 1) & 1u);
-            fb_rect(x, 220, 8, 16, lit ? (g == 0 ? S_AMBER : g == 1 ? S_GREEN : S_CYAN) : S_BG);
-            snprintf(s, sizeof s, "%u", i);
-            fb_text(x, 223, s, lit ? S_BG : has ? S_TEXT : S_DIM, FB_CLEAR, 1);
-            if (g == 2 && lit && v->set_dev)    /* the scene's mix ridden since (`Sc2*`): a bar over it */
-                fb_rect(x, 220, 8, 2, S_TEXT);
-            if (foc) {                      /* bold (drawn again a pixel over), underlined */
-                fb_text(x + 1, 223, s, lit ? S_BG : has ? S_TEXT : S_DIM, FB_CLEAR, 1);
-                fb_rect(x, 234, 8, 2, S_TEXT);
-            }
-        }
-        x += 6;
-    }
+    (void)v;
+    fb_rect(0, 220, W, 16, S_BG);
 }
 
 static int sc_tracks(const struct shuttle_view *v)
@@ -2382,10 +2407,11 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 10: return !v->tscope && sc_out(v) ? 5 : 0;
     case 15: return !v->tscope && sc_pop(v) ? 10 : 0;
     case 16: return sc_strip(v) ? SC_STRIP_SIG : 0;
+    case 17: return sc_bottom(v) ? SC_BOT_SIG : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
     }
 }
-#define SC_PIECES 17
+#define SC_PIECES 18
 
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and

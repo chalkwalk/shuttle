@@ -189,6 +189,9 @@ int main(int argc, char **argv)
     before = writes;
     screen_draw_all(&v);
     CHECK(fb_flush(1000000) && writes == before, "a redraw with nothing changed wrote %u px", writes - before);
+    /* the knob cells end above the bottom bar (screen v2, stage 2): their numbers went */
+    CHECK(fb[301 * W + 40] == S_CELL && fb[302 * W + 40] == S_BG && fb[(SC_BOT_Y + 14) * W + 40] != S_CELL,
+          "the knob cells run into the bottom bar (%04x %04x)", fb[301 * W + 40], fb[302 * W + 40]);
 
     {   /* the page popover: UP or DOWN pages while it shows, and the dots under it follow (the
          * user, 2026-11-14: they stayed on the page the popover opened at) */
@@ -580,23 +583,21 @@ int main(int argc, char **argv)
             held[64] = 0, rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.rec = 0, rv.roll_down = 0, rv.roll_bar = 384;
             rv.roll_held = 0;
         }
-        {   /* half select on seq2's roll (the owner, 2026-12-01): the black keys' strip there too, and
-             * it follows a mute */
-            rv.keystrip = 1, rv.half = 1, rv.keystrip_label = "C Ion", rv.trk_on = 1;
+        {   /* half select on seq2's roll (the owner, 2026-12-01): the black keys shown there too, and
+             * they follow a mute (screen v2: the bottom bar, always) */
+            rv.half = 1, rv.keyline = "C Ion +0/0", rv.trk_used = 3;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            CHECK(fb[221 * W + 2] == S_HALF, "roll, half: no key strip (%04x)", fb[221 * W + 2]);
-            rv.trk_on = 3;
+            CHECK(fb[(SC_BOT_Y + 14) * W + 2] == S_HALF, "roll, half: the bottom bar not violet (%04x)", fb[(SC_BOT_Y + 14) * W + 2]);
+            rv.mute_mask = 2;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            {
-                int x2 = W - 2 - 3 * 5 * 9 - 2 * 6 - 8 - 16 - 16 + 8 + 9;   /* T2's box */
-                CHECK(fb[221 * W + x2 + 1] == S_AMBER, "roll, half: the strip didn't follow T2 sounding (%04x)", fb[221 * W + x2 + 1]);
-            }
-            rv.keystrip = 0, rv.half = 0, rv.keystrip_label = 0, rv.trk_on = 0;
+            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1] == S_RED, "roll, half: the bar didn't follow T2's mute (%04x)",
+                  fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1]);
+            rv.half = 0, rv.keyline = 0, rv.mute_mask = 0, rv.trk_used = 0;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            CHECK(fb[221 * W + 2] != S_HALF, "roll: the strip left behind");
+            CHECK(fb[(SC_BOT_Y + 14) * W + 2] != S_HALF, "roll: still violet");
         }
         rv.roll_pos = 200;                  /* E3 sounds now */
         for (k = 0; screen_draw(&rv) && k < 80; k++)
@@ -799,30 +800,24 @@ int main(int argc, char **argv)
         for (i = 0; i < 46; i++)
             px += fb[60 * 240 + 48 + i] == S_AMBER;
         CHECK(px > 30, "the focused track's head isn't amber: %u", px);
-        {                                   /* the keystrip (always shown on SET, separate from status) */
-            int x0 = W - 2 - 3 * 5 * 9 - 2 * 6 - 8 - 16 - 16;    /* (as sc_keystrip) */
-            tv.message = "T2 cutoff 40", tv.keystrip = 1, tv.keystrip_label = "C major", tv.scene_no = 3;
-            tv.trk_used = 0x0B, tv.st_used = 0x05, tv.sc_used = 0x01;
-            tv.track = 2, tv.trk_on = 0x09; /* T1 and T4 sound; T2, focused, is muted */
+        {                                   /* the bottom bar in track scope (screen v2: always shown), the
+                                             * status line above it still */
+            tv.message = "T2 cutoff 40", tv.keyline = "C Maj +0/0", tv.scene_no = 3;
+            tv.trk_used = 0x0B, tv.st_used = 0x05, tv.sc_used = 0x01, tv.track = 2, tv.mute_mask = 0x02;
             while (screen_draw(&tv))
                 ;
             flush_all();
             ppm(dir, "keystrip");
-            /* the first five are the mutes, as the SET face's LEDs: lit when the track sounds;
-             * the focused one underlined, so the states beside it read as its (the user, 2026-11-26) */
-            CHECK(fb[222 * W + x0 + 8] == S_AMBER && fb[222 * W + x0 + 8 + 9 * 3] == S_AMBER
-                  && fb[222 * W + x0 + 8 + 9 * 1] == S_BG, "the strip: T1 and T4 not lit as sounding, or muted T2 lit");
-            for (px = 0, i = 0; i < 8; i++)
-                px += fb[234 * W + x0 + 8 + 9 * 1 + i] == S_TEXT;
-            CHECK(px == 8 && fb[234 * W + x0 + 8] != S_TEXT, "the strip: the focused T2 not underlined (%u), or T1 is", px);
-            CHECK(fb[222 * W + x0 + 8 + 45 + 6 + 16 + 9 * 2] == S_GREEN, "the strip: state 3's key not lit");
-            for (px = 0, i = 0; i < 40 * 8; i++)
-                px += fb[(223 + i / 40) * W + 4 + i % 40] == S_MUTED;
-            CHECK(px > 20, "the strip: no key name (%u)", px);
-            for (px = 0, i = 0; i < 60 * 10; i++)   /* status line at y=204..219 stays visible alongside keystrip */
+            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1] == S_RED && fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 0) + 1] != S_RED,
+                  "track scope: T2 muted not red, or T1 red");
+            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(1, 2) + 1] == S_GREEN, "track scope: state 3 not lit");
+            for (px = 0, i = 0; i < 40 * 12; i++)
+                px += fb[(SC_BOT_Y + 2 + i / 40) * W + 3 + i % 40] == S_MUTED;
+            CHECK(px > 20, "track scope: no key name (%u)", px);
+            for (px = 0, i = 0; i < 60 * 10; i++)   /* status line at y=204..219 stays visible */
                 px += fb[(206 + i / 60) * W + 4 + i % 60] == S_CYAN;
-            CHECK(px > 20, "the scope status line not shown above keystrip (%u)", px);
-            tv.message = "T2 cutoff 40", tv.keystrip = 0, tv.keystrip_label = 0, tv.scene_no = 0;
+            CHECK(px > 20, "the scope status line not shown (%u)", px);
+            tv.keyline = 0, tv.scene_no = 0, tv.mute_mask = 0;
             while (screen_draw(&tv))
                 ;
             flush_all();
@@ -839,14 +834,14 @@ int main(int argc, char **argv)
         flush_all();
         CHECK(writes - before < 48 * 160, "a countdown wrote %u px", writes - before);
         {   /* half select seen (the owner, 2026-12-01: it was invisible): the column heads violet (the
-             * focused one bright), the key strip's label on violet; not the top bar (screen v2) */
+             * focused one bright), the bottom bar violet; not the top bar (screen v2) */
             unsigned hp = 0, x, y;
             tv.half = 1;
             for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
                 ;
             CHECK(fb[62 * W + 2 * SC_COL + 2] == S_HALF_DIM && fb[62 * W + SC_COL + 2] == S_HALF,
                   "half: the heads not violet (%04x %04x)", fb[62 * W + 2 * SC_COL + 2], fb[62 * W + SC_COL + 2]);
-            CHECK(fb[221 * W + 2] == S_HALF, "half: the key strip's label not on violet (%04x)", fb[221 * W + 2]);
+            CHECK(fb[(SC_BOT_Y + 14) * W + 2] == S_HALF, "half: the bottom bar not violet (%04x)", fb[(SC_BOT_Y + 14) * W + 2]);
             for (y = 0; y < 16; y++)
                 for (x = 0; x < W; x++)
                     hp += fb[y * W + x] == S_HALF;
@@ -854,7 +849,7 @@ int main(int argc, char **argv)
             tv.half = 0;
             for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
                 ;
-            CHECK(fb[62 * W + 2 * SC_COL + 2] == S_CELL && fb[221 * W + 2] != S_HALF, "half off: still violet");
+            CHECK(fb[62 * W + 2 * SC_COL + 2] == S_CELL && fb[(SC_BOT_Y + 14) * W + 2] != S_HALF, "half off: still violet");
         }
         screen_draw_all(&v);
         flush_all();
@@ -1136,6 +1131,36 @@ int main(int argc, char **argv)
             }
             CHECK(gap >= 2, "top bar: the left runs into REC (%u px apart)", gap);
         }
+    }
+    {                                       /* the bottom bar (screen v2, stage 2): the keyboard, always
+                                             * shown: the white keys' key and octave left, its colour full or
+                                             * half select; the black keys' M (mutes), st (states), sc (scenes) */
+        struct shuttle_view k;
+        unsigned calls3;
+        memset(&k, 0, sizeof k);
+        k.track = 1, k.trk_used = 0x0F, k.st_used = 0x07, k.sc_used = 0x0F, k.mute_mask = 1u << 2;
+        k.scene_no = 2, k.set_no = 1, k.keyline = "C Ion +1/0";
+        for (calls3 = 0; sc_bottom(&k) && calls3 < 4; calls3++)
+            ;
+        CHECK(fb[2 + (SC_BOT_Y + 14) * W] == S_BAR, "bottom bar: not the bar's colour (%04x)", fb[2 + (SC_BOT_Y + 14) * W]);
+        CHECK(fb[sc_bot_x(0, 2) + 1 + (SC_BOT_Y + 1) * W] == S_RED, "M: T3 muted, not red");
+        CHECK(fb[sc_bot_x(0, 1) + 1 + (SC_BOT_Y + 1) * W] != S_RED, "M: T2 not muted, red");
+        CHECK(fb[sc_bot_x(1, 1) + 1 + (SC_BOT_Y + 1) * W] == S_GREEN, "st: state 2 not lit green");
+        CHECK(fb[sc_bot_x(2, 0) + 1 + (SC_BOT_Y + 1) * W] == S_CYAN, "sc: scene 1 not lit cyan");
+        CHECK(!sc_bottom(&k), "bottom bar unchanged: drawn again");
+        k.sc_due = 3, k.blink = 1;
+        CHECK(sc_bottom(&k), "a scene waiting: not drawn");
+        {
+            uint16_t on = fb[sc_bot_x(2, 2) + 1 + (SC_BOT_Y + 1) * W], off;
+            k.blink = 0, sc_bottom(&k);
+            off = fb[sc_bot_x(2, 2) + 1 + (SC_BOT_Y + 1) * W];
+            CHECK(on != off, "a waiting scene does not blink (%04x %04x)", on, off);
+        }
+        k.half = 1, sc_bottom(&k);
+        CHECK(fb[2 + (SC_BOT_Y + 14) * W] == S_HALF, "half: the whole bar not violet");
+        CHECK(fb[sc_bot_x(1, 0) - 3 + (SC_BOT_Y + 8) * W] == S_BAR, "half: the st letter not on a dark chip");
+        CHECK(fb[sc_bot_x(0, 4) + 1 + (SC_BOT_Y + 1) * W] == S_HALF_DIM, "half: an unlit cell not violet dim");
+        CHECK(sc_bot_x(2, 4) + 7 <= W, "bottom bar: the last cell off the screen");
     }
     {                                       /* the track strip (screen v2): a column a track, its level,
                                              * mute, focus and latch, under the top bar */

@@ -2894,12 +2894,12 @@ static void scene_mix_test(void)
         static uint16_t was[2 * W];
         unsigned i, d = 0;
         v.set_no = 2, v.sc_used = 3, v.set_dev = 0;
-        sc_keystrip(&v);
-        memcpy(was, fb + 220 * W, sizeof was);
+        sc_bottom(&v);                      /* (the bottom bar's sc group, screen v2) */
+        memcpy(was, fb + SC_BOT_Y * W, sizeof was);
         v.set_dev = 1;
-        sc_keystrip(&v);
+        sc_bottom(&v);
         for (i = 0; i < 2 * W; i++)
-            d += fb[220 * W + i] != was[i];
+            d += fb[SC_BOT_Y * W + i] != was[i];
         CHECK(d >= 4 && d <= 20, "scene mix: the strip's mark changed %u pixels of its top rows", d);
     }
 }

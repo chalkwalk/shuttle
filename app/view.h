@@ -947,15 +947,16 @@ static int show(void)
             v.sc_used |= 1u << s;
     }
     v.half = ui.half;
-    v.keystrip = v.tscope || ui.tracks_down || ui.keep_down || ui.half;   /* (half: what the black keys do) */
-    if (v.keystrip) {
-        static char klabel[24];
-        if (ui.keep_down)
-            snprintf(klabel, sizeof klabel, "KEEP");
-        else
-            snprintf(klabel, sizeof klabel, "%s %s", key_root_of(mix[X_KEY]) < 0 ? "no key" : key_names[host_time.key_root],
-                     mode_names[host_time.key_mode + 1]);
-        v.keystrip_label = klabel;
+    {                                       /* the bottom bar's left (screen v2): the white keys' key, scale,
+                                             * octave and transpose */
+        static char kline[24];
+        snprintf(kline, sizeof kline, "%s %.3s %+d/%d", key_root_of(mix[X_KEY]) < 0 ? "-" : key_names[host_time.key_root],
+                 key_root_of(mix[X_KEY]) < 0 ? "" : mode_names[host_time.key_mode + 1], ui.octave, ui.transpose);
+        v.keyline = kline;
+        v.sc_due = set_due >= 0 ? (unsigned)set_due + 1 : 0;
+    }
+    v.keystrip = 0;                         /* (the bottom bar has the black keys always) */
+    if (v.tscope) {
         if (v.tscope && v.message == status && (!status[0] || strstr(status, "/voice room ") || strstr(status, "% with no notes")))
             v.message = "";
     }
