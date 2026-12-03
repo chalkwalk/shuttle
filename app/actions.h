@@ -211,16 +211,17 @@ static void list_keys_now(void)             /* (the page with the rows: not "fee
 {
     ui.list_keys = set_focus && set_stage == 0 && set_paged && set_page == 0;
 }
-static int hold_pick = -1;
+static int hold_pick = -1;                  /* the stage whose module list a hold opened (a stage held +
+                                             * SELECT, D34), -1 none: its OK loads, its release loads */
 static int hold_no;                         /* NO pressed while a stage was held: its release says nothing more */
 
 /* While a stage is held for SELECT, letting go is what loads: the prompt says so (D34). */
-static void hold_prompt(void) {
+static void hold_prompt(void)
+{
     if (pending > -2)
         snprintf(status, sizeof status, pending >= 0 && files[pending].shelf ? "on the shelf: let go loads it"
                  : "let go: load  NO: keep");
-}                  /* the stage whose module list a hold opened (a stage held +
-                                             * SELECT, D34), -1 none: its OK loads, its release loads */
+}
 
 /* SELECT pages this stage (D34): it has its module (MFX: an effect at all; MIX: always) */
 static int stage_paged(unsigned st)
