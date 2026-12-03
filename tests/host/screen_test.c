@@ -578,6 +578,8 @@ int main(int argc, char **argv)
             snprintf(rows[r][0], SC_ROW, "src %u", r + 1), snprintf(rows[r][1], SC_ROW, r ? "-" : "A.WAV 90.0");
         sv.view = VIEW_SOURCE, sv.mod_name = "sampler", sv.pending = 0, sv.src_rows = (const char (*)[2][SC_ROW])rows;
         sv.nlist = 20, sv.list_pos = 0, sv.params = saw_p, sv.values = saw_v, sv.nparams = 4, sv.map = 0;
+        sc_list_set(&sv);
+        CHECK(sv.lst.row && sv.lst.n == 20 && sv.lst.lit == 0 && sv.lst.rows == 10 && !sv.lst.nums, "source: its list");
         screen_draw_all(&sv);
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "source");
@@ -585,7 +587,7 @@ int main(int argc, char **argv)
             lit += fb[i] == S_TEXT;
         CHECK(lit > 20, "source: the first line not drawn lit (%u px)", lit);
         ppm(dir, "source");
-        sv.list_pos = 3, snprintf(rows[3][1], SC_ROW, "> B.WAV");
+        sv.list_pos = 3, snprintf(rows[3][1], SC_ROW, "> B.WAV"), sc_list_set(&sv);
         for (k = 0; screen_draw(&sv) && k < 50; k++)
             ;
         flush_all();
@@ -663,6 +665,57 @@ int main(int argc, char **argv)
         sc_list_reset();
     }
 
+    {                                       /* the four lists on the piece (stage 6.2): each view's rows */
+        static char rows[SONG_ROWS][2][SC_ROW];
+        static const char *const pn[3] = { "song", "feel", "name" };
+        static const uint8_t lst[6] = { 0, 1, 2, 3, 0, 1 };
+        struct shuttle_view lv = v;
+        const char *d, *nm;
+        unsigned r;
+        CHECK(SONG_ROWS == 10, "songs: %u rows", SONG_ROWS);
+        for (r = 0; r < SONG_ROWS; r++)
+            snprintf(rows[r][0], SC_ROW, "song %u", r), snprintf(rows[r][1], SC_ROW, "AB");
+        lv.pending = 0, lv.view = VIEW_SONGS, lv.src_rows = (const char (*)[2][SC_ROW])rows, lv.nlist = 10, lv.list_pos = 2;
+        lv.song_list = -1, memset(&lv.lst, 0, sizeof lv.lst);
+        sc_list_set(&lv);
+        nm = lv.lst.row(&lv, 9, &d);
+        CHECK(lv.lst.n == 10 && lv.lst.lit == 2 && lv.lst.rows == 10 && !strcmp(nm, "song 9") && !strcmp(d, "AB"), "songs: its list");
+        lt_draw(&lv, 1);
+        CHECK(lt_count(16, 230, SC_LIST_Y + 9 * 15, SC_LIST_Y + 150, S_DIM) > 10, "songs: ten rows drawn");
+        lv.lst.th_n = 40, lv.lst.th_first = 30, lt_draw(&lv, 1);     /* a window of a longer list: its thumb */
+        CHECK(lt_count(231, 233, SC_LIST_Y + 110, SC_LIST_Y + 150, S_MUTED) >= 70
+              && lt_count(231, 233, SC_LIST_Y, SC_LIST_Y + 108, S_MUTED) == 0, "songs: the thumb of 40, from 30");
+        memset(&lv.lst, 0, sizeof lv.lst);
+        lv.view = VIEW_SETUP, lv.page_names = pn, lv.npages = 3, lv.page = 1, sc_list_set(&lv);
+        nm = lv.lst.row(&lv, 2, &d);
+        CHECK(lv.lst.n == 3 && lv.lst.lit == 1 && !strcmp(nm, "name") && (!d || !*d), "setup: its list");
+        memset(&lv.lst, 0, sizeof lv.lst);
+        lv.view = VIEW_LIST, lv.list = lst, lv.nlist = 6, lv.list_pos = 1, lv.params = saw_p, lv.values = saw_v;
+        lv.nparams = 4, lv.label = 0, sc_list_set(&lv);
+        nm = lv.lst.row(&lv, 2, &d);
+        CHECK(lv.lst.n == 6 && lv.lst.lit == 1 && lv.lst.nums && !strcmp(nm, "cutoff") && d && strstr(d, "1"), "mix list: its list ('%s' '%s')", nm, d ? d : "");
+        lv.pending = "fm", memset(&lv.lst, 0, sizeof lv.lst), sc_list_set(&lv);
+        CHECK(!lv.lst.row, "the picker: not a list yet");
+        lv.pending = 0, lv.view = VIEW_KEYS, sc_list_set(&lv);
+        CHECK(!lv.lst.row, "the keys: no list");
+        {                                   /* sc_body draws no list rows of its own now */
+            FILE *f = fopen("app/screen.h", "r");
+            static char src[200000];
+            size_t n = f ? fread(src, 1, sizeof src - 1, f) : 0;
+            char *b, *e;
+            if (f)
+                fclose(f);
+            src[n] = 0;
+            b = strstr(src, "static int sc_body(const struct shuttle_view *v)\n{");
+            e = b ? strstr(b, "\n}\n") : 0;
+            CHECK(b && e, "sc_body found");
+            *e = 0;
+            CHECK(!strstr(b, "src_rows[") && !strstr(b, "page_names[") && !strstr(b, "v->list[i]"),
+                  "sc_body still draws a list's rows");
+        }
+        sc_list_reset();
+    }
+
     {                                       /* the lanes view (MIX's lanes line, app/lanes.h): a curve a
                                              * lane, the one picked amber; the playhead a mark under
                                              * them that moves, and leaves the screen as a fresh one */
@@ -731,7 +784,10 @@ int main(int argc, char **argv)
                 lv.view = VIEW_MOVES, lv.mv_n = 2, lv.mv_sel = 0, lv.mv_npts = 64, lv.mv_x = 10,
                 lv.mv_v[0] = pts[0], lv.mv_v[1] = pts[1], lv.mv_names[0] = "cutoff", lv.mv_names[1] = "resonance";
             screen_reset();
+            sc_list_set(&lv);
             for (k = 0; k < 20 && sc_body(&lv); k++)
+                ;
+            for (k = 0; k < 20 && sc_list(&lv); k++)
                 ;
             for (ink = 0, y = SC_BODY_Y; y < SC_MSG_Y; y++)
                 for (x = 0; x < W; x++)

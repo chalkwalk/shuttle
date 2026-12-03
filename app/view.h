@@ -262,7 +262,7 @@ static void src_view(struct shuttle_view *v);
  * ends), or the trash, or one list in its order, numbered. Each song's lists on its right; the song
  * loaded marked ">". Made again only when something in it changed (a walk is the songs' length). */
 static char song_rows[SONG_ROWS][2][SC_ROW];
-static unsigned song_rows_n, song_rows_at;
+static unsigned song_rows_n, song_rows_at, song_th_n, song_th_first;   /* (the thumb: the whole list, the rows' place) */
 static void song_row(unsigned r, unsigned n, int place, int trash)
 {
     char l[NLISTS + 1];
@@ -308,6 +308,7 @@ static void songs_view(struct shuttle_view *v)
                     snprintf(song_rows[r][0], SC_ROW, "%d. (gone)", i + 1), song_rows[r][1][0] = 0;
             }
             song_rows_at = (unsigned)(list_cur - first);
+            song_th_n = (unsigned)len, song_th_first = (unsigned)first;
         } else {
             unsigned cur = trash ? (unsigned)trash_at : empty_asked >= 0 ? 0 : patch_shown, k, before[2], nb = 0, i;
             if (cur && !song_in(cur, trash))
@@ -328,11 +329,23 @@ static void songs_view(struct shuttle_view *v)
                     break;
                 song_row(r++, k, 0, trash);
             }
+            {                               /* the thumb: the songs in the walk from its start (the
+                                             * new song, or the trash), and where the first row is */
+                unsigned pos = 0, n = 0;
+                k = 0;
+                do {
+                    if (k == cur)
+                        pos = n;
+                    k = song_walk(k, 1, trash), n++;
+                } while (k != 0 && n < 4096);
+                song_th_n = n, song_th_first = (pos + n - nb) % n;
+            }
         }
         song_rows_n = r;
     }
     v->src_rows = (const char (*)[2][SC_ROW])song_rows, v->nlist = song_rows_n, v->list_pos = song_rows_at;
     v->song_list = list_view;
+    v->lst.th_n = song_th_n, v->lst.th_first = song_th_first;
     {                                       /* the list shown, by its name, on the header's right */
         static char head[32];
         if (list_view < 0)
@@ -1034,6 +1047,7 @@ static int show(void)
     }
 #endif
     sc_skipped = sc_skipped_other = 0, sc_last = -1;
+    sc_list_set(&v);                        /* the view's rows as the list piece's (stage 6.2) */
     drawn = screen_draw(&v);
     t_draw = TSCL - t_draw;
     sh_now[0] = (uint32_t)(sc_last + 1), sh_now[1] = sc_last >= 0 ? sc_cost[sc_last] : 0;

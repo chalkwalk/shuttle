@@ -4055,6 +4055,9 @@ static void list_browse_test(void)
               && strstr(rv.src_rows[rv.list_pos][0], "Cold Rain") && !strcmp(rv.src_rows[rv.list_pos][1], "V"),
               "browse: the rows: %u lines, on %u '%s' '%s'", rv.nlist, rv.list_pos, rv.src_rows[rv.list_pos][0],
               rv.src_rows[rv.list_pos][1]);
+        sc_list_set(&rv);
+        CHECK(rv.lst.row && rv.lst.n == rv.nlist && rv.lst.lit == rv.list_pos && rv.lst.th_n >= rv.nlist
+              && rv.lst.th_first < rv.lst.th_n, "browse: the list: %u of %u from %u", rv.lst.n, rv.lst.th_n, rv.lst.th_first);
     }
     with_white(B_TRACKS, 2);
     CHECK(list_view == 2 && patch_shown == a && list_cur == 0, "browse: TRACKS + C: view %d shown %u", list_view, patch_shown);
@@ -4063,6 +4066,7 @@ static void list_browse_test(void)
         memset(&rv, 0, sizeof rv), songs_view(&rv);
         CHECK(rv.nlist == 2 && rv.list_pos == 0 && !strcmp(rv.src_rows[0][0], "1. Amber Fox") && !strcmp(rv.src_rows[1][0], "2. Blue Kite")
               && rv.song_list == 2, "browse: C's rows: %u '%s' '%s'", rv.nlist, rv.src_rows[0][0], rv.src_rows[1][0]);
+        CHECK(rv.lst.th_n == 2 && rv.lst.th_first == 0, "browse: C's thumb: %u from %u", rv.lst.th_n, rv.lst.th_first);
     }
     for (k = 0; k < 5; k++) {
         hr_turn(ENC_TYPE, 1), hr_run(40);

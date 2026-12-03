@@ -247,6 +247,8 @@ struct sc_list {
                                              * detail (or 0) */
     uint8_t nums;                           /* lines lit..lit+3 numbered 1-4 and R_TEXT (encoders 1-4's) */
     const char *hint;                       /* the hint line's (stage 6.4) */
+    unsigned th_n, th_first;                /* the rows a window the view chose of a longer list (the
+                                             * songs'): its length and the window's place, for the thumb */
 };
 struct shuttle_view {
     unsigned patch, patch_shown, bpm10, running, cpu, latch_on;
@@ -278,7 +280,7 @@ struct shuttle_view {
     const uint8_t *list;                    /* VIEW_LIST (PLAN 4.3): its lines' parameters, */
     unsigned nlist, list_pos;               /* how many, the one encoder 1 sets */
 #define SC_ROW          24
-#define SONG_ROWS       5                   /* VIEW_SONGS: the song list's lines */
+#define SONG_ROWS       10                  /* VIEW_SONGS: the song list's lines (the list piece's window) */
     const char (*src_rows)[2][SC_ROW];      /* VIEW_SOURCE (app/source.h): nlist lines, name and value;
                                              * VIEW_SONGS: the song list's lines, name and lists */
     int song_list;                          /* VIEW_SONGS: the list shown (0-21), -1 all songs */
@@ -970,20 +972,9 @@ static int sc_stage(const struct shuttle_view *v)
                     h = (h ^ v->mv_v[l][k]) * 16777619u;
             snprintf(b + strlen(b), sizeof b - strlen(b), "|M%u,%u,%u,%08x", v->mv_n, v->mv_sel, v->mv_npts, (unsigned)h);
         }
-        if (v->view == VIEW_LIST)           /* the line it is on and its value: the lines again */
-            snprintf(b + strlen(b), sizeof b - strlen(b), "|L%u,%g,%u", v->list_pos, v->values[v->list[v->list_pos]], v->mv_n);
-        if (v->view == VIEW_SOURCE || v->view == VIEW_SONGS) {   /* the line it is on and every */
-            uint32_t h = 2166136261u;       /* line's words, hashed (the songs': names too) */
-            const char *c;
-            for (i = 0; i < v->nlist; i++)
-                for (c = v->src_rows[i][1]; *c; c++)
-                    h = (h ^ (uint8_t)*c) * 16777619u;
-            if (v->view == VIEW_SONGS)
-                for (i = 0, h ^= (uint32_t)v->song_list; i < v->nlist; i++)
-                    for (c = v->src_rows[i][0]; *c; c++)
-                        h = (h ^ (uint8_t)*c) * 16777619u;
-            snprintf(b + strlen(b), sizeof b - strlen(b), "|S%u,%08x", v->list_pos, (unsigned)h);
-        }
+        /* (the lists' rows are the list piece's, a row's signature each: stage 6.2) */
+        if (v->view == VIEW_SONGS)          /* its hint: all songs or a list */
+            snprintf(b + strlen(b), sizeof b - strlen(b), "|S%d", v->song_list < 0);
         snprintf(b + strlen(b), sizeof b - strlen(b), "|%.50s|K%u,%x,%x,%x,%x,%u,%u,%u", v->message ? v->message : "",
                  v->keystrip + 2 * v->half, v->trk_used, v->trk_on, v->st_used, v->sc_used, v->track, v->scene_no, v->set_no + 256 * v->set_dev);
         if (strcmp(sc_sig[35], b)) {
@@ -1088,44 +1079,12 @@ static int sc_body(const struct shuttle_view *v)
         fb_text(6, 140 - SC_UP, "SELECT: choose a module", S_MUTED, FB_CLEAR, 1);
         fb_text(6, 158 - SC_UP, "OK: load it", S_MUTED, FB_CLEAR, 1);
         break;
-    case VIEW_SETUP:                        /* the list; UP, DOWN or TYPE move in it */
-    {   /* five rows of the list, the page among them (the names are long: the full width) */
-        unsigned first = v->page < 2 ? 0 : v->page - 2;
-        if (v->npages > 5 && first > v->npages - 5)
-            first = v->npages - 5;
-        for (i = first; i < v->npages && i < first + 5; i++)
-            fb_text(16, 112 - SC_UP + 15 * (int)(i - first), v->page_names[i], i == v->page ? S_TEXT : S_DIM, FB_CLEAR, 1);
+    case VIEW_SETUP:                        /* the set page's pages: a list (sc_list); its hint */
         fb_text(6, SC_FOOT_HINT, "again: page  TRACKS + key: out", S_MUTED, FB_CLEAR, 1);
         break;
-    }
-    case VIEW_LIST:                         /* a MIX's list: six lines, the one encoder 1 sets lit */
-    {
-        unsigned first = v->list_pos < 2 ? 0 : v->list_pos - 2;
-        if (v->nlist > 6 && first > v->nlist - 6)
-            first = v->nlist - 6;
-        for (i = first; i < v->nlist && i < first + 6; i++) {
-            int y = 112 - SC_UP + 14 * (int)(i - first);
-            unsigned c = i >= v->list_pos && i < v->list_pos + 4 ? S_TEXT : S_DIM;   /* encoders 1-4's */
-            if (v->list[i] == SC_XM) {      /* the lanes line: how many, no knob of its own */
-                if (v->mv_n)
-                    snprintf(s, sizeof s, "%u", v->mv_n);
-                else
-                    snprintf(s, sizeof s, "none");
-                fb_text(16, y, "lanes", S_DIM, FB_CLEAR, 1);
-                fb_text(150, y, s, S_DIM, FB_CLEAR, 1);
-                continue;
-            }
-            sc_value_text(s, sizeof s, v, v->list[i], 0);
-            if (c == S_TEXT) {
-                char e[2] = { (char)('1' + i - v->list_pos), 0 };
-                fb_text(7, y, e, i == v->list_pos ? S_TEXT : S_MUTED, FB_CLEAR, 1);
-            }
-            fb_text(16, y, v->params[v->list[i]].name, c, FB_CLEAR, 1);
-            fb_text(150, y, s, c, FB_CLEAR, 1);
-        }
+    case VIEW_LIST:                         /* a MIX's list (sc_list, encoders 1-4's lines numbered) */
         fb_text(6, SC_FOOT_HINT, "SELECT: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
         break;
-    }
     case VIEW_MOVES:                        /* the lanes line: each lane a curve (its playhead: the marks) */
         if (!v->mv_n) {
             fb_text(6, 116 - SC_UP, "lanes: none on this track", S_TEXT, FB_CLEAR, 1);
@@ -1152,32 +1111,13 @@ static int sc_body(const struct shuttle_view *v)
         fb_text(6, SC_FOOT_HINT, "1: pick  NO: delete  BACK: undo", S_MUTED, FB_CLEAR, 1);
         sc_sig[10][0] = 0;                  /* the playhead again, on the rows drawn afresh */
         break;
-    case VIEW_SOURCE:                       /* a sample module's SOURCE page: six lines, as the list */
-    {
-        unsigned first = v->list_pos < 2 ? 0 : v->list_pos - 2;
-        if (v->nlist > 6 && first > v->nlist - 6)
-            first = v->nlist - 6;
-        for (i = first; i < v->nlist && i < first + 6; i++) {
-            int y = 112 - SC_UP + 14 * (int)(i - first);
-            unsigned c = i == v->list_pos ? S_TEXT : S_DIM;
-            fb_text(10, y, v->src_rows[i][0], c, FB_CLEAR, 1);
-            fb_text(100, y, v->src_rows[i][1], c, FB_CLEAR, 1);
-        }
+    case VIEW_SOURCE:                       /* a sample module's SOURCE page: a list (sc_list) */
         fb_text(6, SC_FOOT_HINT, "SELECT line  1 choose  OK  VOICE: out", S_MUTED, FB_CLEAR, 1);
         break;
-    }
-    case VIEW_SONGS:                        /* the song list (SET's SONG): five lines, the one TYPE is on lit */
-    {                                       /* (as VIEW_SETUP's: six ran under the status line) */
-        for (i = 0; i < v->nlist && i < SONG_ROWS; i++) {
-            int y = 112 - SC_UP + 15 * (int)i;
-            unsigned c = i == v->list_pos ? S_TEXT : S_DIM;
-            fb_text(10, y, v->src_rows[i][0], c, FB_CLEAR, 1);
-            fb_text(166, y, v->src_rows[i][1], c, FB_CLEAR, 1);
-        }
+    case VIEW_SONGS:                        /* the song list (SET's SONG): a list (sc_list) */
         fb_text(6, SC_FOOT_HINT, v->song_list < 0 ? "OK load  KEEP+white: into a list" : "TRACKS+key: all  KEEP+SELECT: move",
                 S_MUTED, FB_CLEAR, 1);
         break;
-    }
     case VIEW_KEYS:                         /* the keys and OUT: their own regions */
         if (v->voices > 1) {
             snprintf(s, sizeof s, "%u voices", v->voices);
@@ -2660,8 +2600,12 @@ static int sc_list(const struct shuttle_view *v)
     unsigned rows = l->rows > SC_LIST_MAX ? SC_LIST_MAX : l->rows, r;
     int y0 = SC_LIST_Y, h = (int)rows * SC_LIST_DY;
     char sig[80];
+    static const void *who;                 /* the list shown: another, from its top */
+    static int who_view;
     if (!l->row || !rows || !sc_sig[5][0])  /* no list, or the body not cleared yet */
         return 0;
+    if (who != (const void *)l->row || who_view != v->view)
+        who = (const void *)l->row, who_view = v->view, sc_lfirst = 0;
     sc_lfirst = sc_list_first(l->n, l->lit, rows, sc_lfirst);
     for (r = 0; r < rows; r++) {
         unsigned i = sc_lfirst + r;
@@ -2699,22 +2643,67 @@ static int sc_list(const struct shuttle_view *v)
         }
         return 1;
     }
-    snprintf(sig, sizeof sig, "%u,%u,%u", l->n, rows, sc_lfirst);   /* the thumb */
+    snprintf(sig, sizeof sig, "%u,%u,%u,%u,%u", l->n, rows, sc_lfirst, l->th_n, l->th_first);  /* the thumb */
     if (!strcmp(sc_lrow[SC_LIST_MAX], sig))
         return 0;
     if (!sc_more(SC_LIST_COST))
         return 0;
     snprintf(sc_lrow[SC_LIST_MAX], sizeof sc_lrow[SC_LIST_MAX], "%s", sig);
     {
-        int th = l->n > rows ? h * (int)rows / (int)l->n : h, ty;
+        unsigned n = l->th_n ? l->th_n : l->n, first = l->th_n ? l->th_first : sc_lfirst;
+        int th = n > rows ? h * (int)rows / (int)n : h, ty;
         if (th < 6)
             th = 6;
-        ty = l->n > rows ? (h - th) * (int)sc_lfirst / (int)(l->n - rows) : 0;
+        if (first > n - rows)
+            first = n > rows ? n - rows : 0;
+        ty = n > rows ? (h - th) * (int)first / (int)(n - rows) : 0;
         fb_rect(SC_LIST_T, y0, 2, h, S_BG);
         fb_rect(SC_LIST_T, y0, 1, h, S_LINE);
         fb_rect(SC_LIST_T, y0 + ty, 2, th, S_MUTED);
     }
     return 1;
+}
+
+/* Each view's rows as the list's (stage 6.2) */
+static const char *sc_row_src(const struct shuttle_view *v, unsigned i, const char **d)
+{
+    *d = v->src_rows[i][1];
+    return v->src_rows[i][0];
+}
+static const char *sc_row_page(const struct shuttle_view *v, unsigned i, const char **d)
+{
+    *d = 0;
+    return v->page_names[i];
+}
+static const char *sc_row_mix(const struct shuttle_view *v, unsigned i, const char **d)
+{
+    static char val[40];
+    *d = val;
+    if (v->list[i] == SC_XM) {              /* the lanes line: how many, no knob of its own */
+        if (v->mv_n)
+            snprintf(val, sizeof val, "%u", v->mv_n);
+        else
+            snprintf(val, sizeof val, "none");
+        return "lanes";
+    }
+    sc_value_text(val, sizeof val, v, v->list[i], 0);
+    return v->params[v->list[i]].name;
+}
+/* The view's list, from what it shows (the picker's: stage 6.3) */
+static void sc_list_set(struct shuttle_view *v)
+{
+    struct sc_list *l = &v->lst;
+    l->row = 0, l->nums = 0;
+    if (v->pending || v->tscope)
+        return;
+    switch (v->view) {
+    case VIEW_SETUP:    l->row = sc_row_page, l->n = v->npages, l->lit = v->page; break;
+    case VIEW_LIST:     l->row = sc_row_mix, l->n = v->nlist, l->lit = v->list_pos, l->nums = 1; break;
+    case VIEW_SOURCE:
+    case VIEW_SONGS:    l->row = sc_row_src, l->n = v->nlist, l->lit = v->list_pos; break;
+    default:            return;
+    }
+    l->rows = SC_LIST_MAX;
 }
 
 static int sc_piece(const struct shuttle_view *v, unsigned k)
