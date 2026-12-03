@@ -299,6 +299,7 @@ struct shuttle_view {
     const struct mod_pick *pick;            /* a pick page (abi 2.1; VIEW_GRID): its choices as a table, */
     unsigned pick_c;                        /* the one chosen lit */
     int view;
+    unsigned held;                          /* the picker opened by a held stage (D34): letting go loads */
     struct sc_list lst;                     /* drawn when lst.row is set (sc_list) */
     const uint8_t *mv_v[4];                 /* VIEW_MOVES (the knob moves, app/lanes.h): each lane's points, */
     const char *mv_names[4];                /* its knob's name; */
@@ -1020,6 +1021,7 @@ static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
 
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
 static void sc_list_redraw(void);
+static char sc_hint_sig[64];                /* the hint line's (sc_hint) */
 #define SC_PICK_Y       134                 /* the picker: what the lit module does, under its five rows */
 #define SC_PICK_LINES   5                   /* (to y 208, above the hint line) */
 static int sc_body(const struct shuttle_view *v)
@@ -1057,31 +1059,21 @@ static int sc_body(const struct shuttle_view *v)
     }
     part = 0;
     strcpy(sc_sig[5], "drawn");
-    sc_list_redraw();                       /* the list's rows: drawn again on the cleared body */
+    sc_list_redraw();                       /* the list's rows and the hint: drawn again on the */
+    sc_hint_sig[0] = 0;                     /* cleared body */
     sc_sig[3][0] = sc_sig[4][0] = 0;        /* the keys and OUT may have drawn between the strips */
     sc_sig[SC_SIDE_M][0] = sc_sig[SC_SIDE_C][0] = 0;   /* the side strips: cleared with it */
     if (v->pending) {                       /* choosing: the modules a list (sc_list, five rows, each
                                              * its licence), what the lit one does under it (6.3) */
         if (v->info)
             wrap_line = 1, wrap_at = 0;     /* (from the next call) */
-        else
-            fb_text(6, SC_PICK_Y, "SELECT: choose a module", S_MUTED, FB_CLEAR, 1);
     } else switch (v->view) {
-    case VIEW_EMPTY:
-        if (v->mod_name && !strcmp(v->mod_name, "+ add")) {    /* MIDI FX's page after its effects:
-                                             * SELECT pages here, a held MFX chooses (D34) */
-            fb_text(6, 140 - SC_UP, "hold MFX + SELECT: add an effect", S_MUTED, FB_CLEAR, 1);
-            fb_text(6, 158 - SC_UP, "let go: it goes last", S_MUTED, FB_CLEAR, 1);
-            break;
-        }
-        fb_text(6, 140 - SC_UP, "SELECT: choose a module", S_MUTED, FB_CLEAR, 1);
-        fb_text(6, 158 - SC_UP, "OK: load it", S_MUTED, FB_CLEAR, 1);
+    case VIEW_EMPTY:                        /* nothing but its hint (sc_hint) */
         break;
-    case VIEW_SETUP:                        /* the set page's pages: a list (sc_list); its hint */
-        fb_text(6, SC_FOOT_HINT, "again: page  TRACKS + key: out", S_MUTED, FB_CLEAR, 1);
-        break;
-    case VIEW_LIST:                         /* a MIX's list (sc_list, encoders 1-4's lines numbered) */
-        fb_text(6, SC_FOOT_HINT, "SELECT: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
+    case VIEW_SETUP:                        /* the lists (sc_list) and their hints (sc_hint) */
+    case VIEW_LIST:
+    case VIEW_SOURCE:
+    case VIEW_SONGS:
         break;
     case VIEW_MOVES:                        /* the lanes line: each lane a curve (its playhead: the marks) */
         if (!v->mv_n) {
@@ -1106,15 +1098,7 @@ static int sc_body(const struct shuttle_view *v)
                     fb_rect(MV_X0 + x, y + MV_H - (int)(u * (MV_H - 2) / 254) - 1, 1, 2, lit ? SR(R_EDIT) : S_MUTED);
             }
         }
-        fb_text(6, SC_FOOT_HINT, "1: pick  NO: delete  BACK: undo", S_MUTED, FB_CLEAR, 1);
         sc_sig[10][0] = 0;                  /* the playhead again, on the rows drawn afresh */
-        break;
-    case VIEW_SOURCE:                       /* a sample module's SOURCE page: a list (sc_list) */
-        fb_text(6, SC_FOOT_HINT, "SELECT line  1 choose  OK  VOICE: out", S_MUTED, FB_CLEAR, 1);
-        break;
-    case VIEW_SONGS:                        /* the song list (SET's SONG): a list (sc_list) */
-        fb_text(6, SC_FOOT_HINT, v->song_list < 0 ? "OK load  KEEP+white: into a list" : "TRACKS+key: all  KEEP+SELECT: move",
-                S_MUTED, FB_CLEAR, 1);
         break;
     case VIEW_KEYS:                         /* the keys and OUT: their own regions */
         if (v->voices > 1) {
@@ -2704,6 +2688,61 @@ static void sc_list_set(struct shuttle_view *v)
     l->rows = SC_LIST_MAX;
 }
 
+/* The hint line (6.4, the owner's Q4): one place, y 209, R_MUTED; what this page's controls do.
+ * None over a picture (the kinds, grids and the master's run to y 223) or in track scope. On a
+ * stage with a module: how to change it (D34), the stage named. */
+static const char *sc_hint_of(const struct shuttle_view *v, char *buf, size_t n)
+{
+    static const char *const stage_name[4] = { "SOURCE", "MFX", "VOICE", "INSERT" };
+    const char *st;
+    if (v->tscope)
+        return 0;
+    if (v->pending)
+        return v->held ? "let go: load  NO: keep" : "OK: load  NO: cancel";
+    if (v->lst.row && v->lst.hint)
+        return v->lst.hint;
+    switch (v->view) {
+    case VIEW_SETUP:    return "again: page  TRACKS + key: out";
+    case VIEW_LIST:     return "SELECT: line  1-4: set them";
+    case VIEW_MOVES:    return "1: pick  NO: delete  BACK: undo";
+    case VIEW_SOURCE:   return "SELECT: line  1: choose  OK: do";
+    case VIEW_SONGS:    return v->song_list < 0 ? "OK load  KEEP+white: into a list" : "TRACKS+key: all  KEEP+SEL: move";
+    case VIEW_EMPTY:
+        return v->mod_name && !strcmp(v->mod_name, "+ add") ? "hold MFX + SELECT: add an effect"
+                                                            : "SELECT: a module  OK: load";
+    case VIEW_KEYS:
+    case VIEW_FX:
+        st = v->stage_label && !strncmp(v->stage_label, "SEND", 4) ? v->stage_label
+           : v->focus < 4 ? stage_name[v->focus] : 0;
+        if (!st)
+            return 0;
+        snprintf(buf, n, "hold %s + SELECT: another", st);
+        return buf;
+    default:
+        return 0;
+    }
+}
+
+static int sc_hint(const struct shuttle_view *v)
+{
+    char buf[48];
+    const char *h = sc_hint_of(v, buf, sizeof buf);
+    if (!sc_sig[5][0] || v->tscope)         /* the body not cleared yet */
+        return 0;
+    if (!h)
+        h = "";
+    if (!strcmp(sc_hint_sig, h))
+        return 0;
+    if (!sc_more(SC_LIST_COST))
+        return 0;
+    snprintf(sc_hint_sig, sizeof sc_hint_sig, "%s", h);
+    if (v->view != VIEW_KIND && v->view != VIEW_GRID && v->view != VIEW_MASTER)   /* (a picture's rows) */
+        fb_rect(6, SC_FOOT_HINT, 228, 15, S_BG);
+    if (*h)
+        fb_text(6, SC_FOOT_HINT, h, S_MUTED, FB_CLEAR, 1);
+    return 1;
+}
+
 static int sc_piece(const struct shuttle_view *v, unsigned k)
 {
     switch (k) {
@@ -2726,10 +2765,11 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 20: return sc_side_master(v) ? 10 : 0;
     case 21: return sc_side_cpu(v) ? 10 : 0;
     case 22: return !v->tscope && sc_list(v) ? 10 : 0;
+    case 23: return sc_hint(v) ? 10 : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
     }
 }
-#define SC_PIECES 23
+#define SC_PIECES 24
 
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and

@@ -5768,6 +5768,8 @@ int main(int argc, char **argv)
         next = pending;
         CHECK(next >= 0 && e->file == was, "VOICE held + SELECT: pending %d", next);
         CHECK(strstr(status, "let go") != NULL, "VOICE held + SELECT: the prompt says let go (%s)", status);
+        CHECK(msg_redundant("let go: load  NO: keep") && msg_redundant("OK loads it, NO cancels") && !msg_redundant("on the shelf: let go loads it"),
+              "the picker's prompt: shown in the band besides its hint line (a shelved one's word kept)");
         {                                   /* the picker as a list (screen v2 6.3): the voices, the one
                                              * looked at lit, its own licence on its row */
             struct shuttle_view rv;

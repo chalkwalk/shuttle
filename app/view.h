@@ -285,6 +285,7 @@ static void song_row(unsigned r, unsigned n, int place, int trash)
 }
 /* The picker as a list (screen v2 6.3, the owner's Q3): the empty stage, then the modules the
  * focused stage takes in browse's order, the one looked at lit, each its licence */
+static int hold_pick;                       /* (actions.h's: a stage held for SELECT, D34) */
 static int pick_cand[MAX_FILES + 1];
 static const char *pick_row(const struct shuttle_view *v, unsigned i, const char **d)
 {
@@ -779,6 +780,8 @@ static void peek_check(void)
 static int msg_redundant(const char *m)
 {
     const char *p = m;
+    if (!strcmp(m, "OK loads it, NO cancels") || !strcmp(m, "let go: load  NO: keep"))
+        return 1;                           /* the picker's: its hint line says it (6.4) */
     if (p[0] != 'T' || p[1] < '1' || p[1] > '5' || p[2] != ' ')
         return 0;
     p += 3;
@@ -919,6 +922,7 @@ static int show(void)
     }
     v.pending = pending > -2 ? (pending >= 0 ? files[pending].title : "-") : 0;
     v.pending_shelf = pending >= 0 && files[pending].shelf;
+    v.held = hold_pick >= 0;
     v.notes = sounding, v.peak = out_peak, v.voices = ninst;
     v.peak_lr[0] = out_lr[0], v.peak_lr[1] = out_lr[1];
     v.levels[0] = trk->level, v.levels[1] = trk->send, v.levels[2] = trk->send2;  /* MIX: the track's */

@@ -743,6 +743,59 @@ int main(int argc, char **argv)
         sc_list_reset();
     }
 
+    {                                       /* one hint line (6.4, the owner's Q4): each view's hint at
+                                             * y 209 in R_MUTED, by sc_hint; it fits before the right strip,
+                                             * never in the band; none over a picture */
+        static const int views[] = { VIEW_SETUP, VIEW_LIST, VIEW_MOVES, VIEW_SOURCE, VIEW_SONGS, VIEW_EMPTY, VIEW_KEYS, VIEW_FX };
+        static const char *const stl[] = { 0, "SEND A", "MIDI FX 2" };
+        struct shuttle_view hv = v;
+        char buf[48];
+        const char *h;
+        unsigned k, f, l;
+        hv.pending = 0, hv.tscope = 0, hv.info = 0, hv.message = 0, memset(&hv.lst, 0, sizeof hv.lst);
+        for (k = 0; k < sizeof views / sizeof views[0]; k++)
+            for (f = 0; f < 4; f++)
+                for (l = 0; l < 3; l++) {
+                    hv.view = views[k], hv.focus = f, hv.stage_label = stl[l], hv.song_list = (int)f - 1;
+                    hv.mod_name = l ? "+ add" : "fm";
+                    h = sc_hint_of(&hv, buf, sizeof buf);
+                    CHECK(h && *h, "hint: view %d has none", views[k]);
+                    CHECK(6 + fb_text_width(h, 1) <= 233, "hint: '%s' runs into the right strip", h);
+                }
+        hv.view = VIEW_KEYS, hv.focus = 2, hv.stage_label = 0;
+        CHECK(!strcmp(sc_hint_of(&hv, buf, sizeof buf), "hold VOICE + SELECT: another"), "hint: a loaded VOICE: '%s'",
+              sc_hint_of(&hv, buf, sizeof buf));
+        hv.view = VIEW_KIND;
+        CHECK(!sc_hint_of(&hv, buf, sizeof buf), "hint: none over a picture");
+        hv.view = VIEW_KEYS, hv.pending = "fm", hv.held = 1;
+        CHECK(!strcmp(sc_hint_of(&hv, buf, sizeof buf), "let go: load  NO: keep"), "hint: the picker held");
+        hv.held = 0;
+        CHECK(!strcmp(sc_hint_of(&hv, buf, sizeof buf), "OK: load  NO: cancel"), "hint: the picker");
+        hv.pending = 0, hv.tscope = 1;
+        CHECK(!sc_hint_of(&hv, buf, sizeof buf), "hint: none in track scope");
+        hv.tscope = 0, hv.view = VIEW_LIST, hv.list = (const uint8_t[]){ 0, 1 }, hv.nlist = 2, hv.list_pos = 0;
+        hv.params = saw_p, hv.values = saw_v, hv.nparams = 4, hv.map = 0, hv.label = 0;
+        screen_reset(), sc_list_reset(), sc_list_set(&hv);
+        screen_draw_all(&hv);
+        CHECK(lt_count(6, 233, SC_FOOT_HINT, SC_FOOT_HINT + 15, S_MUTED) > 20, "hint: drawn at y 209");
+        CHECK(lt_count(0, W, SC_MSG_Y, SC_BODY_END, S_MUTED) == 0, "hint: something muted in the band");
+        {                                   /* sc_body writes no hint of its own */
+            FILE *fp = fopen("app/screen.h", "r");
+            static char src[200000];
+            size_t n = fp ? fread(src, 1, sizeof src - 1, fp) : 0;
+            char *b, *e;
+            if (fp)
+                fclose(fp);
+            src[n] = 0;
+            b = strstr(src, "static int sc_body(const struct shuttle_view *v)\n{");
+            e = b ? strstr(b, "\n}\n") : 0;
+            CHECK(b && e, "sc_body found");
+            *e = 0;
+            CHECK(!strstr(b, "SC_FOOT_HINT") && !strstr(b, "choose a module"), "sc_body writes a hint");
+        }
+        sc_list_reset();
+    }
+
     {                                       /* the lanes view (MIX's lanes line, app/lanes.h): a curve a
                                              * lane, the one picked amber; the playhead a mark under
                                              * them that moves, and leaves the screen as a fresh one */
@@ -786,11 +839,13 @@ int main(int argc, char **argv)
         screen_reset();
         for (k = 0; k < 20 && sc_body(&ev); k++)
             ;
+        sc_hint_sig[0] = 0, sc_hint(&ev);   /* (what it says is its hint line's, 6.4) */
         memcpy(plain, fb, sizeof plain);
         ev.mod_name = "+ add";
         screen_reset();
         for (k = 0; k < 20 && sc_body(&ev); k++)
             ;
+        sc_hint_sig[0] = 0, sc_hint(&ev);
         for (n = 0, k = SC_BODY_Y * W; k < SC_MSG_Y * W; k++)
             n += plain[k] != fb[k];
         CHECK(n > 50, "MFX's add page draws as an empty stage (%u px differ)", n);
