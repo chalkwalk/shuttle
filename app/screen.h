@@ -1056,24 +1056,16 @@ static void sc_list_redraw(void);
 static char sc_hint_sig[64];                /* the hint line's (sc_hint) */
 #define SC_PICK_LINES   5                   /* the picker: what the lit module does, right under it (the
                                              * owner, 2026-12-03), at most five lines */
-/* The picker's shape (the "picker" setting, to compare; the owner, 2026-12-03). Ten rows: the lit
- * module, its description's d lines, its neighbours round them. Bits 0-1 the layout: 0 fixed (two
- * above, five lines' room, two below: still, with a gap under a short description); 1 centred
- * (the rows left split, the odd one below: no gap, the lit row moves with d); 2 anchored (two
- * above, the rest below: no gap, the lit row still); 3 soft (`soft` above, 1-3, kept by the
- * turns: browse_step's pick_soft; 0 taken as 2). Bit 2: the lit row's chip over the description.
- * (A fourth, "follows", four above after a turn back, jumped when the turn reversed: the owner,
- * 2026-12-03.) */
-static void sc_pick_shape(struct sc_list *l, const char *info, unsigned style, int soft)
+/* The picker's shape (the owner, 2026-12-03, after a round and the unit): ten rows, the lit
+ * module, its description's d lines under it with the lit row's chip over them (the box), its
+ * neighbours round them, `soft` (1-3; else 2) above: browse_step's pick_soft, which eases the lit
+ * row up as you turn on and down as you turn back. No gap under a short description (fixed's),
+ * no wobble with its length (centred's), no jump when the turn reverses (follows'). */
+static void sc_pick_shape(struct sc_list *l, const char *info, int soft)
 {
-    unsigned d = sc_wrap_n(info, 228, SC_PICK_LINES), lay = style & 3;   /* (228: W - 12) */
-    l->mid = 1;
-    if (!lay)
-        l->rows = 5, l->gap = SC_PICK_LINES, l->above = 2;
-    else
-        l->rows = SC_LIST_MAX - d, l->gap = (uint8_t)d,
-        l->above = (uint8_t)(lay == 1 ? (SC_LIST_MAX - 1 - d) / 2 : lay == 3 && soft >= 1 && soft <= 3 ? soft : 2);
-    l->chip_n = style & 4 ? (uint8_t)d : 0;
+    unsigned d = sc_wrap_n(info, 228, SC_PICK_LINES);   /* (228: W - 12) */
+    l->mid = 1, l->rows = (uint8_t)(SC_LIST_MAX - d), l->gap = (uint8_t)d, l->chip_n = (uint8_t)d;
+    l->above = (uint8_t)(soft >= 1 && soft <= 3 ? soft : 2);
 }
 static int sc_pick_y(const struct shuttle_view *v)  /* its first line: under the lit row */
 {

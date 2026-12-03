@@ -54,7 +54,10 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   their ends. Turned fast it moves five rows a detent, and the first row (`-` in the module list)
   stops the rest of that flick. Past a list's end its top shows again after a thin line, and
   encoders 2-4 on MIX's list go round with it; in a short list only the numbered lines show
-  again, dimmer. The module list shows what the lit one does right under it, marks the one
+  again, dimmer. The module list shows what the lit one does right under it, in the lit row's
+  highlight; the lit row opens third, rises a row a detent as you turn on (to the second) and
+  drops a row a detent as you turn back (to the fourth), so more of where you are going shows.
+  It marks the one
   loaded (`> fm`: letting go or OK there loads nothing), shows at once on an empty stage, and
   leaves out the modules on the shelf (docs/CURATION.md).
 - **Another stage's knobs without leaving this one (the peek)**: hold its button and turn 1-4;
@@ -335,13 +338,6 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   untouched. On outside power (the jack, or a computer's USB) the set's list `auto off` says when:
   `off`, `1 h`, `2 h`, `4 h` or `8 h` (at first) untouched, with 10 minutes silent. While a computer
   has the unit as a USB device it never powers off by itself.
-- **Picker** (to compare, for now): the set's list `picker`, the module list's shape. *fixed*:
-  two rows, the lit one, five lines' room for what it does, two rows. *centred*: the rows left
-  over split round it, the odd one below. *anchored*: two rows above, the rest
-  below. *soft*: the lit row opens on the third row; each detent on moves it up one, to the
-  second at most, and each detent back down one, to the fourth (a fast turn goes straight there),
-  so more of where you are going shows without a jump when you turn back. The *box* versions (`fix box`,
-  `cent box`, `anch box`, `soft box`) put the lit row's highlight over the description too; `cent box` is the default.
 - **The battery**: at `BAT!` (its lowest reading) the status line says `battery low` (with unsaved
   changes: `hold KEEP to save`), once a minute. After 10 minutes at `BAT!` Shuttle powers off,
   asking first as above.

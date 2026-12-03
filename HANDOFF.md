@@ -77,16 +77,16 @@ Stages 1-5 done and accepted by the owner's blind rounds (stage 5: 11/11). **Ins
   thumb always), the four lists and the picker on it, one hint line (`sc_hint`); built-in modules'
   licence (MIT) in the picker. Rulings in the plan's ledger
   (.superpowers/sdd/2026-12-02-screen-v2-stage6-plan/progress.md, untracked).
-- **Follow-ups from the stage 6 round (2026-12-03, committed, RAM-run only, not installed):**
-  every SELECT list goes round its ends, accelerated (fast: five rows a detent, the first row a
-  stop; `list_step`, `browse_step`); shelved modules left out of the picker (`file_offered`; one
-  loaded by a song stays, muted); the description right under the lit module. The owner disliked
-  the gap under short descriptions, so the set's MIX list has a temporary **`picker` setting**
-  (X_PICKER, SET.CFG, default anchored) with eight shapes to compare by hand: fixed, centred,
-  anchored, follows, each with or without the highlight over the description (`sc_pick_shape`
-  says what each does). Round `picker-shapes-round` (captures by `tools/lab_picker.py`) waits for
-  the owner. **Next:** the owner picks a shape; keep it, drop the setting (or keep it if asked),
-  install; then plan stage 7 (the documents).
+- **Follow-ups from the stage 6 round (2026-12-03, installed):** every SELECT list goes round its
+  ends, accelerated (fast: five rows a detent, the first row a stop; `list_step`, `browse_step`),
+  showing its top again after a thin line (encoders 2-4 on MIX's list wrap too); shelved modules
+  left out of the picker (`file_offered`; one loaded by a song stays, muted); the picker stays on
+  the loaded row (marked `> name`, loading nothing) and on `-` (described), and opens at once on an
+  empty stage; MIX's list keeps all four numbered lines in view. The picker's shape, after a round
+  (`picker-shapes-round`: the box 3/3, centred over anchored and fixed) and the owner's trial of a
+  temporary setting: **soft box** (`sc_pick_shape`, `pick_soft`): the description boxed under the
+  lit row, which opens third and eases to the second as you turn on, the fourth as you turn back.
+  The setting is gone (SET.CFG ignores its old trailing value).
 - Captures: `tools/lab_screen.py` (the stage states, `--host` on the computer) and
   `tools/lab_menus.py` (each kind of menu), into /home/programming/shuttle-blind/.
 

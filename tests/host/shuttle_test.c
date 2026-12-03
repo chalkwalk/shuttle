@@ -5787,25 +5787,17 @@ int main(int argc, char **argv)
                 nm = rv.lst.row(&rv, k, &d);
             CHECK(!strcmp(nm, "aux") && d && !strcmp(d, "MIT"), "picker: a built-in's licence too ('%s' '%s')",
                   nm, d ? d : "");
-            {                               /* the picker setting's eight shapes (the owner, 2026-12-03, to
-                                             * compare): bit 0 centred (the room the description takes),
-                                             * bit 1 the chip over the description */
-                float keep = mix[X_PICKER];
-                unsigned st, dn = sc_wrap_n(files[next].info, W - 12, SC_PICK_LINES);
+            {                               /* its shape: soft box (the owner, 2026-12-03; the screen
+                                             * test's), the lit row third as it opens */
+                unsigned dn = sc_wrap_n(files[next].info, W - 12, SC_PICK_LINES);
+                struct shuttle_view sv;
                 CHECK(files[next].info && dn > 0, "picker: %s says nothing", files[next].title);
-                for (st = 0; st < 8; st++) {    /* (the shapes themselves: the screen test's) */
-                    struct shuttle_view sv;
-                    struct sc_list want;
-                    mix[X_PICKER] = (float)st, pick_soft = 2;
-                    memset(&sv, 0, sizeof sv), sv.pending = files[next].title, sv.info = files[next].info;
-                    picker_list(&sv);
-                    memset(&want, 0, sizeof want), sc_pick_shape(&want, files[next].info, st, 2);
-                    CHECK(sv.lst.mid && sv.lst.rows == want.rows && sv.lst.above == want.above && sv.lst.gap == want.gap
-                          && sv.lst.chip_n == want.chip_n && (st & 3 ? sv.lst.gap == dn : 1),
-                          "picker %s: %u rows, %u above, %u room, chip over %u (%u lines)",
-                          mix_label(X_PICKER, (float)st), sv.lst.rows, sv.lst.above, sv.lst.gap, sv.lst.chip_n, dn);
-                }
-                mix[X_PICKER] = keep;
+                pick_soft = 2;                  /* (as it opens: the turns before left it) */
+                memset(&sv, 0, sizeof sv), sv.pending = files[next].title, sv.info = files[next].info;
+                picker_list(&sv);
+                CHECK(sv.lst.mid && sv.lst.rows == 10 - dn && sv.lst.above == 2 && sv.lst.gap == dn && sv.lst.chip_n == dn,
+                      "picker: %u rows, %u above, %u room, chip over %u (%u lines)", sv.lst.rows, sv.lst.above,
+                      sv.lst.gap, sv.lst.chip_n, dn);
             }
             {                               /* the shelf left out (the owner, 2026-12-03); the one loaded
                                              * (polysaw, shelved) kept, muted */

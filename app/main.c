@@ -160,7 +160,7 @@ static unsigned stage_bypass_bit(unsigned st)   /* (bit 4 is MIX's: S_MIX is a s
 /* MIX's parameters, Shuttle's own */
 enum { X_MASTER, X_VOICES, X_TEMPO, X_CLOCK, X_KEY, X_MODE, X_METER, X_UNIT, X_SRC, X_VOICE, X_FXA, X_FXB,
        X_L1TO, X_L1AMT, X_L1RATE, X_L1WAVE,
-       X_WHL_TO, X_WHL_AMT, X_PRS_TO, X_PRS_AMT, X_BEND, X_PPQN_IN, X_CLK_OUT, X_PPQN_OUT, X_GLIDE, X_MOUT, X_MOUT_CH, X_LOCAL, X_SEED, X_SWING, X_SWOFF, X_INCH, X_GRID, X_FADE, X_DUCK, X_DKEY, X_DREL, X_DISK, X_MIDI, X_MPE_BEND, X_MPE_Y, X_CLICK, X_PGM, X_USB, X_SPREAD, X_ORDER, X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY, X_KEYS, X_AUTO_OFF, X_PICKER, NMIX };
+       X_WHL_TO, X_WHL_AMT, X_PRS_TO, X_PRS_AMT, X_BEND, X_PPQN_IN, X_CLK_OUT, X_PPQN_OUT, X_GLIDE, X_MOUT, X_MOUT_CH, X_LOCAL, X_SEED, X_SWING, X_SWOFF, X_INCH, X_GRID, X_FADE, X_DUCK, X_DKEY, X_DREL, X_DISK, X_MIDI, X_MPE_BEND, X_MPE_Y, X_CLICK, X_PGM, X_USB, X_SPREAD, X_ORDER, X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY, X_KEYS, X_AUTO_OFF, NMIX };
 /* One LFO a track, one target (PLAN D17, phase 6: the second LFO, the second targets and the four
  * performance controls went; a track held in SET turns its VOICE's page 1 instead, 2.7) */
 #define NLFO            1
@@ -188,7 +188,6 @@ static const uint8_t mix_file[NMIX] = {
     X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY,     /* (Shuttle's: SET.CFG) */
     X_KEYS,                                 /* (Shuttle's: SET.CFG) */
     X_AUTO_OFF,                             /* (Shuttle's: SET.CFG) */
-    X_PICKER,                               /* (Shuttle's: SET.CFG) */
 };
 enum { MOUT_OFF, MOUT_KEYS, MOUT_SOURCE, MOUT_CHAIN };  /* MIX midi out: what USB MIDI out plays */
 enum { LOCAL_OFF, LOCAL_ON, LOCAL_REMOTE };   /* MIX local; remote: the keys only out, MIDI in plays */
@@ -274,9 +273,6 @@ static const struct mod_param mix_params[NMIX] = {
     { "cut key", "", 0, 1, 0, MOD_INT },        /* ignore, match (the nearest, within +-6) */
     { "keys", "", 0, 1, 0, MOD_INT },           /* at start: full or half select (ui.half) */
     { "auto off", "", 0, 4, 4, MOD_INT },       /* on outside power: off, 1, 2, 4, 8 h untouched (pwr_ext_s) */
-    { "picker", "", 0, 7, 5, MOD_INT },         /* the module list's shape, to compare (the owner, 2026-12-03;
-                                                 * centred boxed won the round, the default):
-                                                 * fixed, centred, anchored, soft; 4-7 the same, boxed */
 };
 static const char *const mix_short[NMIX] = {
     [X_L1TO] = "to", [X_L1AMT] = "amount", [X_L1RATE] = "rate", [X_L1WAVE] = "wave",
@@ -320,7 +316,7 @@ static const uint8_t set_list[] = {         /* the set's: the meter, the clock, 
     X_DKEY, X_DREL, X_DISK, X_USB, X_SPREAD, X_ORDER,
     X_CLICK, X_SEED,                        /* (were on the set's MIX page) */
     X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY,     /* (and on SONG's second page while a song is behind) */
-    X_KEYS, X_AUTO_OFF, X_PICKER,
+    X_KEYS, X_AUTO_OFF,
 };
 static unsigned list_pos[2];                /* the line each list is on: the track's (one for all), the set's */
 static const uint8_t mix_map[] = {
@@ -430,8 +426,6 @@ static const char *mix_label(unsigned i, float x)
     case X_CUT_KEY: return v ? "match" : "ignore";
     case X_KEYS:    return v ? "half" : "full";
     case X_AUTO_OFF: return v < 5 ? (const char *[]){ "off", "1 h", "2 h", "4 h", "8 h" }[v] : 0;
-    case X_PICKER: return v < 8 ? (const char *[]){ "fixed", "centred", "anchored", "soft",
-                                                    "fix box", "cent box", "anch box", "soft box" }[v] : 0;  /* (8: a cell) */
     case X_CLICK:   return v < 3 ? (const char *[]){ "off", "rec", "on" }[v] : 0;
     case X_CLOCK:   return v < CLK_NSOURCES ? (const char *[]){ "int", "USB", "SYNC" }[v] : 0;
     case X_CLK_OUT: return v < 4 ? outs[v] : 0;
@@ -4041,10 +4035,10 @@ static void browse(int dir)
 #define COST_BUDGET     750                 /* green below 75 % of a block (tenths) */
 /* SELECT through the modules (list_step's rule): fast, LIST_FAST a detent and "-" (the empty
  * stage) a stop */
-/* The soft shape's lit row (the owner, 2026-12-03): rows above it, 1-3 (the second row to the
+/* The picker's lit row (soft, the owner, 2026-12-03): rows above it, 1-3 (the second row to the
  * fourth; the fourth the lowest a five-line description leaves a row under). It opens on 2; a
- * detent on takes one off, a detent back adds one, a fast turn goes straight to the end: what is
- * coming shown more, without follows' jump of rows when the turn reverses. */
+ * detent on takes one off, a detent back adds one, a fast turn goes straight to the end: more of
+ * what is coming shown, without a jump of rows when the turn reverses. */
 static int pick_soft = 2;
 static int pick_soft_now(void) { return pending > -2 ? pick_soft : 2; }  /* (nothing turned yet: 2) */
 static void browse_step(int d, unsigned step)
