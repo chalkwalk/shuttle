@@ -47,3 +47,27 @@ any commit can build with.
   stock synth's file. Hako's default disk no longer carries its example apps (the owner: they
   only take room). With the recorded TimGM6mb font, about 650 KB stay free beside STOCK
   ([docs/GMFONT.md](docs/GMFONT.md)); the plan had guessed it wouldn't fit.
+
+## 2026-12-03: screen v2 and the principles
+
+The screen had become necessary to more and more of the instrument, so it was redone in seven
+stages (docs/design/2026-12-02-screen-v2-design.md), each judged by the owner as a blind round
+of screenshots from the unit. The owner restated what Shuttle is for at the start of it, and
+the principles followed, in this commit:
+
+- **The north star**: an all-round groovebox for three kinds of solo set, equally (prepared,
+  semi-improvised, improvised), not improvised sets from nothing first. A prepared set (a set
+  list, scenes and mutes) had been served for a while (song lists, the second deck, the cue);
+  the north star now says so. Velocity always counts: the panel's keys sense none, so they
+  play at a velocity you set; the rig is lowered and ordered (a keyboard as the controller, then
+  external gear sequenced, then driven by an external sequencer, then MPE).
+- **§15** "Hands first; a look at the screen pays": the screen was "confirms and shows state";
+  it is now the second tier, so what it shows must be worth the look: informational, relevant,
+  dense, in fixed places, at arm's length, without a modifier held.
+- **§18** gains a screen budget beside the gesture budget: a new field takes a place from
+  something, as a new gesture takes one from the vocabulary.
+- **§7**: a latch may change what the keys do if the screen always shows it. Half select did
+  already (the black keys the grid, the white the scale); the bottom bar, always shown and
+  violet in half, is what makes that honest.
+- **§13** names the screen: a module's picture is a view kind it declares (module ABI 2.3),
+  since the host's checks of module names went in stage 5.

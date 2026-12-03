@@ -6,21 +6,26 @@ them as `PRINCIPLES §N`; the numbers are stable.
 
 ## North star
 
-Shuttle makes the ELZ_1 **an instrument for improvised solo sets that start from nothing**: you
-record phrases live and set generators going on five equal tracks, play one against the
-other, and build and change a piece on the launch grid, without a laptop and mostly without
-looking at the screen. It also runs a small rig: it sequences external synths and keeps the
-clock. It is **opinionated** (one way to do each thing, a small grammar that composes) and
+Shuttle makes the ELZ_1 **an all-round groovebox for three kinds of solo set, equally**:
+*prepared* (a set list of saved songs, practised, played mostly through scenes, mutes and
+effects), *semi-improvised* (saved songs played into: their parts, live playing, sequences
+edited) and *improvised* (from a new song or a template). You record phrases live and set
+generators going on five equal tracks, play one against the other, and build and change a piece
+on the launch grid, without a laptop, by hand first (§15). It is very usable on its own and with
+an external keyboard, and velocity always counts. It also runs a small rig: it sequences
+external synths and keeps the clock. It is **opinionated** (one way to do each thing, a small grammar that composes) and
 it **rewards learning** it, as Lockstep does. Under all of that, a player trusts it on
 stage, and it is built from open, small, tested pieces that other people can take apart and
 reuse. It is made for its players, not only for its owner: what a significant group of
 players value (step entry, editing a sequence) is not traded away for one player's habits.
 
-What it is for, in order, for trade-offs: improvised solo sets, then the hub of a small rig,
-then jamming with others. Where the music comes from: phrases recorded live and generators
-(as sources, such as `melody` and `seq`, or as processors, such as `euclid` and `arp`), the
-two mixed, usually; then the keys played by hand (they have no velocity). How much is
-prepared: nothing first, then a kit, then a prepared set.
+What it is for, in order, for trade-offs: the three kinds of solo set, with none traded for
+another; then, lower and in this order, an external keyboard as the controller, sequencing
+external gear, being driven multitimbrally by an external sequencer, and MPE input; then
+jamming with others. Where the music comes from: phrases recorded live and generators (as
+sources, such as `melody` and `seq`, or as processors, such as `euclid` and `arp`), the two
+mixed, usually; then the keys played by hand, at their velocity (an external keyboard's, or the
+one set for the panel's keys, which sense none).
 
 ## §1 The unit is the truth
 
@@ -78,7 +83,8 @@ is built). Its shape:
   flips the face; held, its buttons pick the tracks (a tap: focus; the focused one: the set)
   and the black keys are targets (mutes, states, scenes). KEEP held is the only other shift.
 - **The keys are notes unless a shift is physically held.** A latch moves the buttons and
-  knobs and never reaches the keys. Nothing is written unless REC is lit.
+  knobs; it may change what the keys do only while the screen always shows it (half select:
+  the bottom bar turns violet). Nothing is written unless REC is lit.
 - **Hold a thing and act on it:** turn (its knobs), OK (switch it), REC or PLAY (that button,
   for that track), KEEP held + a target (keep it there). The same verbs mean the same things
   everywhere.
@@ -131,7 +137,8 @@ keep builds to four jobs, ask before anything hard to undo.
 
 The instrument is opinionated: each thing has one way to do it, and the ways share the
 grammar (§7). Going outside it (a new kind of gesture, a second way to do the same job, a
-special case for one module) needs a strong reason and a payoff that is worth it, written in
+special case for one module, on the panel or on the screen, where a module's picture is a
+view kind it declares and never a check of its name) needs a strong reason and a payoff that is worth it, written in
 JOURNAL.md, because every exception is something more to learn. A module never takes a
 panel button: recording, yes and no belong to Shuttle, which tells the module (the record
 seam) and shows its state. Flexibility is welcome
@@ -145,12 +152,15 @@ sound, recording a phrase, setting a generator going. How fast an experienced pl
 from nothing to a groove is a measure of the design; a feature that slows it down needs a
 good reason.
 
-## §15 Hands and LEDs first
+## §15 Hands first; a look at the screen pays
 
-Playing is done with the keys, buttons and encoders and read from the LEDs; the screen
-confirms and shows state at a glance. It may lead for setup and sound design, without being
-dogmatic about it, but nothing needed in the middle of a gesture should be readable only on
-the screen. The three LEDs beside the buttons each say one thing: REC's, that something is
+Playing is done with the keys, buttons and encoders, by muscle memory, and read from the LEDs:
+a timed gesture (on the beat) never needs the screen, and nothing needed in the middle of a
+gesture is readable only there. The screen is the next tier, the rarer look, so a look must
+pay: it answers what you need now, without a modifier held, and it is **informational,
+relevant and dense**. Every field has a fixed place and width; nothing moves, resizes or opens
+and pushes others aside (a message over the body's foot, which goes by itself, covers and
+moves nothing); it reads at arm's length. It may lead for setup and sound design. The three LEDs beside the buttons each say one thing: REC's, that something is
 being written (the beat while playing, quick blinks armed, lit recording); TRACKS's, the SET
 face; OK's, that something waits for the grid or is asked.
 
@@ -180,6 +190,10 @@ two shifts, six gesture forms, one timing window, four cells (table 2.7's column
 pages a module, three named exceptions, no key that isn't a note with nothing held), counted
 by a tool from the gesture table and failing the host suite when over. To add something,
 remove something, in the same commit, and say which.
+
+The screen has a budget beside it: its regions are fixed (DESIGN.md 3, the screen), a field
+earns its place by being read, and a new field takes its place from something shown today,
+in the same commit, saying which. The body, the module's picture, stays the largest region.
 
 ## §19 Count what must be remembered
 
