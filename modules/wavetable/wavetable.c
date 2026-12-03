@@ -26,6 +26,7 @@
 #include "module.h"
 #include "gmram.h"
 #include "modtime.h"
+#include "modview.h"
 
 #define NV              8
 #define LEN             256                 /* samples a frame */
@@ -756,6 +757,23 @@ static const uint8_t page_map[5 * 4] = {
 };
 static const char *const page_names[5] = { "sound", "scan", "env", "osc", "play" };
 
+/* The picture (2.3): the env page its envelope, a sounding note on it */
+static const uint8_t page_view[5] = { MOD_VIEW_NONE, MOD_VIEW_NONE, MOD_VIEW_ENV, MOD_VIEW_NONE, MOD_VIEW_NONE };
+static int view(void *mem, unsigned page, struct mod_view *o)
+{
+    struct state *s = mem;
+    unsigned i;
+    float sus = s->p[P_SUSTAIN] / 100.0f;
+    (void)page;
+    mod_view_adsr(o, s->p[P_ATTACK], s->p[P_DECAY], sus, s->p[P_RELEASE], -1);
+    for (i = 0; i < NV; i++)
+        if (s->v[i].stage) {
+            o->at = (int16_t)mod_view_adsr_at(o, s->v[i].stage, s->v[i].env, sus);
+            break;
+        }
+    return mod_view_hash(o, sizeof *o, 1);
+}
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "wavetable", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
@@ -765,4 +783,9 @@ const struct mod_desc module_desc = {
     expr,
     0, voices,
     5, page_map, page_names,
+    0, 0, 0,                                /* grid */
+    0,                                      /* status */
+    0, 0, { 0 }, 0,                         /* cost, version, cost_m, pad */
+    0, 0, 0, 0, 0, 0,                       /* save, load; picks; source, chop */
+    page_view, view,
 };

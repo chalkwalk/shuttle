@@ -386,7 +386,10 @@ struct mod_view {
     int16_t at;                             /* ENV: a held note, 0-255 along the points (-1 none);
                                              * STEPS: the first step shown; WAVE: its columns */
     uint16_t total;                         /* STEPS: steps in all; ENV: 0 */
-    uint16_t pad;
+    uint8_t cursor;                         /* STEPS: the step being edited (in the window), 255 none */
+    uint8_t pad;
+    const char *cap[3];                     /* RINGS: a name under each ring, a word in the middle
+                                             * (euclid's mode); 0 none */
     union {
         struct { uint8_t kind, beats, beat, pad; char label[8]; } step[MOD_VIEW_STEPS_SHOWN];
                                             /* STEPS: MOD_STEP_*, its beats (ratchets) and the one

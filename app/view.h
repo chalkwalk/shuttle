@@ -196,12 +196,13 @@ static int view_kind(struct shuttle_view *v, struct slot *sl)
 {
     const struct mod_desc *d = sl->desc;
     unsigned kind;
-    if (d->abi < 0x203u || !d->page_view || !d->view || sl->param_page >= d->npages)
+    if (d->abi < 0x203u || !d->page_view || !d->view || sl->param_page >= slot_pages(sl))
         return 0;
     kind = d->page_view[sl->param_page];
     if (kind == MOD_VIEW_NONE || kind == MOD_VIEW_CANVAS || kind > MOD_VIEW_CANVAS)
         return 0;
     memset(&v->kv, 0, sizeof v->kv);
+    v->kv.lit = v->kv.cursor = 255;         /* (none, unless the module says) */
     v->kgen = d->view(sl->mem, sl->param_page, &v->kv);
     v->kind = kind, v->view = VIEW_KIND;
     return 1;
@@ -413,7 +414,7 @@ static int page_has(const struct slot *sl, const char *name)
 #define WAVE_ZOOM       2400                /* frames either side of the point moved */
 static void view_wave(struct shuttle_view *v, const struct slot *sl)
 {
-    static int8_t lo[SC_WAVE_N], hi[SC_WAVE_N];
+    static int8_t lo[SC_PIC_W], hi[SC_PIC_W];
     static uint32_t key[5] = { ~0u };
     struct mod_sample m;
     unsigned src, c;
@@ -432,14 +433,16 @@ static void view_wave(struct shuttle_view *v, const struct slot *sl)
     if (b <= a)
         return;
     if (key[0] != src || key[1] != a || key[2] != b || key[3] != (uint32_t)(uintptr_t)m.chunk[0] || key[4] != m.frames) {
-        sc_wave_cols(m.chunk, m.per, m.first, m.ch, m.scale, a, b, lo, hi, SC_WAVE_N);
+        sc_wave_cols(m.chunk, m.per, m.first, m.ch, m.scale, a, b, lo, hi, SC_PIC_W, 127);
         key[0] = src, key[1] = a, key[2] = b, key[3] = (uint32_t)(uintptr_t)m.chunk[0], key[4] = m.frames;
     }
-    v->wave_lo = lo, v->wave_hi = hi, v->nwave = SC_WAVE_N;
+    memset(&v->kv, 0, sizeof v->kv);        /* drawn as WAVE (2.3's kind, the host's samples) */
+    v->kv.at = SC_PIC_W, v->kv.u.wave.lo = lo, v->kv.u.wave.hi = hi;
     for (c = 0; c < 2; c++) {
         uint32_t f = c ? s1 : s0;
-        v->wave_mark[c] = f >= a && f <= b ? SC_WAVE_X + (int)((uint64_t)(f - a) * (SC_WAVE_N - 1) / (b - a)) : -1;
+        v->kv.u.wave.mark[c] = (int16_t)(f >= a && f <= b ? (int)((uint64_t)(f - a) * (SC_PIC_W - 1) / (b - a)) : -1);
     }
+    v->kind = MOD_VIEW_WAVE, v->kgen = (int)(a ^ b), v->view = VIEW_KIND;
 }
 /* The track strip's (screen v2): each track muted, and its output's peak now. */
 static unsigned view_mutes(float *peak)
@@ -500,7 +503,7 @@ static void view_seq(struct shuttle_view *v, const struct slot *sl)
     if (n > 12)
         memcpy(p + 12, sl->desc->params + SEQ_QUANT, 2 * sizeof p[0]), memcpy(val + 12, sl->value + SEQ_QUANT, 2 * sizeof val[0]);
     seq_desc_shown = sl->desc, seq_shown = cur;
-    v->params = p, v->values = val, v->nparams = n, v->label = seq_label, v->view = VIEW_SEQ;
+    v->params = p, v->values = val, v->nparams = n, v->label = seq_label;
     v->seq = sl->value + SEQ_STEP, v->seq_len = len, v->seq_cur = cur, v->seq_edit = sl->param_page == 2;
     v->seq_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
     if (!v->seq_edit && v->seq_pos >= 0 && rec_state((unsigned)(trk - tracks)) >= MOD_RS_RECORDING)
@@ -510,6 +513,27 @@ static void view_seq(struct shuttle_view *v, const struct slot *sl)
     v->seq_beat = v->seq_pos >= 0 ? sl->desc->pos(sl->mem, 1) : -1;
     v->seq_beats = v->seq_beat >= 0 ? sl->desc->pos(sl->mem, 2) : 0;
     v->seq_label = sl->desc->label;
+    {                                       /* its grid as STEPS (2.3's kind, the host's data): the
+                                             * sixteen of the page shown, the playing one lit */
+        unsigned first = v->seq_cur / 16 * 16, i;
+        struct mod_view *k = &v->kv;
+        memset(k, 0, sizeof *k);
+        k->n = (uint8_t)(len > first ? (len - first < 16 ? len - first : 16) : 0);
+        k->at = (int16_t)first, k->total = (uint16_t)len;
+        k->lit = v->seq_pos >= (int)first && v->seq_pos < (int)first + 16 ? (uint8_t)(v->seq_pos - (int)first) : 255;
+        k->cursor = v->seq_edit && cur >= first && cur < first + 16 ? (uint8_t)(cur - first) : 255;
+        for (i = 0; i < k->n; i++) {
+            unsigned b = (unsigned)mod_round(v->seq[first + i]), kd = b >> 7 & 3;
+            const char *lab = kd == 1 ? "." : v->seq_label ? v->seq_label(8 + first + i, v->seq[first + i]) : "?";
+            k->u.step[i].kind = kd == 1 ? MOD_STEP_REST : kd == 2 ? MOD_STEP_TIE : b & 512 ? MOD_STEP_ACCENT
+                              : b & 1024 ? MOD_STEP_SLIDE : MOD_STEP_NOTE;
+            strncpy(k->u.step[i].label, lab ? lab : "", 8);
+        }
+        if (k->lit < k->n && v->seq_beat >= 0 && v->seq_beats > 1)   /* a long step's beats, those played */
+            k->u.step[k->lit].beats = (uint8_t)(v->seq_beats > 8 ? 8 : v->seq_beats),
+            k->u.step[k->lit].beat = (uint8_t)(v->seq_beat + 1);
+        v->kind = MOD_VIEW_STEPS, v->kgen = (int)(first + len), v->view = VIEW_KIND;
+    }
 }
 
 static int loop_missing(const struct slot *sl);   /* (bounce.h) */
@@ -1038,28 +1062,6 @@ static int show(void)
             ;                               /* the module's own picture, by kind (2.3) */
         } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "seq2")) {
             view_roll(&v, ss);
-        } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "euclid")) {
-            static const char *const names[7] = { "mode", "rhy steps", "rhy beats", "rhy offset",
-                                                   "pat steps", "pat beats", "pat offset" };
-            unsigned i;
-            v.view = VIEW_EUCLID;
-            for (i = 0; i < 7; i++)
-                v.euclid[i] = param_named(ss, names[i], 0);
-            for (i = 0; i < 2; i++)         /* where it is, as it plays (abi 7) */
-                v.euclid_pos[i] = sl->desc->pos ? sl->desc->pos(sl->mem, i) : -1;
-        } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "lanes")) {
-            static const char *const k[4] = { " steps", " beats", " offset", " note" };
-            unsigned l, j;
-            char name[16];
-            v.view = VIEW_LANES;             /* rows of dots, not the pick table (the user, 2026-11-20) */
-            for (l = 0; l < 5; l++) {
-                for (j = 0; j < 4; j++) {
-                    snprintf(name, sizeof name, "%u%s", l + 1, k[j]);
-                    v.lanes[l][j] = param_named(ss, name, 0);
-                }
-                v.lanes_pos[l] = sl->desc->pos ? sl->desc->pos(sl->mem, l) : -1;
-            }
-            v.lanes_lit = (unsigned)(param_named(ss, "rhythm of", 0) + 0.5f);
         } else
             v.view = v.grid_rows || v.pick ? VIEW_GRID : st == ST_INSERT ? VIEW_FX : VIEW_KEYS;
         if (ss == S_ENGINE && slot_samples(sl) && sl->param_page == sl->desc->npages)

@@ -25,6 +25,7 @@
 #include <string.h>
 #include "module.h"
 #include "modtime.h"
+#include "modview.h"
 
 #define MAXHELD         16
 #define MAXSEQ          (MAXHELD * 4 * 2)
@@ -461,6 +462,25 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
+/* The picture (2.3): both rings, every page; the outer the rhythm, the inner the pattern */
+static const uint8_t page_view[3] = { MOD_VIEW_RINGS, MOD_VIEW_RINGS, MOD_VIEW_RINGS };
+static int view(void *mem, unsigned page, struct mod_view *o)
+{
+    static const char *const modes[NMODES] = { "OFF", "UP", "DOWN", "UP-DOWN", "UP-DOWN+", "CONVERGE", "DIVERGE",
+                                                "PLAYED", "RANDOM", "CHORD", "CHORD N" };
+    struct state *s = mem;
+    unsigned r, m = (unsigned)ip(s, P_MODE);
+    (void)page;
+    o->n = 2;
+    for (r = 0; r < 2; r++) {
+        int st = r ? P_PSTEPS : P_RSTEPS;
+        o->u.ring[r].steps = (uint8_t)ip(s, st), o->u.ring[r].pulses = (uint8_t)ip(s, st + 1);
+        o->u.ring[r].offset = (uint8_t)ip(s, st + 2), o->u.ring[r].pos = (int16_t)pos(s, r);
+    }
+    o->cap[0] = "RHYTHM", o->cap[1] = "PATTERN", o->cap[2] = m < NMODES ? modes[m] : "?";
+    return mod_view_hash(o->u.ring, sizeof o->u.ring[0] * 2, m + 1);
+}
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "euclid", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
@@ -468,4 +488,10 @@ const struct mod_desc module_desc = {
     0, MOD_F_MFX, clock, label, 0,          /* MIDI FX too: its rhythm over a phrase's notes */
     "Euclidean arpeggiator: one even rhythm says when to play, another which held notes.",
     0, pos,
+    0, 0, 0, 0,                             /* voices; pages (four a page) */
+    0, 0, 0,                                /* grid */
+    0,                                      /* status */
+    0, 0, { 0 }, 0,                         /* cost, version, cost_m, pad */
+    0, 0, 0, 0, 0, 0,                       /* save, load; picks; source, chop */
+    page_view, view,
 };

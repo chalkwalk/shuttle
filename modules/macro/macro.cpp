@@ -6,6 +6,7 @@
 #include <new>
 #include <string.h>
 #include "module.h"
+#include "modview.h"
 #include "stmlib/utils/random.h"
 #include "plaits/dsp/voice.h"
 
@@ -211,6 +212,21 @@ static const char *label(unsigned i, float x)
     return i == P_MODEL && v < 24 ? models[v] : 0;
 }
 
+/* The picture (2.3): the env page its decay, as the low-pass gate's strike and fall */
+static const uint8_t page_view[3] = { MOD_VIEW_NONE, MOD_VIEW_ENV, MOD_VIEW_NONE };
+static int view(void *mem, unsigned page, mod_view *o)
+{
+    State *s = (State *)mem;
+    float d = s->p[P_DECAY] / 100.0f;
+    int end = 40 + (int)(d * 215.0f);
+    (void)page;
+    o->n = 3, o->at = -1;
+    o->u.pt[0].x = 0, o->u.pt[0].y = 255;
+    o->u.pt[1].x = (uint8_t)(end * 3 / 10), o->u.pt[1].y = 80;
+    o->u.pt[2].x = (uint8_t)end, o->u.pt[2].y = 0;
+    return mod_view_hash(o->u.pt, sizeof o->u.pt, 1);
+}
+
 extern "C" const mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "macro", "after Emilie Gillet", "MIT",
     sizeof(State), NP, params,
@@ -222,4 +238,7 @@ extern "C" const mod_desc module_desc = {
     3, page_map, page_names,
     0, 0, 0,
     1 + P_MODEL,
+    0, 0, { 0 }, 0,                         // cost, version, cost_m, pad
+    0, 0, 0, 0, 0, 0,                       // save, load; picks; source, chop
+    page_view, view,
 };

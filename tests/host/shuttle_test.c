@@ -4886,20 +4886,20 @@ static void source_test(void)
             CHECK(smp_shown.t == (int)t && at == smp_shown.start && host_sample(&slots[S_ENGINE], smp_shown.src, &ms),
                   "wave: the start's turn not shown (at %u, start %u)", (unsigned)at, (unsigned)smp_shown.start);
             a = at > WAVE_ZOOM ? at - WAVE_ZOOM : 0, b = at + WAVE_ZOOM > ms.frames ? ms.frames : at + WAVE_ZOOM;
-            want = SC_WAVE_X + (int)((uint64_t)(at - a) * (SC_WAVE_N - 1) / (b - a));
-            CHECK(wv.nwave == SC_WAVE_N && wv.wave_mark[0] == want, "wave: not zoomed round the start (%u columns, mark %d, %d wanted)",
-                  wv.nwave, wv.wave_mark[0], want);
+            want = (int)((uint64_t)(at - a) * (SC_PIC_W - 1) / (b - a));
+            CHECK(wv.view == VIEW_KIND && wv.kind == MOD_VIEW_WAVE && wv.kv.at == SC_PIC_W && wv.kv.u.wave.mark[0] == want,
+                  "wave: not zoomed round the start (%d columns, mark %d, %d wanted)", wv.kv.at, wv.kv.u.wave.mark[0], want);
         }
         hr_run(700);
         memset(&wv, 0, sizeof wv), wv.view = VIEW_KEYS;
         view_wave(&wv, sl);
-        CHECK(wv.nwave == SC_WAVE_N && wv.wave_mark[0] > SC_WAVE_X && wv.wave_mark[0] < SC_WAVE_X + 40
-              && wv.wave_mark[1] > SC_WAVE_X + SC_WAVE_N - 40 && wv.wave_mark[1] < SC_WAVE_X + SC_WAVE_N,
-              "wave: not the whole slice after (marks %d, %d)", wv.wave_mark[0], wv.wave_mark[1]);
+        CHECK(wv.kind == MOD_VIEW_WAVE && wv.kv.u.wave.mark[0] > 0 && wv.kv.u.wave.mark[0] < 40
+              && wv.kv.u.wave.mark[1] > SC_PIC_W - 40 && wv.kv.u.wave.mark[1] < SC_PIC_W,
+              "wave: not the whole slice after (marks %d, %d)", wv.kv.u.wave.mark[0], wv.kv.u.wave.mark[1]);
         hr_press(stage_btn[ST_VOICE]);      /* another page: none */
         memset(&wv, 0, sizeof wv), wv.view = VIEW_KEYS;
         view_wave(&wv, sl);
-        CHECK(!wv.nwave, "wave: on a page without start");
+        CHECK(wv.view != VIEW_KIND && !wv.kind, "wave: on a page without start");
     }
     {                                       /* 20 WAVs: a turn reads the folder once or twice, a draw not at all */
         unsigned ops, j;
@@ -5393,7 +5393,7 @@ int main(int argc, char **argv)
         struct shuttle_view kv;
         memset(&kv, 0, sizeof kv);
         d.abi = 0x203u, d.npages = 2, d.page_view = pv, d.view = kind_view;
-        ks.desc = &d, ks.param_page = 1;
+        ks.desc = &d, ks.param_page = 1, ks.nvalues = 8;   /* (two pages of four) */
         CHECK(view_kind(&kv, &ks) && kv.view == VIEW_KIND && kv.kind == MOD_VIEW_RINGS && kv.kgen == 7
               && kv.kv.n == 2 && kv.kv.u.ring[0].steps == 8, "a RINGS page: not its view (%d %u %d)", kv.view, kv.kind, kv.kgen);
         ks.param_page = 0, memset(&kv, 0, sizeof kv);
@@ -5405,6 +5405,59 @@ int main(int argc, char **argv)
         ks.desc = cut, ks.param_page = 1;
         CHECK(!view_kind(&kv, &ks), "a 2.2 module: a kind");
         free(cut);
+    }
+    {   /* the modules on the kinds (screen v2 stage 5.3): euclid RINGS, lanes LANES, polysaw's env
+         * page ENV, seq's grid STEPS from the host's data; no picture chosen by a module's name */
+        struct slot *sm = &slots[S_MIDI], *se = &slots[S_ENGINE];
+        struct shuttle_view kv;
+        int was_m = sm->file, was_e = se->file;
+        unsigned pg, i;
+        FILE *g;
+        char line[256];
+        sm->file = find_file("euclid", MOD_MIDI), sm->nvalues = 0, reload_all(), hr_run(5);
+        CHECK(sm->mem, "kinds: no euclid");
+        for (pg = 0; pg < slot_pages(sm); pg++) {
+            memset(&kv, 0, sizeof kv), sm->param_page = pg;
+            CHECK(view_kind(&kv, sm) && kv.kind == MOD_VIEW_RINGS && kv.kv.n == 2, "kinds: euclid page %u not RINGS", pg);
+        }
+        CHECK(kv.kv.u.ring[0].steps == (unsigned)param_named(S_MIDI, "rhy steps", 0)
+              && kv.kv.u.ring[0].pulses == (unsigned)param_named(S_MIDI, "rhy beats", 0)
+              && kv.kv.u.ring[1].steps == (unsigned)param_named(S_MIDI, "pat steps", 0)
+              && kv.kv.cap[2] && kv.kv.u.ring[0].pos == -1, "kinds: euclid's rings not its parameters");
+        sm->file = find_file("lanes", MOD_MIDI), sm->nvalues = 0, reload_all(), hr_run(5);
+        memset(&kv, 0, sizeof kv), sm->param_page = 0;
+        CHECK(sm->mem && view_kind(&kv, sm) && kv.kind == MOD_VIEW_LANES && kv.kv.n == 5
+              && kv.kv.u.ring[0].steps == (unsigned)param_named(S_MIDI, "1 steps", 0), "kinds: lanes not LANES");
+        se->file = find_file("polysaw", MOD_ENGINE), se->nvalues = 0, reload_all(), hr_run(5);
+        memset(&kv, 0, sizeof kv), se->param_page = 1;
+        CHECK(se->mem && view_kind(&kv, se) && kv.kind == MOD_VIEW_ENV && kv.kv.n == 5 && kv.kv.u.pt[1].y == 255
+              && kv.kv.at == -1, "kinds: polysaw's env page not ENV");
+        memset(&kv, 0, sizeof kv), se->param_page = 0;
+        CHECK(!view_kind(&kv, se), "kinds: polysaw's filter page a kind");
+        sm->file = find_file("seq", MOD_MIDI), sm->nvalues = 0, reload_all(), hr_run(5);
+        CHECK(sm->mem && slot_is_seq(S_MIDI), "kinds: no seq");
+        sm->value[SEQ_LEN] = 32, sm->value[SEQ_STEP + 0] = 60 + 2048 + 512, sm->value[SEQ_STEP + 1] = 60 + 128;
+        sm->value[SEQ_STEP + 18] = 64 + 2048;
+        trk->seq_cur = 18, sm->param_page = 2;
+        memset(&kv, 0, sizeof kv), view_seq(&kv, sm);
+        CHECK(kv.view == VIEW_KIND && kv.kind == MOD_VIEW_STEPS && kv.kv.at == 16 && kv.kv.total == 32 && kv.kv.n == 16
+              && kv.kv.cursor == 2, "kinds: seq's grid not STEPS on its second page (at %d of %u, cursor %u)",
+              kv.kv.at, kv.kv.total, kv.kv.cursor);
+        trk->seq_cur = 0, sm->param_page = 0;
+        memset(&kv, 0, sizeof kv), view_seq(&kv, sm);
+        CHECK(kv.kv.u.step[0].kind == MOD_STEP_ACCENT && kv.kv.u.step[1].kind == MOD_STEP_REST && kv.kv.cursor == 255
+              && kv.kv.lit == 255, "kinds: seq's steps (%u %u, cursor %u lit %u)", kv.kv.u.step[0].kind,
+              kv.kv.u.step[1].kind, kv.kv.cursor, kv.kv.lit);
+        sm->file = was_m, se->file = was_e, sm->nvalues = se->nvalues = 0, reload_all(), hr_run(5);
+        /* the host chooses no picture by a module's name (the plan's grep: view.h and screen.h) */
+        g = popen("grep -n 'name, \"euclid\"\\|name, \"lanes\"\\|\"env\")' "   /* (seq2's roll: 5.4) */
+                  "app/view.h app/screen.h", "r");
+        CHECK(g, "kinds: grep");
+        i = 0;
+        while (fgets(line, sizeof line, g))
+            printf("by name: %s", line), i++;
+        pclose(g);
+        CHECK(!i, "kinds: %u pictures still chosen by a module's name", i);
     }
     {   /* the band leaves out what the strip, the chain and REC's circle say (screen v2): a record
          * state alone goes, a prompt (what a press does now) stays */

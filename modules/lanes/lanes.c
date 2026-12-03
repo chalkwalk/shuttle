@@ -17,6 +17,7 @@
 #include <string.h>
 #include "module.h"
 #include "modtime.h"
+#include "modview.h"
 
 #define NL              5                   /* lanes */
 #define MAXON           16
@@ -276,6 +277,24 @@ static const struct mod_pick picks[2] = {
 #undef TRIO
 #undef ALL3
 
+/* The picture (2.3): the lanes as rows, every page; the lane the pick pages have chosen lit */
+static const uint8_t page_view[3] = { MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES };
+static int view(void *mem, unsigned page, struct mod_view *o)
+{
+    struct state *s = mem;
+    unsigned l, lit = (unsigned)ip(s, P_SR);
+    (void)page;
+    o->n = NL, o->lit = (uint8_t)(lit >= NL ? 255 : lit);
+    for (l = 0; l < NL; l++) {
+        int note = ip(s, P_L(l, K_NOTE));
+        o->u.ring[l].steps = (uint8_t)ip(s, P_L(l, K_STEPS)), o->u.ring[l].pulses = (uint8_t)ip(s, P_L(l, K_BEATS));
+        o->u.ring[l].offset = (uint8_t)ip(s, P_L(l, K_OFF));
+        o->u.ring[l].note = (uint8_t)(note < 0 ? 0 : note > 127 ? 127 : note);
+        o->u.ring[l].pos = (int16_t)pos(s, l);
+    }
+    return mod_view_hash(o->u.ring, sizeof o->u.ring, lit + 1);
+}
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "lanes", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
@@ -288,4 +307,6 @@ const struct mod_desc module_desc = {
     0, 0,
     0, { 0, 0, 0, 0, 0 }, 0, 0, 0,
     2, picks,
+    0, 0,                                   /* source, chop */
+    page_view, view,
 };
