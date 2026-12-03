@@ -42,7 +42,7 @@ def folder(p):
 
 
 def capture(out):
-    from shuttle import u, down, up, playing, new_song, finish, row, lab
+    from shuttle import u, down, up, playing, new_song, finish, row, lab, load
     from lab_tracks import track_key
     os.makedirs(out, exist_ok=True)
 
@@ -83,7 +83,19 @@ def capture(out):
     shot("message")
     u.stage("MIX"), time.sleep(0.3)
     shot("mix")
-    finish()
+    playing(True)                           # the modules' pictures (stage 5), T1 playing
+    for name in ("euclid", "lanes", "seq", "seq2"):
+        load("SOURCE", name), time.sleep(0.6)
+        if name == "seq2":                  # a key held, lit on its roll
+            down(16), time.sleep(0.3)
+        shot(name)
+        if name == "seq2":
+            up(16)
+    load("VOICE", "polysaw"), u.find("VOICE", "attack")
+    down(14), time.sleep(0.3)               # a note held: where it is on the envelope
+    shot("env")
+    up(14)
+    finish()                                # (no busy state here: the host's, by hand)
 
 
 def capture_host(out):
@@ -107,10 +119,11 @@ def capture_host(out):
             os.remove(ppm)
 
 
-def make_round(prev, out, name, only=None):
+def make_round(prev, out, name, only=None, host=False):
+    where = "drawn on the computer (the screen code's pixels, not the panel's look)" if host else "captured on the unit"
     spec = dict(title="Shuttle screen v2: " + name,
                 brief="The panel as it is now (" + os.path.basename(out) + ") against before (" +
-                      os.path.basename(prev) + "), captured on the unit. Say which you would rather "
+                      os.path.basename(prev) + "), " + where + ". Say which you would rather "
                       "have, and note anything that reads badly.",
                 columns=["rather have", "note"], pairs=[])
     for st, what in STATES:
@@ -142,7 +155,7 @@ def main():
     elif not a.no_capture:
         capture(out)
     if a.against and a.round:
-        make_round(folder(a.against), out, a.round, a.only.split(",") if a.only else None)
+        make_round(folder(a.against), out, a.round, a.only.split(",") if a.only else None, a.host)
 
 
 if __name__ == "__main__":

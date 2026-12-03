@@ -2422,7 +2422,10 @@ static int sc_side_cpu(const struct shuttle_view *v)
 #define SC_CV_H         (SC_MSG_Y - SC_BODY_Y)
 #define SC_CV_BAND      16
 #define SC_CV_BANDS     ((SC_CV_H + SC_CV_BAND - 1) / SC_CV_BAND)
-#define SC_CANVAS_PX    (4 * SC_CV_W * SC_CV_BAND)  /* a band's calls (until measured on the unit) */
+/* Measured on the unit (2026-12-02, seq2's roll playing, keys held): a band of the roll writes
+ * up to ~7300 px and costs at most 61k cycles (0.16 ms) with its clear, ~5.6 cycles a pixel; four
+ * bands' area is then ~0.27 ms, inside a block's 0.4 ms, and twice what the roll needs. */
+#define SC_CANVAS_PX    (4 * SC_CV_W * SC_CV_BAND)  /* a band's calls */
 static struct { int y0, y1; unsigned px, cut; } sc_cv;
 static uint16_t sc_cv_ink(unsigned role) { return SR(role < R_ROLES ? role : R_TEXT); }
 static int sc_cv_room(unsigned px)           /* the budget: this much more, or cut */
