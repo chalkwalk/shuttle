@@ -95,3 +95,17 @@ the description would have two lines instead of five. That is Q3.
 - **Q5. MIX's list, lit:** the four encoder lines lit (as now) plus the chip on the TYPE line, or
   only the chip? *Recommended: both.* The numbers say which knob sets which line, which the chip
   alone can't.
+
+## The owner's answers (2026-12-02)
+
+- **Q1: yes**, one list as proposed.
+- **Q2: no letters; a thumb instead**, like a window's scroll bar. It is thin (2 px at x 231-232
+  on a 1 px `R_LINE` track) and **always there**, even when the whole list fits (the thumb is then
+  the track's full height), so every list has the same layout.
+- **Q3: the picker as a list, but keep the long descriptions.** The body is split: the list's
+  five rows on top (y 54-128, the lit module in the middle with two neighbours each side), and the
+  lit module's description below in up to five lines (y 134-208), wrapped as today. That is the
+  same five lines the picker has now. The licence is the row's right-justified detail.
+- **Q4: yes**, one hint line in the body.
+- **Q5: yes, if it costs no room.** The numbers 1-4 sit at x 7, in the margin before the names
+  (x 16), so they cost no rows or columns.
