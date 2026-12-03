@@ -407,7 +407,8 @@ struct mod_view {
 };
 /* The canvas (MOD_VIEW_CANVAS): the body's room and the host's calls. Coordinates from the
  * body's top left; role a MOD_R_*; small 1 the 6x10 font, 0 font15 (7 px). text returns the
- * width drawn. held: the keys down (128, velocity, 0 up); low, nkeys: the keyboard shown. */
+ * width drawn. held: the keys down (128, velocity, 0 up); low, nkeys: the keyboard shown. draw()
+ * is called once a band of rows, clipped to it, so draw everything each call. */
 struct mod_canvas {
     int w, h;
     void (*rect)(const struct mod_canvas *c, int x, int y, int w, int h, unsigned role);
@@ -415,6 +416,9 @@ struct mod_canvas {
     int (*text)(const struct mod_canvas *c, int x, int y, const char *s, unsigned role, unsigned small);
     const uint8_t *held;
     unsigned low, nkeys;
+    unsigned scale;                         /* the song's scale: bit n pitch class n (0: none given) */
+    unsigned frame;                         /* the same for every band of one picture (the host draws
+                                             * a canvas in bands, each clipped): take what moves once */
     void *host;                             /* the host's */
 };
 /* Colours by function (the host's enum sc_role, the same numbers): a module names what a colour

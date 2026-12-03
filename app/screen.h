@@ -207,8 +207,7 @@ static uint16_t sc_theme[2][R_ROLES] = {
 #define S_BAR_OVER      SR(R_LOAD_OVER)
 
 enum { VIEW_EMPTY, VIEW_KEYS, VIEW_FX, VIEW_MIX, VIEW_SETUP, VIEW_GRID, VIEW_MASTER, VIEW_LIST, VIEW_SOURCE,
-       VIEW_SONGS, VIEW_MOVES, VIEW_ROLL, VIEW_KIND };   /* KIND: a module's (2.3), v->kind */
-struct sc_note { uint16_t start, len; uint8_t key, vel; };   /* VIEW_ROLL: a note of seq2's (96ths) */
+       VIEW_SONGS, VIEW_MOVES, VIEW_KIND };   /* KIND: a module's (2.3), v->kind */
 #define SC_XM           0xFE                /* VIEW_LIST: the "lanes" line (no value of its own) */
 
 struct track_col {                          /* a column of the track scope's screen */
@@ -284,16 +283,6 @@ struct shuttle_view {
     const struct mod_pick *pick;            /* a pick page (abi 2.1; VIEW_GRID): its choices as a table, */
     unsigned pick_c;                        /* the one chosen lit */
     int view;
-    const struct sc_note *roll;             /* VIEW_ROLL (seq2): its notes, */
-    unsigned roll_n, roll_len, roll_zoom;   /* how many, the loop (96ths; 0 empty), the steps shown, */
-    unsigned roll_nkeys, roll_low, roll_bar;    /* the keys shown and the lowest, a bar (96ths), */
-    unsigned roll_gen;                      /* the notes' change count, */
-    int roll_pos;                           /* the playhead (96ths into the loop, -1 stopped), */
-    const uint8_t *roll_held;               /* the keys held (velocity a key, 128) */
-    const int *roll_down;                   /* a first take: where each held key went down (its pos; -1 up), or 0 */
-    int roll_cur;                           /* the edit page's cursor: its 16th's start (96ths; -1 none), */
-    unsigned roll_cur_key, roll_from;       /* its key, and where the window starts when stopped (96ths) */
-    unsigned roll_scale;                    /* the song's scale: bit n pitch class n (0: the piano's) */
     const uint8_t *mv_v[4];                 /* VIEW_MOVES (the knob moves, app/lanes.h): each lane's points, */
     const char *mv_names[4];                /* its knob's name; */
     unsigned mv_n, mv_npts, mv_sel;         /* how many (also on VIEW_LIST's line), points a loop, the one picked; */
@@ -331,6 +320,11 @@ struct shuttle_view {
     unsigned kind;                          /* VIEW_KIND: the page's MOD_VIEW_* (2.3) */
     struct mod_view kv;                     /* its data, as the module's view() gave it */
     int kgen;                               /* view()'s change number */
+    void (*kdraw)(void *mem, unsigned page, const struct mod_canvas *c);   /* MOD_VIEW_CANVAS: the module's */
+    void *kmem;                             /* draw(), its instance and page, */
+    unsigned kpage;
+    const uint8_t *kheld;                   /* the keys held (velocity a key, 128), */
+    unsigned klow, kscale;                  /* the keyboard's lowest key, the song's scale (bit a pitch class) */
     const float *seq;                       /* seq's steps (drawn as STEPS: view_seq) */
     unsigned seq_len, seq_cur, seq_edit;    /* the length, the step being edited, the edit page's up */
     int seq_pos;                            /* the step playing, -1 none */
@@ -927,17 +921,13 @@ static void sc_meter(int x, int y, int w, int h, float f, uint16_t c)
 static void sc_keystrip(const struct shuttle_view *v);
 static uint32_t sc_kind_shape(const struct shuttle_view *v);
 #define SC_KIND         36                  /* the kinds' signature (the old header status's slot) */
+#define SC_CANVAS       44                  /* a canvas's (was a sampler's strip) */
 /* What the old header showed (the stage, its module, page, seq's steps): its signature only. */
 static int sc_stage(const struct shuttle_view *v)
 {
     static int part;                        /* the next part, 0 when it is drawn */
     char sig[160], s[40];
     unsigned i, np = view_pages(v);
-    if (v->view == VIEW_ROLL && !v->pending) {  /* seq2's roll has the header's room too (sc_roll) */
-        if (strcmp(sc_sig[2], "roll"))
-            strcpy(sc_sig[2], "roll"), sc_sig[5][0] = 0, sc_sig[11][0] = 0, part = 0;
-        return 0;
-    }
     snprintf(sig, sizeof sig, "%u|%s|%s|%s|%d|%d|%s|%x|%.24s|", v->focus, v->stage_label ? v->stage_label : "",
              v->mod_name ? v->mod_name : "", v->licence ? v->licence : "",
              v->view, np > 1 ? (int)v->page : -1,
@@ -1019,242 +1009,6 @@ static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
 
 
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
-/* seq2's page (VIEW_ROLL, docs/design/2026-12-01-seq2-design.md): from under the chain to the
- * status line, a roll with time downward and the playhead at its foot, then the keys. The notes
- * fall onto the keys and light them as they sound; the loop's start is an amber line, bars dim,
- * beats dotted. Drawn a band of 16 rows a call, all from the position the first band had. */
-#define ROLL_T          SC_BODY_Y           /* the roll's top: the body's */
-#define ROLL_K          (SC_MSG_Y - 17)     /* the keys' top: the playhead */
-#define ROLL_B          SC_MSG_Y            /* under the keys: the message band's row */
-static int roll_black(unsigned n) { return (0x54Au >> (n % 12)) & 1; }     /* C# D# F# G# A# */
-/* a lane dark: out of the song's scale (none given: a black key's, C major's) */
-static int roll_dark(const struct shuttle_view *v, unsigned n)
-{
-    return v->roll_scale ? !(v->roll_scale >> (n % 12) & 1) : roll_black(n);
-}
-static int roll_sounds(const struct shuttle_view *v, const struct sc_note *n, int pos)
-{
-    uint32_t L = v->roll_len, p;
-    if (pos < 0 || !L)
-        return 0;
-    p = ((uint32_t)pos + L - n->start % L) % L;
-    return p < n->len;
-}
-/* While a take records (the owner, 2026-12-01: know it's happening), the playhead over the keys in
- * the recording's colour: blue dubbing, red recording or replacing */
-static void roll_rec_line(const struct shuttle_view *v, int y0, int y1)
-{
-    int a = ROLL_K - 2 > y0 ? ROLL_K - 2 : y0, b = ROLL_K < y1 ? ROLL_K : y1;
-    if (v->rec >= 2 && a < b)
-        fb_rect(0, a, W, b - a, v->rec == 3 ? SR(R_DUB) : SR(R_RECORD));
-}
-
-/* A first take has no loop to fall from, so its time runs upward (the owner, 2026-12-01: see the
- * bars go by): what was played rises from the keys, a held key's note grows from it, the bars and
- * beats rise with them (the take's start amber), and `REC bar N` in red at the top. */
-static void roll_rising(const struct shuttle_view *v, int now, int y0, int y1, unsigned nk, int win, float pp)
-{
-    int t, ya, yb, bar = v->roll_bar ? (int)v->roll_bar : 384;
-    unsigned i, k;
-#define RXU(k)          ((int)((k) * W / nk))
-#define RU(t)           (ROLL_K - 1 - (int)((now - (t)) * pp))
-    for (t = (now - win > 0 ? now - win : 0) / 96 * 96; t <= now; t += 96) {
-        int y = RU(t), x;
-        if (y < y0 || y >= y1 || y < ROLL_T)
-            continue;
-        if (t == 0)
-            fb_rect(0, y, W, 1, SR(R_PLAYHEAD));
-        else if (t % bar == 0)
-            fb_rect(0, y, W, 1, S_DIM);
-        else
-            for (x = 0; x < W; x += 4)
-                fb_rect(x, y, 1, 1, S_DIM);
-    }
-    for (i = 0; i <= v->roll_n; i++) {      /* the notes kept, then (i == roll_n) the keys held */
-        for (k = 0; k < nk; k++) {
-            unsigned n = v->roll_low + k;
-            int t0, t1;
-            uint16_t ink;
-            if (i < v->roll_n) {
-                if (k || v->roll[i].key < v->roll_low || v->roll[i].key >= v->roll_low + nk)
-                    continue;
-                n = v->roll[i].key, t0 = v->roll[i].start, t1 = t0 + v->roll[i].len, ink = SR(R_NOTE);
-            } else {
-                if (!v->roll_down || !v->roll_held || n >= 128 || !v->roll_held[n] || v->roll_down[n] < 0)
-                    continue;
-                t0 = v->roll_down[n], t1 = now, ink = SR(R_RECORD);    /* (as its key, recording) */
-            }
-            if (t1 < now - win || t0 > now)
-                continue;
-            ya = RU(t0), yb = RU(t1);       /* (older is higher) */
-            ya = ya < ROLL_T ? ROLL_T : ya, yb = yb > ROLL_K - 1 ? ROLL_K - 1 : yb;
-            ya = ya < y0 ? y0 : ya, yb = yb >= y1 ? y1 - 1 : yb;
-            if (ya <= yb) {
-                unsigned c = n - v->roll_low;
-                int w = RXU(c + 1) - RXU(c) - 2;
-                fb_rect(RXU(c) + 1, ya, w > 0 ? w : 1, yb - ya + 1, ink);
-            }
-        }
-    }
-    if (y0 <= ROLL_T + 2 && y1 >= ROLL_T + 12) {
-        char l[20];
-        snprintf(l, sizeof l, "REC bar %d", now / bar + 1);
-        fb_text(8, ROLL_T + 2, l, SR(R_RECORD), FB_CLEAR, 1);
-    }
-#undef RXU
-#undef RU
-}
-
-static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
-{
-    unsigned nk = v->roll_nkeys ? v->roll_nkeys : 37, k, i;
-    int L = (int)v->roll_len, win = (int)(v->roll_zoom ? v->roll_zoom : 16) * 24, c, cmax;
-    float pp = (float)(ROLL_K - 1 - ROLL_T) / (float)win;       /* px a 96th */
-    int now = pos < 0 ? (int)v->roll_from : pos;
-#define RX(k)           ((int)((k) * W / nk))
-#define RY(t)           (ROLL_K - 1 - (int)(((t) - now) * pp))
-    for (k = 0; k < nk; k++) {              /* the columns, and under ROLL_K the keys */
-        unsigned n = v->roll_low + k, lit = 0;
-        int x = RX(k), w = RX(k + 1) - x;
-        if (y0 < ROLL_K)
-            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_dark(v, n) ? S_BG : SR(R_LANE_IN));
-        if (y1 > ROLL_K) {
-            for (i = 0; i < v->roll_n && !lit; i++)
-                lit = v->roll[i].key == n && roll_sounds(v, &v->roll[i], pos) ? 1 : 0;
-            if (v->roll_held && n < 128 && v->roll_held[n] && (!lit || v->rec >= 2))
-                lit = 2;                    /* (recording, your key's colour wins) */
-            {
-                int ky = y0 > ROLL_K ? y0 : ROLL_K, kh = y1 - ky, kb = ROLL_K + 10;   /* a black key's foot */
-                /* (the owner, 2026-12-01) green sounding (the notes, your keys not recording); your
-                 * keys recording: blue dubbing, red recording or replacing */
-                uint16_t ink = lit == 2 && v->rec == 3 ? SR(R_DUB) : lit == 2 && v->rec == 2 ? SR(R_RECORD)
-                             : lit ? SR(R_SOUNDING) : roll_black(n) ? SR(R_KEY_B) : SR(R_KEY_W);
-                fb_rect(x, ky, w, kh, S_BG);
-                fb_rect(x, ky, w - 1, kh - (y1 >= ROLL_B ? 1 : 0), ink);
-                if (roll_black(n) && !lit && y1 > kb)   /* under it, the white keys' (shorter, as on a piano) */
-                    fb_rect(x, ky > kb ? ky : kb, w - 1, y1 - (ky > kb ? ky : kb) - (y1 >= ROLL_B ? 1 : 0), SR(R_KEY_W));
-            }
-        }
-    }
-    if (y0 >= ROLL_K)
-        return;
-    if (!L) {                               /* empty: what to do, or a first take rising */
-        if (pos >= 0 && v->rec >= 2)
-            roll_rising(v, pos, y0, y1, nk, win, pp);
-        else if (y0 == ROLL_T + 32)         /* (inside one band: the next clears its own rows) */
-            fb_text(8, y0, "REC records a take", S_MUTED, FB_CLEAR, 1);
-        roll_rec_line(v, y0, y1);
-        return;
-    }
-    cmax = win / L + 2;
-    for (c = -1; c <= cmax; c++) {          /* each pass in sight: its beats, bars, notes, start line */
-        int base = c * L, t, y;
-        for (t = 0; t < L; t += 96) {       /* beats dotted, bars a line (the loop's start: amber, after) */
-            int x;
-            y = RY(base + t);
-            if (y < y0 || y >= y1 || y < ROLL_T || t == 0)
-                continue;
-            if (v->roll_bar && t % (int)v->roll_bar == 0)
-                fb_rect(0, y, W, 1, S_DIM);
-            else
-                for (x = 0; x < W; x += 4)
-                    fb_rect(x, y, 1, 1, S_DIM);
-        }
-        for (i = 0; i < v->roll_n; i++) {   /* the notes: a bar each, as long as it lasts */
-            const struct sc_note *n = &v->roll[i];
-            int t0 = base + n->start % L, t1 = t0 + n->len, ya, yb;
-            if (n->key < v->roll_low || n->key >= v->roll_low + nk || t1 <= now || t0 > now + win)
-                continue;
-            ya = RY(t1) + 1, yb = RY(t0);   /* (top, bottom: inclusive) */
-            ya = ya < ROLL_T ? ROLL_T : ya, yb = yb > ROLL_K - 1 ? ROLL_K - 1 : yb;
-            ya = ya < y0 ? y0 : ya, yb = yb >= y1 ? y1 - 1 : yb;
-            if (ya > yb)
-                continue;
-            k = n->key - v->roll_low;
-            fb_rect(RX(k) + 1, ya, RX(k + 1) - RX(k) - 2 > 0 ? RX(k + 1) - RX(k) - 2 : 1, yb - ya + 1,
-                    t0 <= now ? (t1 > now ? SR(R_SOUNDING) : SR(R_NOTE)) : SR(R_FUTURE));   /* sounding: green, as its key */
-        }
-        if (v->roll_cur >= 0 && v->roll_cur_key >= v->roll_low && v->roll_cur_key < v->roll_low + nk) {
-            int t0 = base + v->roll_cur, ya = RY(t0 + 24) + 1, yb = RY(t0), x0, x1, yy;   /* the cursor: */
-            k = v->roll_cur_key - v->roll_low, x0 = RX(k), x1 = RX(k + 1) - 1;            /* its 16th, a box */
-            for (yy = ya < y0 ? y0 : ya; yy <= yb && yy < y1; yy++)
-                if (yy >= ROLL_T && yy < ROLL_K) {
-                    if (yy == ya || yy == yb)
-                        fb_rect(x0, yy, x1 - x0 + 1, 1, S_TEXT);
-                    else
-                        fb_rect(x0, yy, 1, 1, S_TEXT), fb_rect(x1, yy, 1, 1, S_TEXT);
-                }
-        }
-        y = RY(base);                       /* the loop's start: the line between passes */
-        if (y >= y0 - 1 && y < y1 && y >= ROLL_T)
-            fb_rect(0, y < y0 ? y0 : y, W, y < y0 || y + 1 >= y1 ? 1 : 2, SR(R_PLAYHEAD));
-    }
-    roll_rec_line(v, y0, y1);
-#undef RX
-#undef RY
-}
-static int sc_roll(const struct shuttle_view *v)
-{
-    static int band = -1, fpos, whole;
-    static unsigned held_was;
-    static uint32_t at;
-    char sig[96];
-    int y0, y1;
-    unsigned i, held = 0;
-    sc_sig[5][0] = 0;                       /* (the body again when the roll goes) */
-    for (i = 0; v->roll_held && i < 128; i++)
-        held = held * 31 + (v->roll_held[i] ? i + 1 : 0);
-    if (held != held_was && sc_sig[11][0]) {    /* a key played: the keys alone, at once (the owner,
-                                             * 2026-12-01: the whole roll waited up to a quarter second
-                                             * and a short note never lit) */
-        if (!sc_more(SC_BODY_STRIP))
-            return 0;
-        held_was = held;
-        roll_band(v, v->roll_pos, ROLL_K, ROLL_B);
-        return 1;
-    }
-    {   /* the black keys' strip under the roll, as on every page (half select: always; the owner,
-         * 2026-12-01), redrawn alone when what it shows changes */
-        static char ks[96];
-        char k[96];
-        snprintf(k, sizeof k, "%u|%u|%.10s|%x|%x|%x|%x|%u|%u|%u", v->keystrip, v->half, v->keystrip_label ? v->keystrip_label : "",
-                 v->trk_on, v->trk_used, v->st_used, v->sc_used, v->track, v->scene_no, v->set_no + 256 * v->set_dev);
-        if (band < 0 && strcmp(ks, k)) {
-            if (!sc_more(SC_BODY_STRIP))
-                return 0;
-            strcpy(ks, k);
-            if (v->keystrip)
-                sc_keystrip(v);
-            return 1;
-        }
-    }
-    if (band < 0) {
-        whole = !sc_sig[11][0];             /* come to it: under the keys too, and OUT again */
-        int win = (int)(v->roll_zoom ? v->roll_zoom : 16) * 24, px;
-        px = v->roll_pos < 0 ? -1 : (int)((float)v->roll_pos * (float)(ROLL_K - 1 - ROLL_T) / (float)win);
-        snprintf(sig, sizeof sig, "R%d|%u|%u|%u|%u|%u|%u|%u|%d|%u|%u|%x", px, v->roll_len, v->roll_zoom, v->roll_nkeys,
-                 v->roll_low, v->roll_bar, v->roll_gen, v->rec, v->roll_cur, v->roll_cur_key, v->roll_from, v->roll_scale);
-        if (!strcmp(sc_sig[11], sig))
-            return 0;
-        if (sc_sig[11][0] && sc_too_soon(at, v->cpu, 60, 250))
-            return 0;
-        snprintf(sc_sig[11], sizeof sc_sig[11], "%s", sig);
-        band = 0, fpos = v->roll_pos, at = FB_CYCLES(), held_was = held;
-    }
-    if (!sc_more(SC_BODY_STRIP))
-        return 0;
-    y0 = ROLL_T + 16 * band, y1 = y0 + 16 > ROLL_B ? ROLL_B : y0 + 16;
-    roll_band(v, fpos, y0, y1);
-    if (y1 >= ROLL_B && whole) {
-        fb_rect(0, ROLL_B, W, SC_BODY_END - ROLL_B, S_BG);
-        sc_sig[3][0] = sc_sig[4][0] = 0, whole = 0;
-        if (v->keystrip)
-            sc_keystrip(v);
-    }
-    band = y1 >= ROLL_B ? -1 : band + 1;
-    return 1;
-}
-
 static int sc_body(const struct shuttle_view *v)
 {
     char s[40];
@@ -1263,8 +1017,6 @@ static int sc_body(const struct shuttle_view *v)
      * leaves (at 70 % a page's body never drew, 2026-11-04) */
     static int part;
     static unsigned wrap_line, wrap_at;     /* what a module does: a line a call, the same way */
-    if (v->view == VIEW_ROLL && !v->pending)
-        return sc_roll(v);
     if (sc_sig[5][0]) {
         if (!wrap_line)
             return 0;
@@ -1413,7 +1165,8 @@ static int sc_body(const struct shuttle_view *v)
         sc_sig[30][0] = 0;                  /* its picture: a piece of its own */
         break;
     case VIEW_KIND:
-        sc_sig[SC_KIND][0] = 0;             /* its picture: sc_kind, on the cleared body */
+        sc_sig[SC_KIND][0] = 0;             /* its picture: sc_kind or sc_canvas, on the cleared body */
+        sc_sig[SC_CANVAS][0] = 0;
         break;
     case VIEW_FX: {
         float wet = v->wet;
@@ -2446,7 +2199,7 @@ static int sc_kind(const struct shuttle_view *v)
     const struct mod_view *k = &v->kv;
     char sig[96];
     unsigned i, nparts;
-    if (v->view != VIEW_KIND || v->pending || !sc_sig[5][0])   /* (the body first: it clears) */
+    if (v->view != VIEW_KIND || v->kind == MOD_VIEW_CANVAS || v->pending || !sc_sig[5][0])   /* (the body first) */
         return 0;
     nparts = v->kind == MOD_VIEW_STEPS ? 4 : v->kind == MOD_VIEW_RINGS ? 2 : v->kind == MOD_VIEW_LANES ? 5 : 1;
     if (!sc_sig[SC_KIND][0] || part) {      /* the shape, a part a call */
@@ -2528,6 +2281,121 @@ static int sc_kind(const struct shuttle_view *v)
     case MOD_VIEW_METER:
         sc_kmeters(v, 0);
         break;
+    }
+    return 1;
+}
+
+/* The canvas (2.3, MOD_VIEW_CANVAS): a module draws its own picture through the host's calls, on
+ * the whole body (x 6-233, y 46-224), colours as roles. Drawn in bands of SC_CV_BAND rows from the
+ * foot up (the keys a roll ends in first), each band clipped, a band a call within the screen's
+ * budget; every band of one picture has the same frame number. A band's calls past SC_CANVAS_PX
+ * pixels do nothing: the picture is cut, a dim mark at the body's top right says so, and the next
+ * picture waits a frame. A new picture when view()'s number, the keys held, the keyboard's octave
+ * or the scale change; at the meters' rate unless keys moved (the owner, 2026-12-01: a short note
+ * never lit when the keys waited on the roll). */
+#define SC_CV_X         6
+#define SC_CV_Y         SC_BODY_Y
+#define SC_CV_W         228
+#define SC_CV_H         (SC_MSG_Y - SC_BODY_Y)
+#define SC_CV_BAND      16
+#define SC_CV_BANDS     ((SC_CV_H + SC_CV_BAND - 1) / SC_CV_BAND)
+#define SC_CANVAS_PX    (4 * SC_CV_W * SC_CV_BAND)  /* a band's calls (until measured on the unit) */
+static struct { int y0, y1; unsigned px, cut; } sc_cv;
+static uint16_t sc_cv_ink(unsigned role) { return SR(role < R_ROLES ? role : R_TEXT); }
+static int sc_cv_room(unsigned px)           /* the budget: this much more, or cut */
+{
+    if (sc_cv.px + px > SC_CANVAS_PX) {
+        sc_cv.cut = 1, sc_cv.px = SC_CANVAS_PX;
+        return 0;
+    }
+    sc_cv.px += px;
+    return 1;
+}
+static void sc_cv_rect(const struct mod_canvas *c, int x, int y, int w, int h, unsigned role)
+{
+    int x1 = x + w, y1 = y + h;
+    (void)c;
+    x = x < 0 ? 0 : x, y = y < sc_cv.y0 ? sc_cv.y0 : y;
+    x1 = x1 > SC_CV_W ? SC_CV_W : x1, y1 = y1 > sc_cv.y1 ? sc_cv.y1 : y1;
+    if (x1 <= x || y1 <= y || !sc_cv_room((unsigned)((x1 - x) * (y1 - y))))
+        return;
+    fb_rect(SC_CV_X + x, SC_CV_Y + y, x1 - x, y1 - y, sc_cv_ink(role));
+}
+static void sc_cv_line(const struct mod_canvas *c, int x0, int y0, int x1, int y1, unsigned role)
+{
+    int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0, sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    int e = dx + dy, n = 0;
+    uint16_t ink = sc_cv_ink(role);
+    (void)c;
+    for (;;) {                              /* Bresenham, a pixel at a time, each clipped */
+        if (x0 >= 0 && x0 < SC_CV_W && y0 >= sc_cv.y0 && y0 < sc_cv.y1) {
+            if (!sc_cv_room(1))
+                return;
+            fb_rect(SC_CV_X + x0, SC_CV_Y + y0, 1, 1, ink);
+        }
+        if ((x0 == x1 && y0 == y1) || ++n > 2 * (SC_CV_W + SC_CV_H))
+            return;
+        if (2 * e >= dy)
+            e += dy, x0 += sx;
+        if (2 * e <= dx)
+            e += dx, y0 += sy;
+    }
+}
+/* text: drawn in the band holding its top row (whole: it may run into the band below, drawn
+ * before it), and only inside the body */
+static int sc_cv_text(const struct mod_canvas *c, int x, int y, const char *t, unsigned role, unsigned small)
+{
+    int w = small ? sc_small_width(t) : fb_text_width(t, 1), h = small ? 10 : 15;
+    (void)c;
+    if (y < sc_cv.y0 || y >= sc_cv.y1 || x < 0 || y < 0 || x + w > SC_CV_W || y + h > SC_CV_H
+        || !sc_cv_room((unsigned)(w * h)))
+        return w;
+    if (small)
+        sc_small(SC_CV_X + x, SC_CV_Y + y, t, sc_cv_ink(role), S_BG);
+    else
+        fb_text(SC_CV_X + x, SC_CV_Y + y, t, sc_cv_ink(role), FB_CLEAR, 1);
+    return w;
+}
+static int sc_canvas(const struct shuttle_view *v)
+{
+    static int band = -1, wait;
+    static unsigned frame, cut;
+    static uint32_t at;
+    static struct mod_canvas c;
+    char sig[64];
+    unsigned i, held = 0;
+    if (v->view != VIEW_KIND || v->kind != MOD_VIEW_CANVAS || v->pending || !v->kdraw || !sc_sig[5][0])
+        return band = -1, 0;
+    for (i = 0; v->kheld && i < 128; i++)
+        held = held * 31 + (v->kheld[i] ? i + 1 : 0);
+    snprintf(sig, sizeof sig, "C%d|%x|%u|%x|%u", v->kgen, held, v->klow, v->kscale, v->kpage);
+    if (band < 0) {
+        int keys = sc_sig[SC_CANVAS][0] && strncmp(sc_sig[SC_CANVAS], sig, strcspn(sig, "|") + 1) == 0
+                   && strcmp(sc_sig[SC_CANVAS], sig);   /* (only the keys or the like moved) */
+        if (!strcmp(sc_sig[SC_CANVAS], sig))
+            return 0;
+        if (wait) {                         /* a cut picture: the next waits a frame */
+            wait = 0;
+            return 0;
+        }
+        if (sc_sig[SC_CANVAS][0] && !keys && sc_too_soon(at, v->cpu, 60, 250))
+            return 0;
+        snprintf(sc_sig[SC_CANVAS], sizeof sc_sig[SC_CANVAS], "%s", sig);
+        band = SC_CV_BANDS - 1, frame++, cut = 0, at = FB_CYCLES();
+        c.w = SC_CV_W, c.h = SC_CV_H, c.rect = sc_cv_rect, c.line = sc_cv_line, c.text = sc_cv_text;
+        c.held = v->kheld, c.low = v->klow, c.nkeys = 37, c.scale = v->kscale, c.frame = frame ? frame : 1;
+    }
+    if (!sc_more(SC_CANVAS))
+        return 0;
+    sc_cv.y0 = band * SC_CV_BAND, sc_cv.y1 = sc_cv.y0 + SC_CV_BAND > SC_CV_H ? SC_CV_H : sc_cv.y0 + SC_CV_BAND;
+    sc_cv.px = 0, sc_cv.cut = 0;
+    fb_rect(SC_CV_X, SC_CV_Y + sc_cv.y0, SC_CV_W, sc_cv.y1 - sc_cv.y0, S_BG);
+    v->kdraw(v->kmem, v->kpage, &c);
+    cut |= sc_cv.cut;
+    if (!band--) {                          /* the picture done: cut, say so and wait a frame */
+        band = -1;
+        if (cut)
+            fb_rect(SC_CV_X + SC_CV_W - 4, SC_CV_Y, 4, 4, S_DIM), wait = 1;
     }
     return 1;
 }
@@ -2626,10 +2494,11 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 16: return sc_strip(v) ? SC_STRIP_SIG : 0;
     case 17: return sc_bottom(v) ? SC_BOT_SIG : 0;
     case 18: return !v->tscope && sc_kind(v) ? 10 : 0;
+    case 19: return !v->tscope && sc_canvas(v) ? 10 : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
     }
 }
-#define SC_PIECES 19
+#define SC_PIECES 20
 
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and

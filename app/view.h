@@ -199,73 +199,22 @@ static int view_kind(struct shuttle_view *v, struct slot *sl)
     if (d->abi < 0x203u || !d->page_view || !d->view || sl->param_page >= slot_pages(sl))
         return 0;
     kind = d->page_view[sl->param_page];
-    if (kind == MOD_VIEW_NONE || kind == MOD_VIEW_CANVAS || kind > MOD_VIEW_CANVAS)
+    if (kind == MOD_VIEW_NONE || kind > MOD_VIEW_CANVAS || (kind == MOD_VIEW_CANVAS && !d->draw))
         return 0;
     memset(&v->kv, 0, sizeof v->kv);
     v->kv.lit = v->kv.cursor = 255;         /* (none, unless the module says) */
     v->kgen = d->view(sl->mem, sl->param_page, &v->kv);
     v->kind = kind, v->view = VIEW_KIND;
-    return 1;
-}
-
-/* seq2 on the screen (VIEW_ROLL, screen.h sc_roll): its notes, read from its block when its
- * change count (pos 1) moves, and the playhead (pos 0) */
-static void view_roll(struct shuttle_view *v, unsigned ss)
-{
-    static struct sc_note notes[160];
-    static unsigned nn;
-    static int gen = -1;
-    static const void *mem;
-    const struct slot *sl = &slots[ss];
-    int g = sl->desc->pos ? sl->desc->pos(sl->mem, 1) : 0;
-    unsigned oct = (unsigned)param_named(ss, "octaves", 3);
-    if (g != gen || sl->mem != mem) {
-        static uint8_t b[MOD_STATE_MAX];
-        unsigned n = sl->desc->save ? sl->desc->save(sl->mem, b, sizeof b) : 0, k;
-        nn = 0;
-        if (n >= 4 && b[0] == 'S' && b[1] == '2')
-            for (k = 0; k < b[3] && 4 + 6 * k + 6 <= n && nn < 160; k++) {
-                const uint8_t *p = b + 4 + 6 * k;
-                notes[nn].start = (uint16_t)(p[0] | p[1] << 8), notes[nn].len = (uint16_t)(p[2] | p[3] << 8);
-                notes[nn].key = p[4], notes[nn].vel = p[5], nn++;
-            }
-        gen = g, mem = sl->mem;
-    }
-    oct = oct < 1 ? 1 : oct > 3 ? 3 : oct;
-    v->roll = notes, v->roll_n = nn, v->roll_gen = (unsigned)g;
-    v->roll_len = (unsigned)param_named(ss, "length", 0) * 24, v->roll_zoom = (unsigned)param_named(ss, "zoom", 16);
-    v->roll_nkeys = 12 * oct + 1;
-    /* from the keyboard's lowest key, so the roll's keys are the keys under your hands and the
-     * octave buttons move it (the owner, 2026-12-01; seq2's own `low` put it an octave down) */
-    v->roll_low = (unsigned)(UI_LOWEST + 12 * ui.octave);
-    v->roll_bar = (host_time.meter ? host_time.meter : 4) * (host_time.unit == 8 ? 48 : 96);
-    v->roll_pos = sl->desc->pos ? sl->desc->pos(sl->mem, 0) : -1;
-    v->roll_held = keys_vel;
-    {   /* a first take: where each held key went down, so its note grows on the roll as it's held */
-        static int down[128], init;
-        unsigned n;
-        int first = v->roll_pos >= 0 && (rec_state(focus_track) & 0xFFu) == MOD_RS_RECORDING;
-        for (n = 0; !init && n < 128; n++)
-            down[n] = -1;
-        for (n = 0, init = 1; n < 128; n++)
-            if (!first || !keys_vel[n])
-                down[n] = -1;
-            else if (down[n] < 0)
-                down[n] = v->roll_pos;
-        v->roll_down = first ? down : 0;
-    }
-    v->roll_cur = -1, v->roll_cur_key = 0, v->roll_from = 0;
-    {                                       /* the song's scale as heard (key_land's, half select's) */
+    if (kind == MOD_VIEW_CANVAS) {          /* its own drawing, with the keys under your hands */
         unsigned i;
-        for (i = 0, v->roll_scale = 0; i < 7; i++)
-            v->roll_scale |= 1u << ((ui.white_semi[i] % 12 + 12) % 12);   /* (below C: negative) */
+        v->kdraw = d->draw, v->kmem = sl->mem, v->kpage = sl->param_page, v->kheld = keys_vel;
+        /* from the keyboard's lowest key, so a roll's keys are the keys under your hands and the
+         * octave buttons move it (the owner, 2026-12-01) */
+        v->klow = (unsigned)(UI_LOWEST + 12 * ui.octave);
+        for (i = 0, v->kscale = 0; i < 7; i++)  /* the song's scale as heard (key_land's, half select's) */
+            v->kscale |= 1u << ((ui.white_semi[i] % 12 + 12) % 12);   /* (below C: negative) */
     }
-    if (sl->param_page == 1 && sl->desc->npages >= 2) {    /* the edit page: the cursor; stopped, the */
-        unsigned win = v->roll_zoom ? v->roll_zoom * 24 : 384;  /* window holds it (a window at a time) */
-        v->roll_cur = (int)param_named(ss, "at", 0) * 24, v->roll_cur_key = (unsigned)param_named(ss, "key", 60);
-        v->roll_from = (unsigned)v->roll_cur / win * win;
-    }
-    v->view = VIEW_ROLL;
+    return 1;
 }
 
 /* seq on the screen: its grid, its eight parameters, then the edit page's four. */
@@ -1060,8 +1009,6 @@ static int show(void)
             view_seq(&v, sl);
         } else if (view_kind(&v, sl)) {
             ;                               /* the module's own picture, by kind (2.3) */
-        } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "seq2")) {
-            view_roll(&v, ss);
         } else
             v.view = v.grid_rows || v.pick ? VIEW_GRID : st == ST_INSERT ? VIEW_FX : VIEW_KEYS;
         if (ss == S_ENGINE && slot_samples(sl) && sl->param_page == sl->desc->npages)

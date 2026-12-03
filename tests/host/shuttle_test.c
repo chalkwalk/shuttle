@@ -2971,6 +2971,14 @@ static void lane_timer_test(void)
 /* seq2 (docs/design/2026-12-01-seq2-design.md) in the app: REC from a stop arms, a key starts the
  * take, REC ends it at its bar; the length is set, the notes kept, and its page is the roll with
  * them on it; BACK takes the take back. */
+/* seq2's notes, from its block ('S' '2' version count, then 6 bytes a note) */
+static unsigned s2_notes(void)
+{
+    static uint8_t b[MOD_STATE_MAX];
+    const struct slot *sl = &slots[S_MIDI];
+    unsigned n = sl->mem && sl->desc->save ? sl->desc->save(sl->mem, b, sizeof b) : 0;
+    return n >= 4 && b[0] == 'S' && b[1] == '2' ? b[3] : 0;
+}
 static void seq2_app_test(void)
 {
     int was = slots[S_MIDI].file, f = find_file("seq2", MOD_MIDI);
@@ -2990,11 +2998,11 @@ static void seq2_app_test(void)
         hr_key_down(white_key(7 + 2 * i)), hr_run(60), hr_key_up(white_key(7 + 2 * i)), hr_run(60);
     CHECK(ui.running && rec_state(0) == MOD_RS_RECORDING, "seq2: a key didn't start the take (%u, %u)", ui.running, rec_state(0));
     hr_key_down(white_key(14)), hr_run(30);
-    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-    {   /* (the roll in a first take: the held key's note from where it went down) */
+    memset(&rv, 0, sizeof rv);
+    {   /* (the roll in a first take: drawn by seq2 with the keys held given it) */
         unsigned kn = UI_LOWEST + 12 * ui.octave + 24;
-        CHECK(rv.roll_down && rv.roll_down[kn] >= 0 && rv.roll_down[kn] <= rv.roll_pos, "seq2: a held key's start not kept for the roll (%d, pos %d)",
-              rv.roll_down ? rv.roll_down[kn] : -2, rv.roll_pos);
+        CHECK(view_kind(&rv, &slots[S_MIDI]) && rv.kind == MOD_VIEW_CANVAS && rv.kdraw && rv.kheld && rv.kheld[kn],
+              "seq2: the roll not its canvas with the held key (%u)", rv.kind);
     }
     hr_key_up(white_key(14)), hr_run(5);
     hr_press(B_REC), hr_run(5);
@@ -3002,47 +3010,41 @@ static void seq2_app_test(void)
         hr_run(1);
     CHECK(rec_state(0) == MOD_RS_IDLE && param_named(S_MIDI, "length", 0) >= 16, "seq2: the take didn't close (%u, length %g)",
           rec_state(0), param_named(S_MIDI, "length", 0));
-    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-    CHECK(rv.view == VIEW_ROLL && rv.roll_n == 4 && rv.roll_len == 24 * (unsigned)param_named(S_MIDI, "length", 0)
-          && rv.roll_nkeys == 37, "seq2: the roll has %u notes, a loop of %u", rv.roll_n, rv.roll_len);
+    memset(&rv, 0, sizeof rv), view_kind(&rv, &slots[S_MIDI]);
+    CHECK(rv.view == VIEW_KIND && rv.kind == MOD_VIEW_CANVAS && s2_notes() == 4, "seq2: the roll has %u notes", s2_notes());
     CHECK(rec_mark(0) == 'D', "REC's mark after a take in dub: %c", rec_mark(0));
     rec_replace = 1;
     CHECK(rec_mark(0) == 'R', "REC's mark after a take in replace: %c", rec_mark(0));
     rec_replace = 0;
-    CHECK(rv.roll_low == UI_LOWEST + 12 * ui.octave, "seq2: the roll starts at %u, the keys at %d",
-          rv.roll_low, UI_LOWEST + 12 * ui.octave);
+    CHECK(rv.klow == UI_LOWEST + 12 * ui.octave, "seq2: the roll starts at %u, the keys at %d",
+          rv.klow, UI_LOWEST + 12 * ui.octave);
     {   /* the owner (2026-12-01): the roll follows the octave shift, so 1 or 2 octaves can look anywhere */
         int o = ui.octave;
-        ui.octave = 1, memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-        CHECK(rv.roll_low == UI_LOWEST + 12, "seq2: octave +1 left the roll at %u", rv.roll_low);
+        ui.octave = 1, memset(&rv, 0, sizeof rv), view_kind(&rv, &slots[S_MIDI]);
+        CHECK(rv.klow == UI_LOWEST + 12, "seq2: octave +1 left the roll at %u", rv.klow);
         ui.octave = o;
     }
-    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-    n0 = rv.roll_n;
+    n0 = s2_notes();
     hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(5);   /* BACK */
-    memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-    CHECK(rv.roll_n < n0, "seq2: BACK left %u notes", rv.roll_n);
+    CHECK(s2_notes() < n0, "seq2: BACK left %u notes", s2_notes());
     play_stop(), hr_run(50);
     {   /* the edit page (item 6): the cursor on the roll, the window on it; encoder 3 up from "-"
          * adds a note there, down to "-" takes it out */
         unsigned at;
         ui.focus = ST_SOURCE, pending = -2, slots[S_MIDI].param_page = 0;
-        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-        CHECK(rv.roll_cur < 0, "seq2: a cursor on the roll page");
+        memset(&rv, 0, sizeof rv), view_kind(&rv, &slots[S_MIDI]);
+        CHECK(rv.kpage == 0, "seq2: the roll page not page 0 to draw()");
         slots[S_MIDI].param_page = 1;
         hr_turn(ENC_1, 1), hr_run(30), hr_turn(ENC_1, 1), hr_run(30);
         at = (unsigned)param_named(S_MIDI, "at", 0);
-        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-        n0 = rv.roll_n;
-        CHECK(at == 2 && rv.roll_cur == (int)at * 24 && rv.roll_cur_key == (unsigned)param_named(S_MIDI, "key", 0),
-              "seq2: the cursor: at %u, roll %d, key %u", at, rv.roll_cur, rv.roll_cur_key);
+        memset(&rv, 0, sizeof rv), view_kind(&rv, &slots[S_MIDI]);
+        n0 = s2_notes();
+        CHECK(at == 2 && rv.kpage == 1, "seq2: the cursor: at %u, page %u to draw()", at, rv.kpage);
         hr_turn(ENC_3, 1), hr_run(30);
-        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-        CHECK(rv.roll_n == n0 + 1 && param_named(S_MIDI, "note len", 0) == 1, "seq2: encoder 3 added no note (%u, len %g)",
-              rv.roll_n, param_named(S_MIDI, "note len", 0));
+        CHECK(s2_notes() == n0 + 1 && param_named(S_MIDI, "note len", 0) == 1, "seq2: encoder 3 added no note (%u, len %g)",
+              s2_notes(), param_named(S_MIDI, "note len", 0));
         hr_turn(ENC_3, -1), hr_run(30);
-        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-        CHECK(rv.roll_n == n0, "seq2: down to - left the note (%u)", rv.roll_n);
+        CHECK(s2_notes() == n0, "seq2: down to - left the note (%u)", s2_notes());
         slots[S_MIDI].param_page = 0;
     }
     {   /* KEEP + REC on seq2 (item 6): what was just played kept by the module, as a take (BACK) */
@@ -3052,12 +3054,10 @@ static void seq2_app_test(void)
             hr_key_down(white_key(7 + 2 * i)), hr_run(60), hr_key_up(white_key(7 + 2 * i)), hr_run(60);
         hr_run(2500);
         with(B_KEEP, B_REC), hr_run(5);
-        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-        CHECK(rv.roll_n == 3 && param_named(S_MIDI, "length", 0) >= 16 && strstr(status, "kept"),
-              "seq2: KEEP + REC kept %u notes, length %g ('%s')", rv.roll_n, param_named(S_MIDI, "length", 0), status);
+        CHECK(s2_notes() == 3 && param_named(S_MIDI, "length", 0) >= 16 && strstr(status, "kept"),
+              "seq2: KEEP + REC kept %u notes, length %g ('%s')", s2_notes(), param_named(S_MIDI, "length", 0), status);
         hr_down(B_TRACKS), hr_press(B_NO), hr_up(B_TRACKS), hr_run(5);
-        memset(&rv, 0, sizeof rv), view_roll(&rv, S_MIDI);
-        CHECK(rv.roll_n == 0, "seq2: BACK after KEEP + REC left %u notes", rv.roll_n);
+        CHECK(s2_notes() == 0, "seq2: BACK after KEEP + REC left %u notes", s2_notes());
         play_stop(), hr_run(20);
     }
     slots[S_MIDI].file = was, slots[S_MIDI].nvalues = 0, swap_slot(S_MIDI), hr_run(5);
@@ -5450,7 +5450,7 @@ int main(int argc, char **argv)
               kv.kv.u.step[1].kind, kv.kv.cursor, kv.kv.lit);
         sm->file = was_m, se->file = was_e, sm->nvalues = se->nvalues = 0, reload_all(), hr_run(5);
         /* the host chooses no picture by a module's name (the plan's grep: view.h and screen.h) */
-        g = popen("grep -n 'name, \"euclid\"\\|name, \"lanes\"\\|\"env\")' "   /* (seq2's roll: 5.4) */
+        g = popen("grep -n 'name, \"seq2\"\\|name, \"euclid\"\\|name, \"lanes\"\\|\"env\")' "
                   "app/view.h app/screen.h", "r");
         CHECK(g, "kinds: grep");
         i = 0;

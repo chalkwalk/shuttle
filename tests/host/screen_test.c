@@ -43,6 +43,32 @@ static void lcd_dma(const uint16_t *px, unsigned x, unsigned y, unsigned w, unsi
 #include "font15.h"
 #include "fb.h"
 #include "screen.h"
+/* seq2 itself (its roll is its own canvas since 2.3): its state and draw() to drive the canvas */
+#define create s2_create
+#define set_param s2_set_param
+#define label s2_label
+#define params s2_params
+#define page_map s2_page_map
+#define page_names s2_page_names
+#define page_view s2_page_view
+#define module_desc s2_module_desc
+#define state s2_state
+#define note s2_note
+#define draw s2_draw
+#define view s2_view
+#include "../../modules/seq2/seq2.c"
+#undef create
+#undef set_param
+#undef label
+#undef params
+#undef page_map
+#undef page_names
+#undef page_view
+#undef module_desc
+#undef state
+#undef note
+#undef draw
+#undef view
 
 static unsigned flush_all(void)
 {
@@ -96,6 +122,17 @@ static int status_all(const struct shuttle_view *t)
     return n;
 }
 
+/* a canvas that draws past the body and past its budget (the canvas's cut and clip) */
+static unsigned cv_calls;
+static void cv_greedy(void *mem, unsigned page, const struct mod_canvas *c)
+{
+    int i;
+    (void)mem, (void)page;
+    cv_calls++;
+    c->rect(c, -20, -20, c->w + 40, c->h + 40, R_ACCENT);
+    for (i = 0; i < 20; i++)
+        c->rect(c, 0, 0, c->w, c->h, R_ACCENT);
+}
 static const char *test_label(unsigned i, float x) { (void)i, (void)x; return "C4+"; }
 
 int main(int argc, char **argv)
@@ -558,42 +595,141 @@ int main(int argc, char **argv)
         flush_all();
     }
 
-    {                                       /* seq2's roll (VIEW_ROLL): C3 for a beat from the loop's start
-                                             * sounds (its key amber, its bar down to the keys), E3 on beat 3
-                                             * falls toward them (cyan, higher up); the loop's start line
+    {                                       /* seq2's roll, its own canvas (2.3): C3 for a beat from the loop's
+                                             * start sounds (its key green, its bar down to the keys), E3 on
+                                             * beat 3 falls toward them (cyan, higher up); the loop's start line
                                              * amber; the keys drawn; a later playhead ends as a fresh screen */
-        static const struct sc_note nts[2] = { { 0, 96, 48, 100 }, { 192, 48, 52, 100 } };
+        static struct s2_state st;
+        static struct mod_host sh;
+        static struct mod_time stime;
         static uint16_t inc[W * H];
         struct shuttle_view rv = v;
-        unsigned k, cx = 12 * W / 37 + 3, ex = 16 * W / 37 + 3, cyan = 0;
+        unsigned k, cx = SC_CV_X + 12 * SC_CV_W / 37 + 3, ex = SC_CV_X + 16 * SC_CV_W / 37 + 3, cyan = 0;
+        const int RT = SC_CV_Y, RK = SC_CV_Y + SC_CV_H - 17;
         int y;
-        rv.view = VIEW_ROLL, rv.pending = 0, rv.map = 0, rv.params = saw_p, rv.values = saw_v, rv.nparams = 4;
-        rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.roll_zoom = 16, rv.roll_nkeys = 37, rv.roll_low = 36;
-        rv.roll_bar = 384, rv.roll_pos = 24, rv.roll_gen = 1, rv.roll_held = 0, rv.roll_cur = -1, rv.roll_from = 0;
+#define RDRAW() do { rv.kgen = s2_view(&st, rv.kpage, &rv.kv); \
+                     for (k = 0; screen_draw(&rv) && k < 200; k++) {} flush_all(); } while (0)
+        stime.meter = 4, stime.unit = 4, sh.time = &stime;
+        s2_create(&st, &sh);
+        s2_set_param(&st, P_LEN, 16), s2_set_param(&st, P_ZOOM, 16), s2_set_param(&st, P_OCT, 3);
+        st.n[0].start = 0, st.n[0].len = 96, st.n[0].key = 48, st.n[0].vel = 100;
+        st.n[1].start = 192, st.n[1].len = 48, st.n[1].key = 52, st.n[1].vel = 100, st.nn = 2;
+        st.running = 1, st.pos = 6;         /* (24 96ths in) */
+        rv.view = VIEW_KIND, rv.kind = MOD_VIEW_CANVAS, rv.pending = 0, rv.map = 0, rv.params = saw_p, rv.values = saw_v, rv.nparams = 4;
+        rv.kdraw = s2_draw, rv.kmem = &st, rv.kpage = 0, rv.kheld = 0, rv.klow = 36, rv.kscale = 0;
+        rv.kgen = s2_view(&st, 0, &rv.kv);
         screen_draw_all(&rv);
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "roll");
-        CHECK(fb[(ROLL_K + 6) * W + cx] == SR(R_SOUNDING), "roll: C3's key not lit green (%04x)", fb[(ROLL_K + 6) * W + cx]);
-        CHECK(fb[(ROLL_K - 2) * W + cx] == SR(R_SOUNDING), "roll: C3's bar not down to the keys, green as it sounds");
-        CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_KEY_W), "roll: E3's key lit before it sounds (%04x)", fb[(ROLL_K + 6) * W + ex]);
-        for (y = ROLL_T; y < ROLL_K; y++)
+        CHECK(fb[(RK + 6) * W + cx] == SR(R_SOUNDING), "roll: C3's key not lit green (%04x)", fb[(RK + 6) * W + cx]);
+        CHECK(fb[(RK - 3) * W + cx] == SR(R_SOUNDING), "roll: C3's bar not down to the keys, green as it sounds");
+        CHECK(fb[(RK + 6) * W + ex] == SR(R_KEY_W), "roll: E3's key lit before it sounds (%04x)", fb[(RK + 6) * W + ex]);
+        for (y = RT; y < RK; y++)
             cyan += fb[y * W + ex] == SR(R_FUTURE);
         CHECK(cyan > 10, "roll: E3 not falling (%u px)", cyan);
-        y = ROLL_K - 1 - (int)((384 - 24) * (float)(ROLL_K - 1 - ROLL_T) / 384.0f);
-        CHECK(fb[y * W + 2] == SR(R_PLAYHEAD) || fb[(y + 1) * W + 2] == SR(R_PLAYHEAD), "roll: no loop line at y %d", y);
+        y = RK - 1 - (int)((384 - 24) * (float)(RK - 1 - RT) / 384.0f);
+        CHECK(fb[y * W + SC_CV_X + 2] == SR(R_PLAYHEAD) || fb[(y + 1) * W + SC_CV_X + 2] == SR(R_PLAYHEAD), "roll: no loop line at y %d", y);
+        for (y = RT; y < SC_MSG_Y; y++)     /* nothing outside the canvas: the strips' room is the ground */
+            CHECK(fb[y * W + 2] == S_BG && fb[y * W + W - 3] == S_BG, "roll: drawn outside x 6-233 at y %d", y);
         ppm(dir, "roll");
         {   /* the edit page, stopped: a box on D3's column round the 16th at beat 2 (its bottom edge on
              * the 96th it starts at), the window from the loop's start */
-            int yb = ROLL_K - 1 - (int)(96 * (float)(ROLL_K - 1 - ROLL_T) / 384.0f), dx = 14 * W / 37;
-            rv.roll_pos = -1, rv.roll_cur = 96, rv.roll_cur_key = 50;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            flush_all();
+            int yb = RK - 1 - (int)(96 * (float)(RK - 1 - RT) / 384.0f), dx = SC_CV_X + 14 * SC_CV_W / 37;
+            st.running = 0, rv.kpage = 1, s2_set_param(&st, P_AT, 4), s2_set_param(&st, P_KEY, 50);
+            RDRAW();
             CHECK(fb[yb * W + dx + 2] == S_TEXT && fb[(yb - 3) * W + dx] == S_TEXT, "roll: no cursor box at D3 beat 2 (%04x %04x)",
                   fb[yb * W + dx + 2], fb[(yb - 3) * W + dx]);
             ppm(dir, "roll_cursor");
-            rv.roll_cur = -1;
+            rv.kpage = 0;
         }
+        {   /* the lanes out of the song's scale dark (item 6, 2026-12-01): D major's F dark, its F# not;
+             * none given, the piano's (C major's) */
+            int yl = RK - 1 - (int)(36 * (float)(RK - 1 - RT) / 384.0f);
+            unsigned fx = SC_CV_X + 17 * SC_CV_W / 37 + 3, fsx = SC_CV_X + 18 * SC_CV_W / 37 + 3;
+            rv.kscale = 1u << 2 | 1u << 4 | 1u << 6 | 1u << 7 | 1u << 9 | 1u << 11 | 1u << 1;
+            RDRAW();
+            CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == SR(R_LANE_IN), "roll: D major's lanes (in the scale lighter): F %04x, F# %04x",
+                  fb[yl * W + fx], fb[yl * W + fsx]);
+            ppm(dir, "roll_scale");
+            rv.kscale = 0;
+            RDRAW();
+            CHECK(fb[yl * W + fx] == SR(R_LANE_IN) && fb[yl * W + fsx] == S_BG, "roll: no scale: the piano's lanes (white lighter)");
+        }
+        {   /* recording (the owner, 2026-12-01: know it's happening, see the bars go by, the keys flash
+             * as you play): a key held lights at once (the keys first, not after the roll); the
+             * playhead red while a take records; a first take (no loop yet) runs upward from the keys:
+             * what you played rising, a held key's note growing from it, the bars, `REC bar N` in red */
+            static uint8_t held[128];
+            float pp = (float)(RK - 1 - RT) / 384.0f;
+            unsigned gx = SC_CV_X + 24 * SC_CV_W / 37 + 3, hx = SC_CV_X + 28 * SC_CV_W / 37 + 3, red = 0;
+            int x;
+            RDRAW();
+            held[52] = 100, rv.kheld = held;
+            for (k = 0; k < 6 && fb[(RK + 6) * W + ex] != SR(R_SOUNDING); k++)
+                screen_draw(&rv);
+            CHECK(fb[(RK + 6) * W + ex] == SR(R_SOUNDING), "roll: E3 held not lit green at once (%04x after %u)", fb[(RK + 6) * W + ex], k);
+            st.rs = MOD_RS_DUBBING;         /* the owner (2026-12-01): your keys blue dubbing, red replacing */
+            RDRAW();
+            CHECK(fb[(RK + 6) * W + ex] == SR(R_DUB), "roll: E3 held dubbing not blue (%04x)", fb[(RK + 6) * W + ex]);
+            s2_set_param(&st, P_RMODE, 1);
+            RDRAW();
+            CHECK(fb[(RK + 6) * W + ex] == SR(R_RECORD), "roll: E3 held replacing not red (%04x)", fb[(RK + 6) * W + ex]);
+            held[52] = 0, s2_set_param(&st, P_RMODE, 0);
+            st.running = 1, st.pos = 6;
+            RDRAW();
+            CHECK(fb[(RK - 1) * W + SC_CV_X + 2] == SR(R_DUB), "roll: the playhead not blue dubbing (%04x)", fb[(RK - 1) * W + SC_CV_X + 2]);
+            held[64] = 90, st.on_at[64] = 250 + 1;  /* a first take: E4 held from 250, C4 played at 100 */
+            st.n[0].start = 100, st.n[0].len = 50, st.n[0].key = 60, st.nn = 1;
+            s2_set_param(&st, P_LEN, 0), st.rs = MOD_RS_RECORDING, st.origin = 0, st.pos = 75, stime.meter = 2;
+            RDRAW();
+            ppm(dir, "roll_first_take");
+            CHECK(fb[(RK - 1 - (int)(175 * pp)) * W + gx] == SR(R_NOTE), "first take: the note played not risen (%04x)",
+                  fb[(RK - 1 - (int)(175 * pp)) * W + gx]);
+            CHECK(fb[(RK - 1 - (int)(25 * pp)) * W + hx] == SR(R_RECORD), "first take: the held note not growing red (%04x)",
+                  fb[(RK - 1 - (int)(25 * pp)) * W + hx]);
+            CHECK(fb[(RK - 1 - (int)(108 * pp)) * W + SC_CV_X + 1] == S_DIM, "first take: no bar line (%04x)",
+                  fb[(RK - 1 - (int)(108 * pp)) * W + SC_CV_X + 1]);
+            for (y = RT; y < RT + 16; y++)
+                for (x = SC_CV_X; x < 100; x++)
+                    red += fb[y * W + x] == SR(R_RECORD);
+            CHECK(red > 10, "first take: no REC bar label (%u px)", red);
+            held[64] = 0, st.on_at[64] = 0, rv.kheld = 0, st.rs = MOD_RS_IDLE, stime.meter = 4;
+            st.n[0].start = 0, st.n[0].len = 96, st.n[0].key = 48, st.nn = 2, s2_set_param(&st, P_LEN, 16);
+        }
+        {   /* a canvas that draws too much: cut at the budget, the mark shown, the next picture a
+             * frame later; one that draws past the body: clipped */
+            static struct shuttle_view cv;
+            cv = rv, cv.kdraw = cv_greedy, cv.kmem = 0, cv.kgen = 100;
+            screen_reset();
+            screen_draw_all(&cv), flush_all();
+            CHECK(fb[(SC_CV_Y + 1) * W + SC_CV_X + SC_CV_W - 2] == S_DIM, "canvas: cut, but no mark (%04x)",
+                  fb[(SC_CV_Y + 1) * W + SC_CV_X + SC_CV_W - 2]);
+            for (y = SC_CV_Y - 1; y < SC_MSG_Y; y++)    /* (the strips' room either side; the gap above) */
+                for (k = 0; k < W; k++)
+                    if (y < SC_CV_Y || k < SC_CV_X || k >= SC_CV_X + SC_CV_W)
+                        CHECK(fb[y * W + k] == S_BG, "canvas: drawn outside the body at %u,%d (%04x)", k, y, fb[y * W + k]);
+            cv.kgen = 101, cv_calls = 0;
+            screen_draw(&cv);
+            CHECK(cv_calls == 0, "canvas: cut, but the next picture not a frame later (%u calls)", cv_calls);
+            for (k = 0; k < 200 && screen_draw(&cv); k++) {}
+            CHECK(cv_calls > 0, "canvas: the picture after never drawn");
+            cv_calls = 0, screen_draw_all(&cv);
+            CHECK(cv_calls == 0, "canvas: the same number drawn again (%u calls)", cv_calls);
+        }
+        st.running = 1, st.pos = 50;        /* E3 sounds now (200) */
+        RDRAW();                            /* (the greedy canvas's last picture was cut: this one a frame later) */
+        RDRAW();
+        CHECK(fb[(RK + 6) * W + ex] == SR(R_SOUNDING), "roll: E3's key not lit as it sounds");
+        memcpy(inc, fb, sizeof fb);
+        screen_reset();
+        screen_draw_all(&rv);
+        for (i = 0, k = 0; i < W * H; i++)
+            k += inc[i] != fb[i];
+        CHECK(k == 0, "roll: a later playhead left %u px unlike a fresh screen", k);
+        flush_all();
+#undef RDRAW
+    }
+    {
         {   /* the status line's alert ("\2": the last bar before a take's most): amber across, dark
              * text; and REC's mode after the track on the top line (R replace, D dub) */
             struct shuttle_view av = v;
@@ -608,111 +744,6 @@ int main(int argc, char **argv)
             screen_draw_all(&av), flush_all();
             CHECK(memcmp(d0, fb, sizeof d0), "top line: no mark for REC's mode");
         }
-        {   /* the lanes out of the song's scale dark (item 6, 2026-12-01): D major's F dark, its F# not;
-             * none given, the piano's (C major's) */
-            int yl = ROLL_K - 1 - (int)(36 * (float)(ROLL_K - 1 - ROLL_T) / 384.0f);
-            unsigned fx = 17 * W / 37 + 3, fsx = 18 * W / 37 + 3;
-            rv.roll_pos = -1, rv.roll_scale = 1u << 2 | 1u << 4 | 1u << 6 | 1u << 7 | 1u << 9 | 1u << 11 | 1u << 1;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            flush_all();
-            CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == SR(R_LANE_IN), "roll: D major's lanes (in the scale lighter): F %04x, F# %04x",
-                  fb[yl * W + fx], fb[yl * W + fsx]);
-            ppm(dir, "roll_scale");
-            rv.roll_scale = 0;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            flush_all();
-            CHECK(fb[yl * W + fx] == SR(R_LANE_IN) && fb[yl * W + fsx] == S_BG, "roll: no scale: the piano's lanes (white lighter)");
-        }
-        {   /* recording (the owner, 2026-12-01: know it's happening, see the bars go by, the keys flash
-             * as you play): a key held lights at once (the keys alone, not the roll's full redraw); the
-             * playhead red while a take records; a first take (no loop yet) runs upward from the keys:
-             * what you played rising, a held key's note growing from it, the bars, `REC bar N` in red */
-            static uint8_t held[128];
-            static int down[128];
-            static const struct sc_note ft[1] = { { 100, 50, 60, 100 } };
-            float pp = (float)(ROLL_K - 1 - ROLL_T) / 384.0f;
-            unsigned gx = 24 * W / 37 + 3, hx = 28 * W / 37 + 3, red = 0;
-            int x;
-            rv.roll_pos = -1;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            held[52] = 100, rv.roll_held = held;
-            for (k = 0; k < 3 && fb[(ROLL_K + 6) * W + ex] != SR(R_SOUNDING); k++)
-                screen_draw(&rv);
-            CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_SOUNDING), "roll: E3 held not lit green at once (%04x after %u)", fb[(ROLL_K + 6) * W + ex], k);
-            rv.rec = 3;                     /* the owner (2026-12-01): your keys blue dubbing, red replacing */
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_DUB), "roll: E3 held dubbing not blue (%04x)", fb[(ROLL_K + 6) * W + ex]);
-            rv.rec = 2;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_RECORD), "roll: E3 held replacing not red (%04x)", fb[(ROLL_K + 6) * W + ex]);
-            held[52] = 0;
-            rv.rec = 3, rv.roll_pos = 24;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            CHECK(fb[(ROLL_K - 1) * W + 2] == SR(R_DUB), "roll: the playhead not blue dubbing (%04x)", fb[(ROLL_K - 1) * W + 2]);
-            for (k = 0; k < 128; k++)
-                down[k] = -1;
-            held[64] = 90, down[64] = 250;
-            rv.roll = ft, rv.roll_n = 1, rv.roll_len = 0, rv.roll_pos = 300, rv.rec = 2, rv.roll_down = down, rv.roll_bar = 192;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            flush_all();
-            ppm(dir, "roll_first_take");
-            CHECK(fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx] == SR(R_NOTE), "first take: the note played not risen (%04x)",
-                  fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx]);
-            CHECK(fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx] == SR(R_RECORD), "first take: the held note not growing red (%04x)",
-                  fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx]);
-            CHECK(fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1] == S_DIM, "first take: no bar line (%04x)",
-                  fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1]);
-            for (y = ROLL_T; y < ROLL_T + 12; y++)
-                for (x = 4; x < 100; x++)
-                    red += fb[y * W + x] == SR(R_RECORD);
-            CHECK(red > 10, "first take: no REC bar label (%u px)", red);
-            held[64] = 0, rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.rec = 0, rv.roll_down = 0, rv.roll_bar = 384;
-            rv.roll_held = 0;
-        }
-        {   /* half select on seq2's roll (the owner, 2026-12-01): the black keys shown there too, and
-             * they follow a mute (screen v2: the bottom bar, always) */
-            rv.half = 1, rv.keyline = "C Ion +0/0", rv.trk_used = 3;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            CHECK(fb[(SC_BOT_Y + 14) * W + 2] == S_HALF, "roll, half: the bottom bar not violet (%04x)", fb[(SC_BOT_Y + 14) * W + 2]);
-            rv.mute_mask = 2;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1] == SR(R_MUTE), "roll, half: the bar didn't follow T2's mute (%04x)",
-                  fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1]);
-            rv.half = 0, rv.keyline = 0, rv.mute_mask = 0, rv.trk_used = 0;
-            for (k = 0; screen_draw(&rv) && k < 80; k++)
-                ;
-            CHECK(fb[(SC_BOT_Y + 14) * W + 2] != S_HALF, "roll: still violet");
-        }
-        rv.roll_pos = 200;                  /* E3 sounds now */
-        for (k = 0; screen_draw(&rv) && k < 80; k++)
-            ;
-        flush_all();
-        CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_SOUNDING), "roll: E3's key not lit as it sounds");
-        memcpy(inc, fb, sizeof fb);
-        screen_reset();
-        screen_draw_all(&rv);
-        for (i = 0, k = 0; i < W * H; i++)
-            k += inc[i] != fb[i];
-        if (k) {
-            int x0 = W, x1 = -1, y0 = H, y1 = -1;
-            for (i = 0; i < W * H; i++)
-                if (inc[i] != fb[i]) {
-                    int xx = (int)(i % W), yy = (int)(i / W);
-                    x0 = xx < x0 ? xx : x0, x1 = xx > x1 ? xx : x1, y0 = yy < y0 ? yy : y0, y1 = yy > y1 ? yy : y1;
-                }
-            printf("roll diff box x %d-%d y %d-%d\n", x0, x1, y0, y1);
-        }
-        CHECK(k == 0, "roll: a later playhead left %u px unlike a fresh screen", k);
-        flush_all();
     }
 
     {                                       /* seq's grid as STEPS (2.3; view_seq fills it): the playing

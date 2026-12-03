@@ -11,7 +11,7 @@
  *     before the take. NO held while dubbing wipes what passes (as seq); a key meanwhile only its note;
  *   - the keys pass through, recording or not;
  *   - quantize moves each start to the nearest line as it plays; nothing stored changes;
- *   - zoom and octaves are the page's (Shuttle draws the roll from save() and pos());
+ *   - zoom and octaves are the page's; the roll is the module's own picture (2.3's canvas, draw());
  *   - editing (the "edit" page, 2026-12-01): a cursor, `at` (16ths) and `key`; the note under it
  *     (its start in that 16th, that key) is `note len` (16ths; 0: none: up from 0 adds one, down
  *     to 0 deletes it) and `note vel`. The four mirror the note as the cursor moves, so setting the
@@ -72,6 +72,8 @@ struct state {
     struct { uint32_t on; uint16_t len; uint8_t key, vel; } hist[HIST_N];  /* played, not recording */
     unsigned hn, hhead;                     /* (a ring: KEEP + REC keeps its last phrase) */
     uint8_t hopen[128];                     /* a key's entry still sounding (+1) */
+    unsigned dframe;                        /* the picture's frame (its bands share a position) */
+    int dpos;
 };
 
 static unsigned ip(const struct state *s, unsigned i) { return (unsigned)mod_round(s->p[i]); }
@@ -604,6 +606,208 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
+/* The roll (2.3's canvas, docs/design/2026-12-01-seq2-design.md): from the body's top to its foot,
+ * time downward and the playhead at the keys, then the keys. The notes fall onto the keys and
+ * light them as they sound; the loop's start an amber line, bars dim, beats dotted. The host draws
+ * it in bands (each clipped); every band of a frame uses the position its first had. */
+static int roll_black(unsigned n) { return (0x54Au >> (n % 12)) & 1; }     /* C# D# F# G# A# */
+static int roll_sounds(uint32_t L, const struct note *n, int pos)
+{
+    uint32_t p;
+    if (pos < 0 || !L)
+        return 0;
+    p = ((uint32_t)pos + L - n->start % L) % L;
+    return p < n->len;
+}
+struct roll {                               /* what one frame of the roll is drawn from */
+    const struct mod_canvas *c;
+    int top, keys, foot, L, win, now, pos, rec;
+    unsigned nk, low;
+    float pp;                               /* px a 96th */
+};
+static int rx(const struct roll *r, unsigned k) { return (int)(k * (unsigned)r->c->w / r->nk); }
+static void roll_line(const struct roll *r, int y, unsigned role, int solid)
+{
+    int x;
+    if (solid)
+        r->c->rect(r->c, 0, y, r->c->w, 1, role);
+    else
+        for (x = 0; x < r->c->w; x += 4)
+            r->c->rect(r->c, x, y, 1, 1, role);
+}
+/* while a take records, the playhead over the keys in the recording's colour (blue dubbing, red
+ * recording or replacing: the owner, 2026-12-01, know it's happening) */
+static void roll_rec_line(const struct roll *r)
+{
+    if (r->rec)
+        r->c->rect(r->c, 0, r->keys - 2, r->c->w, 2, r->rec == 3 ? MOD_R_DUB : MOD_R_RECORD);
+}
+/* the keys under the roll: green sounding, your keys blue dubbing or red recording */
+static void roll_keys(const struct state *s, const struct roll *r)
+{
+    const struct mod_canvas *c = r->c;
+    unsigned k, i;
+    int kb = r->keys + 10, kh = r->foot - r->keys;                 /* a black key's foot */
+    for (k = 0; k < r->nk; k++) {
+        unsigned n = r->low + k, lit = 0, role;
+        int x = rx(r, k), w = rx(r, k + 1) - x;
+        for (i = 0; i < s->nn && !lit; i++)
+            lit = s->n[i].key == n && roll_sounds((uint32_t)r->L, &s->n[i], r->pos) ? 1 : 0;
+        if (c->held && n < 128 && c->held[n] && (!lit || r->rec))
+            lit = 2;                        /* (recording, your key's colour wins) */
+        role = lit == 2 && r->rec == 3 ? MOD_R_DUB : lit == 2 && r->rec == 2 ? MOD_R_RECORD
+             : lit ? MOD_R_SOUNDING : roll_black(n) ? MOD_R_KEY_B : MOD_R_KEY_W;
+        c->rect(c, x, r->keys, w, kh, MOD_R_BG);
+        c->rect(c, x, r->keys, w - 1, kh - 1, role);
+        if (roll_black(n) && !lit)          /* under it, the white keys' (shorter, as on a piano) */
+            c->rect(c, x, kb, w - 1, r->foot - kb - 1, MOD_R_KEY_W);
+    }
+}
+/* A first take has no loop to fall from, so its time runs upward (the owner, 2026-12-01: see the
+ * bars go by): what was played rises from the keys, a held key's note grows from it, the bars and
+ * beats rise with them (the take's start amber), and `REC bar N` in red at the top. */
+static void roll_rising(const struct state *s, const struct roll *r)
+{
+    const struct mod_canvas *c = r->c;
+    int t, bar = (int)bar_u(s), now = r->now;
+    unsigned i, k;
+    char l[16];
+#define RU(t)           (r->keys - 1 - (int)((now - (t)) * r->pp))
+    for (t = (now - r->win > 0 ? now - r->win : 0) / 96 * 96; t <= now; t += 96) {
+        int y = RU(t);
+        if (y >= r->top)
+            roll_line(r, y, t == 0 ? MOD_R_PLAYHEAD : MOD_R_DIM, t == 0 || t % bar == 0);
+    }
+    for (i = 0; i <= s->nn; i++)            /* the notes kept, then (i == nn) the keys held */
+        for (k = 0; k < (i < s->nn ? 1u : r->nk); k++) {
+            unsigned n;
+            int t0, t1, ya, yb, w;
+            unsigned role;
+            if (i < s->nn) {
+                n = s->n[i].key, t0 = s->n[i].start, t1 = t0 + s->n[i].len, role = MOD_R_NOTE;
+            } else {
+                n = r->low + k;
+                if (!c->held || n >= 128 || !c->held[n] || !s->on_at[n])
+                    continue;
+                t0 = (int)(s->on_at[n] - 1 - s->origin), t1 = now, role = MOD_R_RECORD;   /* (as its key) */
+            }
+            if (n < r->low || n >= r->low + r->nk || t1 < now - r->win || t0 > now)
+                continue;
+            ya = RU(t0), yb = RU(t1);       /* (older is higher) */
+            ya = ya < r->top ? r->top : ya, yb = yb > r->keys - 1 ? r->keys - 1 : yb;
+            if (ya > yb)
+                continue;
+            w = rx(r, n - r->low + 1) - rx(r, n - r->low) - 2;
+            c->rect(c, rx(r, n - r->low) + 1, ya, w > 0 ? w : 1, yb - ya + 1, role);
+        }
+#undef RU
+    l[0] = 'R', l[1] = 'E', l[2] = 'C', l[3] = ' ', l[4] = 'b', l[5] = 'a', l[6] = 'r', l[7] = ' ';
+    {
+        unsigned b = (unsigned)(now / bar + 1), j = 8, d = 1000;
+        while (d > b && d > 1)
+            d /= 10;
+        for (; d; d /= 10)
+            l[j++] = (char)('0' + b / d % 10);
+        l[j] = 0;
+    }
+    c->text(c, 8, r->top + 2, l, MOD_R_RECORD, 0);
+}
+static void draw(void *mem, unsigned page, const struct mod_canvas *c)
+{
+    struct state *s = mem;
+    struct roll r;
+    unsigned k, i, sc = c->scale, oct = ip(s, P_OCT);
+    int cmax, cb;
+    if (c->frame != s->dframe || !s->dframe)
+        s->dframe = c->frame ? c->frame : 1, s->dpos = pos(s, 0);
+    oct = oct < 1 ? 1 : oct > 3 ? 3 : oct;
+    r.c = c, r.top = 0, r.foot = c->h, r.keys = c->h - 17, r.nk = 12 * oct + 1, r.low = c->low;
+    r.L = (int)loop_u(s), r.win = (int)(ip(s, P_ZOOM) ? ip(s, P_ZOOM) : 16) * U_STEP;
+    r.pp = (float)(r.keys - 1 - r.top) / (float)r.win, r.pos = s->dpos;
+    r.rec = s->rs == MOD_RS_RECORDING ? 2 : s->rs == MOD_RS_DUBBING ? (ip(s, P_RMODE) ? 2 : 3) : 0;
+    r.now = r.pos;
+    cb = -1;
+    if (page == 1) {                        /* the edit page: the cursor; stopped, the window holds it */
+        cb = (int)ip(s, P_AT) * U_STEP;
+        if (r.pos < 0)
+            r.now = cb / r.win * r.win;
+    }
+    if (r.now < 0)
+        r.now = 0;
+    for (k = 0; k < r.nk; k++) {            /* the lanes: out of the song's scale dark (none: the piano's) */
+        unsigned n = r.low + k, dark = sc ? !(sc >> (n % 12) & 1) : (unsigned)roll_black(n);
+        c->rect(c, rx(&r, k), r.top, rx(&r, k + 1) - rx(&r, k), r.keys - r.top, dark ? MOD_R_BG : MOD_R_LANE_IN);
+    }
+    roll_keys(s, &r);
+    if (!r.L) {                             /* empty: what to do, or a first take rising */
+        if (r.pos >= 0 && r.rec)
+            roll_rising(s, &r);
+        else
+            c->text(c, 8, r.top + 32, "REC records a take", MOD_R_MUTED, 0);
+        roll_rec_line(&r);
+        return;
+    }
+#define RY(t)           (r.keys - 1 - (int)(((t) - r.now) * r.pp))
+    cmax = r.win / r.L + 2;
+    for (k = 0; (int)k <= cmax + 1; k++) {  /* each pass in sight: its beats, bars, notes, start line */
+        int base = ((int)k - 1) * r.L, t, y;
+        for (t = U_STEP * 4; t < r.L; t += 96) {    /* beats dotted, bars a line (the start: after) */
+            y = RY(base + t);
+            if (y >= r.top && y < r.keys)
+                roll_line(&r, y, MOD_R_DIM, t % (int)bar_u(s) == 0);
+        }
+        for (i = 0; i < s->nn; i++) {       /* the notes: a bar each, as long as it lasts */
+            const struct note *n = &s->n[i];
+            int t0 = base + (int)(n->start % (unsigned)r.L), t1 = t0 + n->len, ya, yb, w;
+            unsigned j;
+            if (n->key < r.low || n->key >= r.low + r.nk || t1 <= r.now || t0 > r.now + r.win)
+                continue;
+            ya = RY(t1) + 1, yb = RY(t0);   /* (top, bottom: inclusive) */
+            ya = ya < r.top ? r.top : ya, yb = yb > r.keys - 1 ? r.keys - 1 : yb;
+            if (ya > yb)
+                continue;
+            j = n->key - r.low, w = rx(&r, j + 1) - rx(&r, j) - 2;
+            c->rect(c, rx(&r, j) + 1, ya, w > 0 ? w : 1, yb - ya + 1,
+                    t0 <= r.now ? (t1 > r.now ? MOD_R_SOUNDING : MOD_R_NOTE) : MOD_R_FUTURE);
+        }
+        if (cb >= 0 && ip(s, P_KEY) >= r.low && ip(s, P_KEY) < r.low + r.nk) {   /* the cursor: its 16th, a box */
+            int t0 = base + cb, ya = RY(t0 + U_STEP) + 1, yb = RY(t0), x0, x1, top, bot;
+            x0 = rx(&r, ip(s, P_KEY) - r.low), x1 = rx(&r, ip(s, P_KEY) - r.low + 1) - 1;
+            top = ya < r.top ? r.top : ya, bot = yb > r.keys - 1 ? r.keys - 1 : yb;
+            if (top <= bot) {
+                if (ya >= r.top)
+                    c->rect(c, x0, ya, x1 - x0 + 1, 1, MOD_R_TEXT);
+                if (yb < r.keys)
+                    c->rect(c, x0, yb, x1 - x0 + 1, 1, MOD_R_TEXT);
+                c->rect(c, x0, top, 1, bot - top + 1, MOD_R_TEXT), c->rect(c, x1, top, 1, bot - top + 1, MOD_R_TEXT);
+            }
+        }
+        y = RY(base);                       /* the loop's start: the line between passes */
+        if (y >= r.top && y < r.keys)
+            c->rect(c, 0, y, c->w, y + 1 < r.keys ? 2 : 1, MOD_R_PLAYHEAD);
+    }
+#undef RY
+    roll_rec_line(&r);
+}
+/* The picture: the roll, both pages; its number moves with what it shows (the host adds the keys) */
+static const uint8_t page_view[2] = { MOD_VIEW_CANVAS, MOD_VIEW_CANVAS };
+static int view(void *mem, unsigned page, struct mod_view *o)
+{
+    struct state *s = mem;
+    int p = pos(s, 0), win = (int)(ip(s, P_ZOOM) ? ip(s, P_ZOOM) : 16) * U_STEP;
+    uint32_t h = 2166136261u, v[8];
+    unsigned i;
+    (void)o;
+    v[0] = s->gen, v[1] = (uint32_t)(p < 0 ? -1 : p * 160 / win), v[2] = (uint32_t)s->rs, v[3] = page;
+    v[4] = ip(s, P_LEN) | ip(s, P_ZOOM) << 8 | ip(s, P_OCT) << 16 | ip(s, P_RMODE) << 24;
+    v[5] = page == 1 ? ip(s, P_AT) | ip(s, P_KEY) << 8 : 0, v[6] = bar_u(s), v[7] = 0;
+    for (i = 0; s->rs == MOD_RS_RECORDING && i < 128; i++)
+        v[7] += s->on_at[i] ? i + 1 : 0;
+    for (i = 0; i < sizeof v; i++)
+        h = (h ^ ((const uint8_t *)v)[i]) * 16777619u;
+    return (int)(h & 0x7FFFFFFF);
+}
+
 static const uint8_t page_map[8] = { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_AT, P_KEY, P_NLEN, P_NVEL };
 static const char *const page_names[2] = { "roll", "edit" };   /* (the keys page's `low` went: the roll follows the keys) */
 
@@ -619,4 +823,6 @@ const struct mod_desc module_desc = {
     0,                                      /* status */
     0, 0, { 0 }, 0,                         /* cost, version, cost_m, pad */
     save, load,
+    0, 0, 0, 0,                             /* picks; source, chop */
+    page_view, view, draw,
 };
