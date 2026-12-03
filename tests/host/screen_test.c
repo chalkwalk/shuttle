@@ -850,7 +850,7 @@ int main(int argc, char **argv)
                 { 0, 0, 2, 5, 2, 5, 0 }, { 4, 0, 2, 5, 2, 5, 2 },   /* fixed: the gap; boxed */
                 { 1, 0, 1, 9, 4, 1, 0 }, { 1, 0, 5, 5, 2, 5, 0 },   /* centred: the odd row below */
                 { 2, 0, 2, 8, 2, 2, 0 }, { 2, 1, 4, 6, 2, 4, 0 },   /* anchored: two above, either way */
-                { 3, 0, 2, 8, 2, 2, 0 }, { 3, 1, 2, 8, 4, 2, 0 }, { 7, 1, 4, 6, 4, 4, 4 },  /* follows */
+                { 3, 2, 2, 8, 2, 2, 0 }, { 3, 1, 2, 8, 1, 2, 0 }, { 7, 3, 5, 5, 3, 5, 5 },  /* soft: as kept */
             };
             for (k = 0; k < sizeof sh / sizeof sh[0]; k++) {
                 struct sc_list l;
@@ -859,7 +859,7 @@ int main(int argc, char **argv)
                               "five lines and more: this one says a great deal about itself, far more than will "
                               "fit, so that it is cut at five lines on the screen, and more and more besides", sh[k].style, (int)sh[k].back);
                 CHECK(l.mid && l.rows == sh[k].rows && l.above == sh[k].above && l.gap == sh[k].gap && l.chip_n == sh[k].chip,
-                      "picker shape %u%s, %u lines: %u rows, %u above, room %u, chip %u", sh[k].style, sh[k].back ? " back" : "",
+                      "picker shape %u%s, %u lines: %u rows, %u above, room %u, chip %u", sh[k].style, sh[k].back == 2 ? "" : sh[k].back == 1 ? " on" : " back",
                       sh[k].d, l.rows, l.above, l.gap, l.chip_n);
             }
         }

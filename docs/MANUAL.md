@@ -338,8 +338,10 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 - **Picker** (to compare, for now): the set's list `picker`, the module list's shape. *fixed*:
   two rows, the lit one, five lines' room for what it does, two rows. *centred*: the rows left
   over split round it, the odd one below. *anchored*: two rows above, the rest
-  below. *follows*: anchored, but four above after a turn back. The *box* versions (`fix box`,
-  `cent box`, `anch box`, `foll box`) put the lit row's highlight over the description too; `cent box` is the default.
+  below. *soft*: the lit row opens on the third row; each detent on moves it up one, to the
+  second at most, and each detent back down one, to the fourth (a fast turn goes straight there),
+  so more of where you are going shows without a jump when you turn back. The *box* versions (`fix box`,
+  `cent box`, `anch box`, `soft box`) put the lit row's highlight over the description too; `cent box` is the default.
 - **The battery**: at `BAT!` (its lowest reading) the status line says `battery low` (with unsaved
   changes: `hold KEEP to save`), once a minute. After 10 minutes at `BAT!` Shuttle powers off,
   asking first as above.

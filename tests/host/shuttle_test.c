@@ -5796,10 +5796,10 @@ int main(int argc, char **argv)
                 for (st = 0; st < 8; st++) {    /* (the shapes themselves: the screen test's) */
                     struct shuttle_view sv;
                     struct sc_list want;
-                    mix[X_PICKER] = (float)st, pick_back = 0;
+                    mix[X_PICKER] = (float)st, pick_soft = 2;
                     memset(&sv, 0, sizeof sv), sv.pending = files[next].title, sv.info = files[next].info;
                     picker_list(&sv);
-                    memset(&want, 0, sizeof want), sc_pick_shape(&want, files[next].info, st, 0);
+                    memset(&want, 0, sizeof want), sc_pick_shape(&want, files[next].info, st, 2);
                     CHECK(sv.lst.mid && sv.lst.rows == want.rows && sv.lst.above == want.above && sv.lst.gap == want.gap
                           && sv.lst.chip_n == want.chip_n && (st & 3 ? sv.lst.gap == dn : 1),
                           "picker %s: %u rows, %u above, %u room, chip over %u (%u lines)",
@@ -5907,8 +5907,17 @@ int main(int argc, char **argv)
             CHECK(!av.pending, "loaded VOICE: no list until held");
         }
         e->file = find_file("polysaw", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(300);  /* shelved */
-        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, -1), hr_run(40);
-        CHECK(pick_back, "picker: a turn back not kept (the follows shape)");
+        {                                   /* soft (the owner, 2026-12-03): the lit row starts on the
+                                             * third, a detent on moves it up one (to the second), a detent
+                                             * back down one (to the fourth); a fast turn goes straight there */
+            static const signed char turn[] = { 1, -1, -1, -1, 1, 1, 1, -8, 8 }, want[] = { 1, 2, 3, 3, 2, 1, 1, 3, 1 };
+            hr_down(stage_btn[ST_VOICE]), hr_run(40);
+            CHECK(pick_soft_now() == 2, "picker soft: opens on the third row (%d above)", pick_soft_now());
+            for (k = 0; k < sizeof turn; k++) {
+                hr_turn(ENC_TYPE, turn[k]), hr_run(40);
+                CHECK(pick_soft_now() == want[k], "picker soft: turn %u (%d): %d above, not %d", k, turn[k], pick_soft_now(), want[k]);
+            }
+        }
         memset(&rv, 0, sizeof rv), rv.pending = "x", picker_list(&rv);
         for (k = 1, n = 0, at0 = 0; k < rv.lst.n; k++)
             if (rv.lst.muted(&rv, k))

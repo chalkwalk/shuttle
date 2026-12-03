@@ -349,7 +349,7 @@ static void picker_list(struct shuttle_view *v)
         }
     v->lst.row = pick_row, v->lst.n = n, v->lst.lit = lit, v->lst.rows = 5, v->lst.nums = 0;
     v->lst.muted = pick_muted;
-    sc_pick_shape(&v->lst, v->info, (unsigned)(mix[X_PICKER] + 0.5f), pick_back);  /* (its description under the lit one) */
+    sc_pick_shape(&v->lst, v->info, (unsigned)(mix[X_PICKER] + 0.5f), pick_soft_now());  /* (its description under the lit one) */
 }
 
 static void songs_view(struct shuttle_view *v)

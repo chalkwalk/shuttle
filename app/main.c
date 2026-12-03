@@ -276,7 +276,7 @@ static const struct mod_param mix_params[NMIX] = {
     { "auto off", "", 0, 4, 4, MOD_INT },       /* on outside power: off, 1, 2, 4, 8 h untouched (pwr_ext_s) */
     { "picker", "", 0, 7, 5, MOD_INT },         /* the module list's shape, to compare (the owner, 2026-12-03;
                                                  * centred boxed won the round, the default):
-                                                 * fixed, centred, anchored, follows; 4-7 the same, boxed */
+                                                 * fixed, centred, anchored, soft; 4-7 the same, boxed */
 };
 static const char *const mix_short[NMIX] = {
     [X_L1TO] = "to", [X_L1AMT] = "amount", [X_L1RATE] = "rate", [X_L1WAVE] = "wave",
@@ -430,8 +430,8 @@ static const char *mix_label(unsigned i, float x)
     case X_CUT_KEY: return v ? "match" : "ignore";
     case X_KEYS:    return v ? "half" : "full";
     case X_AUTO_OFF: return v < 5 ? (const char *[]){ "off", "1 h", "2 h", "4 h", "8 h" }[v] : 0;
-    case X_PICKER: return v < 8 ? (const char *[]){ "fixed", "centred", "anchored", "follows",
-                                                    "fix box", "cent box", "anch box", "foll box" }[v] : 0;  /* (8: a cell) */
+    case X_PICKER: return v < 8 ? (const char *[]){ "fixed", "centred", "anchored", "soft",
+                                                    "fix box", "cent box", "anch box", "soft box" }[v] : 0;  /* (8: a cell) */
     case X_CLICK:   return v < 3 ? (const char *[]){ "off", "rec", "on" }[v] : 0;
     case X_CLOCK:   return v < CLK_NSOURCES ? (const char *[]){ "int", "USB", "SYNC" }[v] : 0;
     case X_CLK_OUT: return v < 4 ? outs[v] : 0;
@@ -4041,7 +4041,12 @@ static void browse(int dir)
 #define COST_BUDGET     750                 /* green below 75 % of a block (tenths) */
 /* SELECT through the modules (list_step's rule): fast, LIST_FAST a detent and "-" (the empty
  * stage) a stop */
-static int pick_back;                       /* the picker's last turn was back (its "follows" shape) */
+/* The soft shape's lit row (the owner, 2026-12-03): rows above it, 1-3 (the second row to the
+ * fourth; the fourth the lowest a five-line description leaves a row under). It opens on 2; a
+ * detent on takes one off, a detent back adds one, a fast turn goes straight to the end: what is
+ * coming shown more, without follows' jump of rows when the turn reverses. */
+static int pick_soft = 2;
+static int pick_soft_now(void) { return pending > -2 ? pick_soft : 2; }  /* (nothing turned yet: 2) */
 static void browse_step(int d, unsigned step)
 {
     static int8_t held;
@@ -4053,7 +4058,9 @@ static void browse_step(int d, unsigned step)
         held = 0;
     if (held)
         return;
-    pick_back = dir < 0;
+    if (pending == -2)                      /* (the picker opening) */
+        pick_soft = 2;
+    pick_soft = step >= UI_FAST ? (dir > 0 ? 1 : 3) : pick_soft - dir < 1 ? 1 : pick_soft - dir > 3 ? 3 : pick_soft - dir;
     if (step < UI_FAST) {
         browse(d);
         return;
