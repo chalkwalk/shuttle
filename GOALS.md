@@ -9,10 +9,13 @@ has its own goals (Hako's GOALS.md).
 ## The whole of Shuttle
 
 **Goals**
-- G1. An ELZ_1 that is a better instrument for its players than the stock firmware: a
-  five-track instrument for improvised solo sets from a blank start, opinionated and
-  rewarding to learn, reliable live (PRINCIPLES, north star). In order: solo sets, the hub
-  of a small rig, jamming with others.
+- G1. An ELZ_1 that is a better instrument for its players than the stock firmware: an
+  all-round five-track groovebox for **three kinds of solo set, equally**: *prepared* (a set
+  list, saved songs; mostly scenes, mutes, maybe effects, practised), *semi-improvised* (saved
+  songs, a set list or not; more live playing, into the song's parts, sequences edited) and
+  *improvised* (a new song, or a template). Very usable on its own and with an external
+  keyboard; opinionated, rewarding to learn, reliable live (PRINCIPLES, north star). In order:
+  the three kinds of set, then the rig (P6), then jamming with others.
 - G2. An app for Hako like any other: installed, tried and removed the way every Hako app is,
   in its own folder, beside the stock instrument.
 - G3. A module SDK someone can use without the rest: write an engine, effect or sequencer,
@@ -69,14 +72,17 @@ has its own goals (Hako's GOALS.md).
   recorded and generated parts.
 - P4. Five equal tracks, each a chain, with mutes, states, scenes and key groups reachable in
   one gesture (track scope); states and scenes for intentional changes and recall.
-- P5. From blank to a groove fast (PRINCIPLES §14): a new song is the main way in.
-- P6. **The hub of a small rig**: tracks sequencing external synths over MIDI as well as
-  they play the engines; a clock that others can follow (out first, and in); then controllers
-  in (Hydrasynth, Osmose: velocity, aftertouch, MPE) as a better keyboard for a track.
+- P5. From blank to a groove fast (PRINCIPLES §14): a new song, or a **template**, is the way
+  into an improvised set. A template is a starting point with the tracks and sounds set and no
+  musical content (ROADMAP).
+- P6. **The rig, lowered and in this order**: an external keyboard as the controller
+  (Hydrasynth, Osmose: velocity, aftertouch) as a better keyboard for a track; tracks
+  sequencing external synths over MIDI as well as they play the engines, with a clock that
+  others can follow (out first, and in); the unit driven multitimbrally by an external
+  sequencer (a channel a track); then MPE input.
 - P7. A **curated** set of modules with a digital character and fluid playback (PRINCIPLES
   §17): cut what doesn't earn its place, fill the gaps ([docs/CURATION.md](docs/CURATION.md)).
-- P8. Kept, not driving the design: the unit played as a multitimbral instrument by an
-  external sequencer (channel per track); effects on external audio (aux as a track source).
+- P8. Kept, not driving the design: effects on external audio (aux as a track source).
 - P9. **Audio tracks** (a goal since the rethink, 2026-11-16; it was "under study"): a track
   can hold audio in RAM, recorded by the same REC on the same grid, from AUX IN (a guitar in
   the mix), from a track's own output (the bounce, which frees its CPU) or from the set's mix
@@ -95,6 +101,12 @@ has its own goals (Hako's GOALS.md).
   of its sources and its table as text. Design:
   [docs/design/2026-11-22-sampler-design.md](docs/design/2026-11-22-sampler-design.md).
   Then `granular` on the same sources.
+- P12. **Velocity always counts**: every engine answers velocity, from an external keyboard or
+  from the music. The panel's keys sense none, so they play at a velocity you set (today a fixed
+  100; ROADMAP); variation comes from MIDI processors (`accent`, `metric`, `vary`).
+- P13. **A screen worth the look** (PRINCIPLES §15): informational, relevant and dense, every
+  field in a fixed place, readable at arm's length without a modifier held; each module's
+  picture declared through the module ABI and drawn by the host, never chosen by its name.
 
 **Non-goals**
 - Fine adjustment modes (encoder acceleration does the job).
@@ -114,6 +126,10 @@ has its own goals (Hako's GOALS.md).
 - "Bounce to sequence" (a generator written into a phrase): generated patterns with very
   long periods don't fit a loop. Built once as `print > seq`, and cut (2026-11-16).
 - More modules for breadth's sake.
+- MIDI-only tracks (tracks 6-10 for external gear): they would complicate the grammar, the grid
+  and the screen; external gear is played from the five tracks (P6).
+- Colour themes and user layouts on the screen: the palette is a table of functions, so a theme
+  could map them later, but none is a goal.
 - The web build as a performing tool: it is a quick way to try Shuttle (below).
 
 **Anti-goals**
@@ -125,7 +141,10 @@ has its own goals (Hako's GOALS.md).
   (PRINCIPLES §13).
 - Anything needed in the middle of a gesture that can only be read on the screen (§15).
 - A second timing window, or a second meaning for the double tap (§6, §7).
-- A latched mode that changes what the keys do (§7).
+- A latched mode that changes what the keys do without the screen always showing it (§7; half
+  select is shown by the violet bottom bar).
+- Screen fields that move, resize, or open and push others aside (§15); a message over the
+  body's foot covers nothing that moves and goes by itself.
 - A module that takes a panel button (§13).
 - A parameter that only a host tool can reach.
 - Adding to the vocabulary without removing from it (§18).

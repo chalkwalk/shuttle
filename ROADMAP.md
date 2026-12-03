@@ -17,6 +17,13 @@ the work stands today is [HANDOFF.md](HANDOFF.md).
 
 ## Later
 
+- **Templates** (GOALS P5; the screen v2 design left them for after it): any saved song started
+  from with its chains and sounds, its phrases, loops, states and scenes emptied, and no new file
+  format. (A proposal, not yet confirmed by the owner.)
+- **The panel's velocity** (GOALS P12): a velocity you set for the panel's keys, in place of the
+  fixed 100, as one of Shuttle's settings (the owner's pick); `accent`, which shapes velocity from
+  the music, play-tested with it.
+
 - **A shared math library for modules**, at the next ABI change: `sinf`, `tanhf`, `expf`, `powf`
   offered once through `mod_host` instead of linked into each module. Smaller modules, one place
   to tune; a rebuild of every module, so it waits for an ABI change anyway.
