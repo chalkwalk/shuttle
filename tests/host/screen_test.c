@@ -135,6 +135,54 @@ static void cv_greedy(void *mem, unsigned page, const struct mod_canvas *c)
 }
 static const char *test_label(unsigned i, float x) { (void)i, (void)x; return "C4+"; }
 
+/* The list piece's tests (screen v2 stage 6): rows by number, a detail each, one name long */
+static unsigned lt_asked;                   /* the highest row asked for, +1 */
+static const char *lt_row(const struct shuttle_view *v, unsigned i, const char **detail)
+{
+    static char name[64], det[16];
+    (void)v;
+    if (i + 1 > lt_asked)
+        lt_asked = i + 1;
+    if (i == 1)
+        snprintf(name, sizeof name, "a very long name that runs on and on and on");
+    else
+        snprintf(name, sizeof name, "row %u", i);
+    snprintf(det, sizeof det, "MIT %u", i);
+    *detail = det;
+    return name;
+}
+/* The list alone, on a cleared body: what it draws, nothing else's */
+static unsigned lt_draw(const struct shuttle_view *v, int fresh)
+{
+    unsigned k = 0;
+    if (fresh) {
+        sc_list_reset();
+        fb_rect(0, SC_BODY_Y, W, SC_BODY_END - SC_BODY_Y, S_BG);
+    }
+    strcpy(sc_sig[5], "drawn");
+    while (sc_list(v) && k < 100)
+        k++;
+    return k;
+}
+static unsigned lt_count(int x0, int x1, int y0, int y1, uint16_t c)  /* pixels of c in [x0,x1) x [y0,y1) */
+{
+    unsigned n = 0;
+    int x, y;
+    for (y = y0; y < y1; y++)
+        for (x = x0; x < x1; x++)
+            n += fb[y * W + x] == c;
+    return n;
+}
+static int lt_ink_right(int y0, int y1)     /* the rightmost pixel not the background, x < 231 */
+{
+    int x, y, r = -1;
+    for (y = y0; y < y1; y++)
+        for (x = 0; x < 231; x++)
+            if (fb[y * W + x] != S_BG && fb[y * W + x] != S_CELL && x > r)
+                r = x;
+    return r;
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -559,6 +607,60 @@ int main(int argc, char **argv)
             k += inc[i] != fb[i];
         CHECK(k == 0, "source: a word changed left %u px unlike a fresh screen", k);
         flush_all();
+    }
+
+    {                                       /* the list piece (screen v2 stage 6, the owner's Q1, Q2, Q5):
+                                             * ten rows at 15 px from y 54, the lit one on a chip, the
+                                             * detail right-justified to x 229, a thumb always there */
+        struct shuttle_view lv = v;
+        unsigned k, n, y0 = SC_LIST_Y, ye = SC_LIST_Y + 10 * SC_LIST_DY;
+        int dx;
+        lv.lst.n = 30, lv.lst.lit = 0, lv.lst.rows = 10, lv.lst.row = lt_row, lv.lst.nums = 0;
+        lt_asked = 0, lt_draw(&lv, 1);
+        CHECK(lt_asked == 10, "list: rows 0-9 asked for (%u)", lt_asked);
+        CHECK(lt_count(6, 230, y0, y0 + 15, S_CELL) > 1500, "list: row 0 on the chip (%u px)",
+              lt_count(6, 230, y0, y0 + 15, S_CELL));
+        CHECK(lt_count(0, W, y0 + 15, ye, S_CELL) == 0, "list: one chip");
+        CHECK(lt_count(16, 230, y0 + 9 * 15, ye, S_DIM) > 10, "list: row 9 drawn");
+        CHECK(lt_count(0, W, ye, SC_FOOT_HINT, S_DIM) == 0, "list: nothing under row 9");
+        CHECK(lt_count(0, 6, y0, ye, S_BG) == 6u * (ye - y0) && lt_count(234, W, y0, ye, S_BG) == 6u * (ye - y0),
+              "list: ink in the side strips' columns");
+        dx = lt_ink_right(y0 + 2 * 15, y0 + 3 * 15);
+        CHECK(dx >= 222 && dx <= 229, "list: the detail ends at x %d, not 229", dx);
+        {                                   /* row 1's long name: cut before its detail */
+            const char *d;
+            int dw;
+            lt_row(&lv, 1, &d), dw = fb_text_width(d, 1);
+            CHECK(lt_count(230 - dw - 4, 230 - dw, y0 + 15, y0 + 30, S_DIM) == 0, "list: a long name runs into its detail");
+        }
+        CHECK(lt_count(231, 233, y0, y0 + 50, S_MUTED) >= 96 && lt_count(231, 233, y0 + 52, ye, S_MUTED) == 0,
+              "list: 30 rows, lit 0: the thumb a third, at the top (%u, %u)",
+              lt_count(231, 233, y0, y0 + 50, S_MUTED), lt_count(231, 233, y0 + 52, ye, S_MUTED));
+        CHECK(lt_count(231, 232, y0 + 52, ye, S_LINE) > 90, "list: the track under the thumb");
+        before = writes, flush_all(), before = writes;
+        CHECK(lt_draw(&lv, 0) == 0, "list: unchanged, drawn again");
+        flush_all();
+        CHECK(writes == before, "list: unchanged sent %u px", writes - before);
+        /* the window: two rows kept above and below the lit one, moved no more than that needs */
+        CHECK(sc_list_first(30, 15, 10, 0) == 8 && sc_list_first(30, 16, 10, 8) == 9 && sc_list_first(30, 16, 10, 13) == 13 && sc_list_first(30, 0, 10, 8) == 0
+              && sc_list_first(30, 29, 10, 0) == 20 && sc_list_first(30, 15, 10, 20) == 13 && sc_list_first(6, 5, 10, 3) == 0,
+              "list: the window");
+        lv.lst.lit = 29, lt_draw(&lv, 0);
+        CHECK(lt_count(231, 233, ye - 50, ye, S_MUTED) >= 96 && lt_count(231, 233, y0, ye - 52, S_MUTED) == 0,
+              "list: lit 29: the thumb at the foot");
+        lv.lst.lit = 15, lt_draw(&lv, 0), flush_all();
+        lv.lst.lit = 16, before = writes, k = lt_draw(&lv, 0), flush_all();
+        CHECK(k <= 2 && writes - before <= 4u * 225 * 15, /* (the flush sends whole 16 px tiles' spans) */ "list: lit 15 to 16: %u rows, %u px", k, writes - before);
+        lv.lst.n = 6, lv.lst.lit = 2, lt_draw(&lv, 1);
+        CHECK(lt_count(231, 233, y0, ye, S_MUTED) >= 2u * (ye - y0) - 4, "list: 6 rows: the thumb the track's height");
+        CHECK(lt_count(0, W, y0 + 6 * 15, ye, S_CELL) + lt_count(16, 230, y0 + 6 * 15, ye, S_DIM) == 0, "list: 6 rows: none past them");
+        lv.lst.n = 30, lv.lst.lit = 4, lv.lst.nums = 1, lt_draw(&lv, 1);
+        n = sc_list_first(30, 4, 10, 0);
+        for (k = 0; k < 5; k++) {
+            unsigned ink = lt_count(7, 13, y0 + 15 * (4 + k - n), y0 + 15 * (5 + k - n), S_TEXT);
+            CHECK(k < 4 ? ink > 5 : ink == 0, "list: nums: line %u, %u px at x 7", 4 + k, ink);
+        }
+        sc_list_reset();
     }
 
     {                                       /* the lanes view (MIX's lanes line, app/lanes.h): a curve a

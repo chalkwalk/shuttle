@@ -237,6 +237,17 @@ static void sc_state_text(char *s, size_t n, const char *pre, const struct track
         snprintf(s, n, "%s%u%s%s", pre, c->state, c->deviated ? "+" : "", c->changed ? "*" : "");
 }
 
+struct shuttle_view;
+/* One list (screen v2 stage 6, the owner's answers to the audit's Q1-Q5): rows at SC_LIST_DY from
+ * SC_LIST_Y, the lit one on a chip, a detail right-justified to x 229, a thumb at x 231-232
+ * always there. A view fills it; sc_list draws it a row a call. */
+struct sc_list {
+    unsigned n, lit, rows;                  /* rows: the window (10; the picker's 5) */
+    const char *(*row)(const struct shuttle_view *, unsigned i, const char **detail);  /* row i's name, its
+                                             * detail (or 0) */
+    uint8_t nums;                           /* lines lit..lit+3 numbered 1-4 and R_TEXT (encoders 1-4's) */
+    const char *hint;                       /* the hint line's (stage 6.4) */
+};
 struct shuttle_view {
     unsigned patch, patch_shown, bpm10, running, cpu, latch_on;
     char song[16];                          /* the song heard's short form (names.h): FaWi; BACKGROUND FaWi */
@@ -286,6 +297,7 @@ struct shuttle_view {
     const struct mod_pick *pick;            /* a pick page (abi 2.1; VIEW_GRID): its choices as a table, */
     unsigned pick_c;                        /* the one chosen lit */
     int view;
+    struct sc_list lst;                     /* drawn when lst.row is set (sc_list) */
     const uint8_t *mv_v[4];                 /* VIEW_MOVES (the knob moves, app/lanes.h): each lane's points, */
     const char *mv_names[4];                /* its knob's name; */
     unsigned mv_n, mv_npts, mv_sel;         /* how many (also on VIEW_LIST's line), points a loop, the one picked; */
@@ -1016,6 +1028,7 @@ static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
 
 
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
+static void sc_list_redraw(void);
 static int sc_body(const struct shuttle_view *v)
 {
     char s[40];
@@ -1051,6 +1064,7 @@ static int sc_body(const struct shuttle_view *v)
     }
     part = 0;
     strcpy(sc_sig[5], "drawn");
+    sc_list_redraw();                       /* the list's rows: drawn again on the cleared body */
     sc_sig[3][0] = sc_sig[4][0] = 0;        /* the keys and OUT may have drawn between the strips */
     sc_sig[SC_SIDE_M][0] = sc_sig[SC_SIDE_C][0] = 0;   /* the side strips: cleared with it */
     if (v->pending) {                       /* choosing: the module, its licence at the right, then
@@ -2607,6 +2621,102 @@ static int sc_pagerow(const struct shuttle_view *v)
     return 1;
 }
 
+/* The list piece (stage 6.1). The window moves only as far as keeps two rows above and below
+ * the lit one, so moving it a line redraws two rows, not the window. */
+#define SC_LIST_Y       54
+#define SC_LIST_DY      15
+#define SC_LIST_X       16                  /* the names; the numbers at x 7 */
+#define SC_LIST_R       230                 /* the chip and the details end before it (x 229) */
+#define SC_LIST_T       231                 /* the thumb's track (1 px), the thumb 2 px */
+#define SC_LIST_COST    11                  /* sc_cost only (sc_sig[11] is free) */
+#define SC_LIST_MAX     10
+static char sc_lrow[SC_LIST_MAX + 1][80];   /* each row's signature, [rows] the thumb's */
+static unsigned sc_lfirst;
+
+static unsigned sc_list_first(unsigned n, unsigned lit, unsigned rows, unsigned first)
+{
+    if (n <= rows)
+        return 0;
+    if (lit < first + 2)
+        first = lit < 2 ? 0 : lit - 2;
+    if (lit + 3 > first + rows)
+        first = lit + 3 - rows;
+    return first > n - rows ? n - rows : first;
+}
+
+static void sc_list_redraw(void)            /* the body was cleared: every row again */
+{
+    memset(sc_lrow, 0, sizeof sc_lrow);
+}
+
+static void sc_list_reset(void)             /* another list: from its top */
+{
+    sc_list_redraw(), sc_lfirst = 0;
+}
+
+static int sc_list(const struct shuttle_view *v)
+{
+    const struct sc_list *l = &v->lst;
+    unsigned rows = l->rows > SC_LIST_MAX ? SC_LIST_MAX : l->rows, r;
+    int y0 = SC_LIST_Y, h = (int)rows * SC_LIST_DY;
+    char sig[80];
+    if (!l->row || !rows || !sc_sig[5][0])  /* no list, or the body not cleared yet */
+        return 0;
+    sc_lfirst = sc_list_first(l->n, l->lit, rows, sc_lfirst);
+    for (r = 0; r < rows; r++) {
+        unsigned i = sc_lfirst + r;
+        const char *name = "", *det = 0;
+        int lit = i == l->lit && i < l->n, num = l->nums && i >= l->lit && i < l->lit + 4 && i < l->n
+                  ? (int)(i - l->lit) + 1 : 0;
+        if (i < l->n)
+            name = l->row(v, i, &det);
+        snprintf(sig, sizeof sig, "%u|%d|%d|%.40s|%.20s", i < l->n, lit, num, name, det ? det : "");
+        if (!strcmp(sc_lrow[r], sig))
+            continue;
+        if (!sc_more(SC_LIST_COST))
+            return 0;
+        snprintf(sc_lrow[r], sizeof sc_lrow[r], "%s", sig);
+        {
+            int y = y0 + (int)r * SC_LIST_DY, dw = 0, room;
+            uint16_t c = lit || num ? S_TEXT : S_DIM;
+            char nm[48];
+            fb_rect(6, y, SC_LIST_R - 6, SC_LIST_DY, lit ? S_CELL : S_BG);
+            if (i >= l->n)
+                return 1;
+            if (num) {
+                char e[2] = { (char)('0' + num), 0 };
+                fb_text(7, y, e, S_TEXT, FB_CLEAR, 1);
+            }
+            if (det && *det) {
+                dw = fb_text_width(det, 1);
+                fb_text(SC_LIST_R - dw, y, det, c, FB_CLEAR, 1);
+            }
+            room = SC_LIST_R - (dw ? dw + 6 : 2) - SC_LIST_X;   /* a long name: cut before its detail */
+            snprintf(nm, sizeof nm, "%s", name);
+            while (nm[0] && fb_text_width(nm, 1) > room)
+                nm[strlen(nm) - 1] = 0;
+            fb_text(SC_LIST_X, y, nm, c, FB_CLEAR, 1);
+        }
+        return 1;
+    }
+    snprintf(sig, sizeof sig, "%u,%u,%u", l->n, rows, sc_lfirst);   /* the thumb */
+    if (!strcmp(sc_lrow[SC_LIST_MAX], sig))
+        return 0;
+    if (!sc_more(SC_LIST_COST))
+        return 0;
+    snprintf(sc_lrow[SC_LIST_MAX], sizeof sc_lrow[SC_LIST_MAX], "%s", sig);
+    {
+        int th = l->n > rows ? h * (int)rows / (int)l->n : h, ty;
+        if (th < 6)
+            th = 6;
+        ty = l->n > rows ? (h - th) * (int)sc_lfirst / (int)(l->n - rows) : 0;
+        fb_rect(SC_LIST_T, y0, 2, h, S_BG);
+        fb_rect(SC_LIST_T, y0, 1, h, S_LINE);
+        fb_rect(SC_LIST_T, y0 + ty, 2, th, S_MUTED);
+    }
+    return 1;
+}
+
 static int sc_piece(const struct shuttle_view *v, unsigned k)
 {
     switch (k) {
@@ -2628,10 +2738,11 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 19: return !v->tscope && sc_canvas(v) ? 10 : 0;
     case 20: return sc_side_master(v) ? 10 : 0;
     case 21: return sc_side_cpu(v) ? 10 : 0;
+    case 22: return !v->tscope && sc_list(v) ? 10 : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
     }
 }
-#define SC_PIECES 22
+#define SC_PIECES 23
 
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and
