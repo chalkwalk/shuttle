@@ -207,7 +207,7 @@ static uint16_t sc_theme[2][R_ROLES] = {
 #define S_BAR_OVER      SR(R_LOAD_OVER)
 
 enum { VIEW_EMPTY, VIEW_EUCLID, VIEW_KEYS, VIEW_FX, VIEW_MIX, VIEW_SEQ, VIEW_SETUP, VIEW_GRID, VIEW_MASTER, VIEW_LIST, VIEW_SOURCE,
-       VIEW_LANES, VIEW_SONGS, VIEW_MOVES, VIEW_ROLL };
+       VIEW_LANES, VIEW_SONGS, VIEW_MOVES, VIEW_ROLL, VIEW_KIND };   /* KIND: a module's (2.3), v->kind */
 struct sc_note { uint16_t start, len; uint8_t key, vel; };   /* VIEW_ROLL: a note of seq2's (96ths) */
 #define SC_XM           0xFE                /* VIEW_LIST: the "lanes" line (no value of its own) */
 
@@ -336,6 +336,9 @@ struct shuttle_view {
     unsigned set_dev;                         /* its mix ridden since: `Sc2*` */
     unsigned dirty;                           /* changed since saved: So01* */
     struct track_col col[5];                /* with tscope */
+    unsigned kind;                          /* VIEW_KIND: the page's MOD_VIEW_* (2.3) */
+    struct mod_view kv;                     /* its data, as the module's view() gave it */
+    int kgen;                               /* view()'s change number */
     const float *seq;                       /* VIEW_SEQ: its steps */
     unsigned seq_len, seq_cur, seq_edit;    /* the length, the step being edited, the edit page's up */
     int seq_pos;                            /* the step playing, -1 none */
@@ -1047,6 +1050,8 @@ static void sc_meter(int x, int y, int w, int h, float f, uint16_t c)
 
 
 static void sc_keystrip(const struct shuttle_view *v);
+static uint32_t sc_kind_shape(const struct shuttle_view *v);
+#define SC_KIND         36                  /* the kinds' signature (the old header status's slot) */
 /* What the old header showed (the stage, its module, page, seq's steps): its signature only. */
 static int sc_stage(const struct shuttle_view *v)
 {
@@ -1073,6 +1078,8 @@ static int sc_stage(const struct shuttle_view *v)
     }
     if (v->view == VIEW_SEQ)
         snprintf(sig + strlen(sig), sizeof sig - strlen(sig), "|%u|%u", v->seq_cur / 16, v->seq_len);
+    if (v->view == VIEW_KIND)               /* a kind's shape (not where it plays): the body again */
+        snprintf(sig + strlen(sig), sizeof sig - strlen(sig), "|K%u,%08x", v->kind, (unsigned)sc_kind_shape(v));
     {                                       /* what only the body shows: the body again, not the header */
         char b[96];
         snprintf(b, sizeof b, "v%u", v->view == VIEW_FX || v->view == VIEW_MIX || v->view == VIEW_KEYS ? v->voices : 0);
@@ -1579,6 +1586,9 @@ static int sc_body(const struct shuttle_view *v)
         break;
     case VIEW_MASTER:
         sc_sig[30][0] = 0;                  /* its picture: a piece of its own */
+        break;
+    case VIEW_KIND:
+        sc_sig[SC_KIND][0] = 0;             /* its picture: sc_kind, on the cleared body */
         break;
     case VIEW_FX: {
         float wet = v->wet;
@@ -2473,6 +2483,305 @@ static int sc_tracks_off(void)
  * returns non-zero. */
 #define SCREEN_REGIONS  13
 /* One piece of the screen (k: its place in the round below): its region if it drew, else 0. */
+/* The kinds (screen v2 stage 5, ABI 2.3): a module's page asks for a picture by kind and the host
+ * draws it in its own look, at the body's size (x 6-233, y 46-224: between the side strips,
+ * above the band). The shape (steps, pulses, labels, points) changing redraws the body; where it
+ * plays (the step, a ring's position, a note on an envelope, a meter's level) only its marks. */
+#define SC_PIC_X0       6
+#define SC_PIC_X1       234                 /* (past the last column) */
+#define SC_PIC_Y0       48
+#define SC_PIC_Y1       223
+#define SC_PIC_W        (SC_PIC_X1 - SC_PIC_X0)
+#define SC_PIC_H        (SC_PIC_Y1 - SC_PIC_Y0)
+static uint32_t sc_fnv(uint32_t h, const void *p, unsigned n)
+{
+    const uint8_t *b = (const uint8_t *)p;
+    while (n--)
+        h = (h ^ *b++) * 16777619u;
+    return h;
+}
+static uint32_t sc_fnv_s(uint32_t h, const char *s)
+{
+    return s ? sc_fnv(h, s, (unsigned)strlen(s)) : h;
+}
+/* the shape: everything but where it plays */
+static uint32_t sc_kind_shape(const struct shuttle_view *v)
+{
+    const struct mod_view *k = &v->kv;
+    uint32_t h = 2166136261u;
+    unsigned i;
+    h = sc_fnv(h, &k->n, 1);
+    switch (v->kind) {
+    case MOD_VIEW_STEPS:
+        h = sc_fnv(h, &k->at, 2), h = sc_fnv(h, &k->total, 2);
+        for (i = 0; i < k->n && i < MOD_VIEW_STEPS_SHOWN; i++)
+            h = sc_fnv(h, &k->u.step[i].kind, 2), h = sc_fnv(h, k->u.step[i].label, 8);
+        break;
+    case MOD_VIEW_RINGS:
+    case MOD_VIEW_LANES:
+        h = sc_fnv(h, &k->lit, 1);
+        for (i = 0; i < k->n && i < 5; i++)
+            h = sc_fnv(h, &k->u.ring[i], 4);
+        break;
+    case MOD_VIEW_ENV:
+        h = sc_fnv(h, k->u.pt, sizeof k->u.pt);
+        break;
+    case MOD_VIEW_WAVE:
+        h = sc_fnv(h, &k->at, 2), h = sc_fnv(h, k->u.wave.mark, 4);
+        for (i = 0; k->u.wave.lo && k->u.wave.hi && i < (unsigned)k->at; i++)
+            h = sc_fnv(h, &k->u.wave.lo[i], 1), h = sc_fnv(h, &k->u.wave.hi[i], 1);
+        break;
+    case MOD_VIEW_METER:
+        for (i = 0; i < k->n && i < 4; i++)
+            h = sc_fnv_s(h, k->u.meter[i].name), h = sc_fnv(h, &k->u.meter[i].role, 1);
+        break;
+    case MOD_VIEW_TEXT:
+        h = sc_fnv(h, &k->lit, 1);
+        for (i = 0; i < k->n && i < 6; i++)
+            h = sc_fnv_s(h, k->u.line[i]);
+        break;
+    }
+    return h;
+}
+
+/* STEPS: four rows of four cells filling the picture, the playing one lit */
+#define SC_STEP_W       ((SC_PIC_W - 3 * 4) / 4)
+#define SC_STEP_H       ((SC_PIC_H - 3 * 6) / 4)
+static void sc_step_cell(const struct shuttle_view *v, unsigned i)
+{
+    const struct mod_view *k = &v->kv;
+    int x = SC_PIC_X0 + (int)(i % 4) * (SC_STEP_W + 4), y = SC_PIC_Y0 + (int)(i / 4) * (SC_STEP_H + 6);
+    unsigned kind = k->u.step[i].kind, b;
+    char lab[9];
+    if (i >= k->n) {
+        fb_rect(x, y, SC_STEP_W, SC_STEP_H, S_BG);
+        return;
+    }
+    fb_rect(x, y, SC_STEP_W, SC_STEP_H, i == k->lit ? S_LINE : S_CELL);
+    memcpy(lab, k->u.step[i].label, 8), lab[8] = 0;
+    if (!lab[0])
+        strcpy(lab, kind == MOD_STEP_REST ? "-" : kind == MOD_STEP_TIE ? "~" : "");
+    fb_text_centre(x + SC_STEP_W / 2, y + SC_STEP_H / 2 - 9, lab,
+                   kind == MOD_STEP_REST ? S_DIM : kind == MOD_STEP_ACCENT ? SR(R_ACCENT) : kind == MOD_STEP_TIE ? S_MUTED : S_TEXT,
+                   FB_CLEAR, 1);
+    if (kind == MOD_STEP_SLIDE)             /* a slide: a line out of the cell's right */
+        fb_rect(x + SC_STEP_W - 10, y + SC_STEP_H / 2 + 8, 8, 2, SR(R_ACCENT));
+    for (b = 0; k->u.step[i].beats > 1 && b < k->u.step[i].beats && b < 8; b++) {
+        int w = (SC_STEP_W - 8) / k->u.step[i].beats;
+        fb_rect(x + 4 + (int)b * w, y + SC_STEP_H - 5, w > 2 ? w - 1 : w, 2,
+                i == k->lit && b < k->u.step[i].beat ? SR(R_BEAT) : S_DIM);
+    }
+}
+
+/* RINGS: up to two rings about the picture's middle, a dot a step, hits larger, the first hit
+ * the accent; where each plays a mark outside its dot */
+#define SC_RING_CX      (SC_PIC_X0 + SC_PIC_W / 2)
+#define SC_RING_CY      (SC_PIC_Y0 + SC_PIC_H / 2)
+static int sc_kring_r(unsigned ring) { return ring ? SC_PIC_H / 2 - 40 : SC_PIC_H / 2 - 10; }
+static int sc_khit(unsigned i, unsigned steps, unsigned pulses, unsigned off)
+{
+    return steps && sc_hit((int)i, (int)steps, (int)pulses, (int)off);
+}
+static void sc_kring_at(unsigned ring, unsigned i, unsigned n, int out, int *x, int *y)
+{
+    float a = 6.2831853f * (float)i / (float)(n ? n : 1);
+    int r = sc_kring_r(ring) + out;
+    *x = SC_RING_CX + (int)(r * sinf(a) + (a < 3.1416f ? 0.5f : -0.5f));
+    *y = SC_RING_CY - (int)(r * cosf(a) + 0.5f);
+}
+static void sc_kring(const struct shuttle_view *v, unsigned ring)
+{
+    const struct mod_view *k = &v->kv;
+    unsigned n = k->u.ring[ring].steps, i, first = 1;
+    int x, y;
+    for (i = 0; i < n && i < 32; i++) {
+        int h = sc_khit(i, n, k->u.ring[ring].pulses, k->u.ring[ring].offset);
+        sc_kring_at(ring, i, n, 0, &x, &y);
+        fb_ring(x, y, h ? 4 : 2, 0, h ? (first ? SR(R_ACCENT) : ring ? SR(R_PULSE) : S_TEXT) : S_DIM);
+        if (h)
+            first = 0;
+    }
+}
+
+/* LANES: a row a lane down the picture, its note at the left, the lit lane bright */
+#define SC_LANE_ROW     ((SC_PIC_H - 20) / 4)
+#define SC_LANE_X0      (SC_PIC_X0 + 44)
+static unsigned sc_klane_n(const struct mod_view *k)     /* the longest lane: the dots' spacing */
+{
+    unsigned l, n = 2;
+    for (l = 0; l < k->n && l < 5; l++)
+        n = k->u.ring[l].steps > n ? k->u.ring[l].steps : n;
+    return n > 32 ? 32 : n;
+}
+static int sc_klane_x(const struct mod_view *k, unsigned i)
+{
+    return SC_LANE_X0 + 3 + (int)i * (SC_PIC_X1 - SC_LANE_X0 - 6) / (int)(sc_klane_n(k) - 1);
+}
+static int sc_klane_y(unsigned l) { return SC_PIC_Y0 + 10 + (int)l * SC_LANE_ROW; }
+static void sc_klane(const struct shuttle_view *v, unsigned l)
+{
+    static const char *const names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    const struct mod_view *k = &v->kv;
+    unsigned n = k->u.ring[l].steps, i, note = k->u.ring[l].note, lit = k->lit == 255 || k->lit == l, first = 1;
+    char s[12];
+    fb_rect(SC_PIC_X0, sc_klane_y(l) - 10, SC_PIC_W, 20, S_BG);
+    snprintf(s, sizeof s, "%u %s%d", l + 1, names[note % 12], (int)(note / 12) - 1);
+    fb_text(SC_PIC_X0, sc_klane_y(l) - 7, s, lit ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+    for (i = 0; i < n && i < 32; i++) {
+        int h = sc_khit(i, n, k->u.ring[l].pulses, k->u.ring[l].offset);
+        fb_ring(sc_klane_x(k, i), sc_klane_y(l), h ? 2 : 1, 0, h ? (first ? SR(R_ACCENT) : lit ? S_TEXT : SR(R_PULSE)) : S_DIM);
+        if (h)
+            first = 0;
+    }
+}
+
+/* ENV: the points as a line across the picture over a floor; a held note a tick on the floor */
+#define SC_ENV_FLOOR    (SC_PIC_Y1 - 14)
+static int sc_kenv_x(unsigned x) { return SC_PIC_X0 + 4 + (int)(x * (SC_PIC_W - 8) / 255); }
+static int sc_kenv_y(unsigned y) { return SC_ENV_FLOOR - (int)(y * (SC_ENV_FLOOR - SC_PIC_Y0 - 4) / 255); }
+static void sc_kenv(const struct shuttle_view *v)
+{
+    const struct mod_view *k = &v->kv;
+    unsigned i;
+    fb_rect(SC_PIC_X0, SC_ENV_FLOOR + 1, SC_PIC_W, 1, S_LINE);
+    for (i = 1; i < k->n && i < 8; i++) {
+        int x0 = sc_kenv_x(k->u.pt[i - 1].x), y0 = sc_kenv_y(k->u.pt[i - 1].y);
+        int x1 = sc_kenv_x(k->u.pt[i].x), y1 = sc_kenv_y(k->u.pt[i].y);
+        fb_line(x0, y0, x1, y1, SR(R_CURVE)), fb_line(x0, y0 + 1, x1, y1 + 1, SR(R_CURVE));
+    }
+}
+
+/* WAVE: columns about the picture's middle, its marks */
+static void sc_kwave(const struct shuttle_view *v)
+{
+    const struct mod_view *k = &v->kv;
+    unsigned n = k->at > 0 ? (unsigned)k->at : 0, c;
+    int mid = SC_PIC_Y0 + SC_PIC_H / 2, half = SC_PIC_H / 2 - 4;
+    if (!k->u.wave.lo || !k->u.wave.hi)
+        return;
+    for (c = 0; c < SC_PIC_W; c++) {
+        unsigned i = n ? c * n / SC_PIC_W : 0;
+        int lo, hi;
+        if (i >= n)
+            break;
+        lo = mid - k->u.wave.hi[i] * half / 127, hi = mid - k->u.wave.lo[i] * half / 127;
+        fb_rect(SC_PIC_X0 + (int)c, lo, 1, hi - lo + 1, S_TEXT);
+    }
+    for (c = 0; c < 2; c++)
+        if (k->u.wave.mark[c] >= 0 && n)
+            fb_rect(SC_PIC_X0 + k->u.wave.mark[c] * SC_PIC_W / (int)n, SC_PIC_Y0, 1, SC_PIC_H, SR(R_MARK));
+}
+
+/* METER: a row a meter, its name and its bar; TEXT: lines, the lit one bright */
+#define SC_KMETER_Y(i)  (SC_PIC_Y0 + 8 + 30 * (int)(i))
+static void sc_kmeters(const struct shuttle_view *v, int names)
+{
+    const struct mod_view *k = &v->kv;
+    unsigned i;
+    for (i = 0; i < k->n && i < 4; i++) {
+        unsigned role = k->u.meter[i].role < R_ROLES ? k->u.meter[i].role : R_METER;
+        if (names)
+            fb_text(SC_PIC_X0, SC_KMETER_Y(i), k->u.meter[i].name ? k->u.meter[i].name : "", S_MUTED, FB_CLEAR, 1);
+        sc_meter(SC_PIC_X0 + 50, SC_KMETER_Y(i) + 2, SC_PIC_W - 50, 10, k->u.meter[i].level / 255.0f, SR(role));
+    }
+}
+static void sc_ktext(const struct shuttle_view *v)
+{
+    const struct mod_view *k = &v->kv;
+    unsigned i;
+    for (i = 0; i < k->n && i < 6; i++)
+        fb_text(SC_PIC_X0, SC_PIC_Y0 + 4 + 22 * (int)i, k->u.line[i] ? k->u.line[i] : "",
+                k->lit == 255 || k->lit == i ? S_TEXT : S_DIM, FB_CLEAR, 1);
+}
+
+/* The kind's piece: on a cleared body its shape, in parts; then where it plays, as it moves */
+static int sc_kind(const struct shuttle_view *v)
+{
+    static int part, shown[5] = { -1, -1, -1, -1, -1 }, lit = -1, at = -1;
+    static uint32_t when;
+    const struct mod_view *k = &v->kv;
+    char sig[48];
+    unsigned i, nparts;
+    if (v->view != VIEW_KIND || v->pending || !sc_sig[5][0])   /* (the body first: it clears) */
+        return 0;
+    nparts = v->kind == MOD_VIEW_STEPS ? 4 : v->kind == MOD_VIEW_RINGS ? 2 : v->kind == MOD_VIEW_LANES ? 5 : 1;
+    if (!sc_sig[SC_KIND][0] || part) {      /* the shape, a part a call */
+        if (!sc_more(SC_KIND))
+            return 0;
+        if (!part)
+            shown[0] = shown[1] = shown[2] = shown[3] = shown[4] = -1, lit = -1, at = -1;
+        switch (v->kind) {
+        case MOD_VIEW_STEPS:
+            for (i = 4 * (unsigned)part; i < 4 * (unsigned)part + 4; i++)
+                sc_step_cell(v, i);
+            lit = k->lit;
+            break;
+        case MOD_VIEW_RINGS: if ((unsigned)part < k->n) sc_kring(v, (unsigned)part); break;
+        case MOD_VIEW_LANES: if ((unsigned)part < k->n) sc_klane(v, (unsigned)part); break;
+        case MOD_VIEW_ENV: sc_kenv(v); break;
+        case MOD_VIEW_WAVE: sc_kwave(v); break;
+        case MOD_VIEW_METER: sc_kmeters(v, 1); break;
+        case MOD_VIEW_TEXT: sc_ktext(v); break;
+        }
+        part = part + 1 < (int)nparts ? part + 1 : 0;
+        if (!part)
+            strcpy(sc_sig[SC_KIND], "shape"), sc_sig[SC_KIND + 0][6] = 0;
+        return 1;
+    }
+    /* where it plays: the marks, rate limited like the meters */
+    snprintf(sig, sizeof sig, "shape|%d|%d|%d|%d|%d|%d|%d", k->lit, k->at, k->u.ring[0].pos, k->u.ring[1].pos,
+             v->kind == MOD_VIEW_LANES ? k->u.ring[2].pos : 0, v->kind == MOD_VIEW_LANES ? k->u.ring[3].pos : 0,
+             v->kind == MOD_VIEW_LANES ? k->u.ring[4].pos : 0);
+    if (v->kind == MOD_VIEW_METER)
+        for (i = 0; i < k->n && i < 4; i++)
+            snprintf(sig + strlen(sig), sizeof sig - strlen(sig), ",%u", k->u.meter[i].level / 4u);
+    if (v->kind == MOD_VIEW_STEPS)
+        snprintf(sig + strlen(sig), sizeof sig - strlen(sig), ",%u", k->lit < MOD_VIEW_STEPS_SHOWN ? k->u.step[k->lit].beat : 0u);
+    if (!strcmp(sc_sig[SC_KIND], sig) || (strcmp(sc_sig[SC_KIND], "shape") && sc_too_soon(when, v->cpu, 43, 347)))
+        return 0;
+    snprintf(sc_sig[SC_KIND], sizeof sc_sig[SC_KIND], "%s", sig);
+    when = FB_CYCLES();
+    switch (v->kind) {
+    case MOD_VIEW_STEPS:
+        if (lit >= 0 && lit != k->lit)
+            sc_step_cell(v, (unsigned)lit);
+        if (k->lit < k->n)
+            sc_step_cell(v, k->lit);
+        lit = k->lit;
+        break;
+    case MOD_VIEW_RINGS:
+    case MOD_VIEW_LANES:
+        for (i = 0; i < k->n && i < 5; i++) {
+            unsigned n = k->u.ring[i].steps;
+            int p = k->u.ring[i].pos, x, y;
+            if (v->kind == MOD_VIEW_RINGS) {
+                if (shown[i] >= 0 && shown[i] < (int)n)
+                    sc_kring_at(i, (unsigned)shown[i], n, 8, &x, &y), fb_ring(x, y, 2, 0, S_BG);
+                if (p >= 0 && p < (int)n)
+                    sc_kring_at(i, (unsigned)p, n, 8, &x, &y), fb_ring(x, y, 2, 0, SR(R_PLAYHEAD));
+            } else {
+                if (shown[i] >= 0 && shown[i] < (int)n)
+                    fb_rect(sc_klane_x(k, (unsigned)shown[i]) - 2, sc_klane_y(i) + 5, 5, 2, S_BG);
+                if (p >= 0 && p < (int)n)
+                    fb_rect(sc_klane_x(k, (unsigned)p) - 2, sc_klane_y(i) + 5, 5, 2, SR(R_PLAYHEAD));
+            }
+            shown[i] = p;
+        }
+        break;
+    case MOD_VIEW_ENV:
+        if (at >= 0)
+            fb_rect(sc_kenv_x((unsigned)at) - 1, SC_ENV_FLOOR + 3, 3, 6, S_BG);
+        if (k->at >= 0)
+            fb_rect(sc_kenv_x((unsigned)k->at) - 1, SC_ENV_FLOOR + 3, 3, 6, S_TEXT);
+        at = k->at;
+        break;
+    case MOD_VIEW_METER:
+        sc_kmeters(v, 0);
+        break;
+    }
+    return 1;
+}
+
 /* The page row (screen v2): the pages of what is shown by name, the shown one lit on a chip,
  * the others dim, in 6x10 above the knobs; numbers when the module names none; at the right its
  * status word (macro's model, seq's mode), cyan. It replaces the header's page name, the page
@@ -2566,10 +2875,11 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 15: return sc_pagerow(v) ? 10 : 0;
     case 16: return sc_strip(v) ? SC_STRIP_SIG : 0;
     case 17: return sc_bottom(v) ? SC_BOT_SIG : 0;
+    case 18: return !v->tscope && sc_kind(v) ? 10 : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
     }
 }
-#define SC_PIECES 18
+#define SC_PIECES 19
 
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and

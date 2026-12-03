@@ -661,6 +661,13 @@ static int load_named(const char *name)
 }
 
 
+static int kind_view(void *mem, unsigned page, struct mod_view *out)
+{
+    (void)mem, (void)page;
+    out->n = 2, out->u.ring[0].steps = 8, out->u.ring[0].pulses = 3, out->u.ring[1].steps = 16;
+    return 7;
+}
+
 /* ABI 16's parameter flags (the review 4.2): NO_STATE left by a state, NO_GLIDE switched at
  * the glide's half, HIDDEN no LFO target, cost_m used where the table has no row. The engine's
  * descriptor copied with the flags set, so any engine will do. */
@@ -5376,6 +5383,28 @@ int main(int argc, char **argv)
             v = knob_step(&att, v, 1, UI_NORMAL);
         CHECK(n <= 16 && m >= 24 && m <= 30, "attack 1-20 ms: %u detents; 300-1000 ms: %u", n, m);
         CHECK(fabsf(sc_norm(&att, 1)) < 1e-6f && fabsf(sc_norm(&att, 5000) - 1) < 1e-6f, "the ring's ends");
+    }
+    {   /* a 2.3 module's page asks for a picture by kind (screen v2 stage 5): view() copied in; a
+         * page with none, a 2.2 module (its desc cut short before page_view): the host's picture */
+        static const uint8_t pv[2] = { MOD_VIEW_NONE, MOD_VIEW_RINGS };
+        static struct mod_desc d;
+        static struct slot ks;
+        struct mod_desc *cut;
+        struct shuttle_view kv;
+        memset(&kv, 0, sizeof kv);
+        d.abi = 0x203u, d.npages = 2, d.page_view = pv, d.view = kind_view;
+        ks.desc = &d, ks.param_page = 1;
+        CHECK(view_kind(&kv, &ks) && kv.view == VIEW_KIND && kv.kind == MOD_VIEW_RINGS && kv.kgen == 7
+              && kv.kv.n == 2 && kv.kv.u.ring[0].steps == 8, "a RINGS page: not its view (%d %u %d)", kv.view, kv.kind, kv.kgen);
+        ks.param_page = 0, memset(&kv, 0, sizeof kv);
+        CHECK(!view_kind(&kv, &ks) && kv.view != VIEW_KIND, "a page with no kind: VIEW_KIND");
+        ks.param_page = 5;
+        CHECK(!view_kind(&kv, &ks), "a page past npages: read past page_view");
+        cut = malloc(offsetof(struct mod_desc, page_view));   /* (2.2: page_view not there at all) */
+        memcpy(cut, &d, offsetof(struct mod_desc, page_view)), cut->abi = 0x202u;
+        ks.desc = cut, ks.param_page = 1;
+        CHECK(!view_kind(&kv, &ks), "a 2.2 module: a kind");
+        free(cut);
     }
     {   /* the band leaves out what the strip, the chain and REC's circle say (screen v2): a record
          * state alone goes, a prompt (what a press does now) stays */

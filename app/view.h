@@ -190,6 +190,23 @@ static int click_recording(void);
 static void preroll_start(void);
 static uint32_t preroll_left;               /* frames of the count-in still to go */
 
+/* A 2.3 module's page that asks for a picture by kind (msdk/module.h): its view() once a frame,
+ * copied for the screen. A 2.0-2.2 module's desc ends before page_view: never read there. */
+static int view_kind(struct shuttle_view *v, struct slot *sl)
+{
+    const struct mod_desc *d = sl->desc;
+    unsigned kind;
+    if (d->abi < 0x203u || !d->page_view || !d->view || sl->param_page >= d->npages)
+        return 0;
+    kind = d->page_view[sl->param_page];
+    if (kind == MOD_VIEW_NONE || kind == MOD_VIEW_CANVAS || kind > MOD_VIEW_CANVAS)
+        return 0;
+    memset(&v->kv, 0, sizeof v->kv);
+    v->kgen = d->view(sl->mem, sl->param_page, &v->kv);
+    v->kind = kind, v->view = VIEW_KIND;
+    return 1;
+}
+
 /* seq2 on the screen (VIEW_ROLL, screen.h sc_roll): its notes, read from its block when its
  * change count (pos 1) moves, and the playhead (pos 0) */
 static void view_roll(struct shuttle_view *v, unsigned ss)
@@ -1017,6 +1034,8 @@ static int show(void)
         view_slot_pages(&v, sl);
         if (slot_is_seq(ss)) {
             view_seq(&v, sl);
+        } else if (view_kind(&v, sl)) {
+            ;                               /* the module's own picture, by kind (2.3) */
         } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "seq2")) {
             view_roll(&v, ss);
         } else if (slot_kind[ss] == MOD_MIDI && !strcmp(sl->desc->name, "euclid")) {

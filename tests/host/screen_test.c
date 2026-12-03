@@ -1301,6 +1301,174 @@ int main(int argc, char **argv)
         s.tpeak[0] = 0.2f;
         CHECK(sc_strip(&s), "a level changed: not drawn");
     }
+    {                                       /* the kinds (screen v2 stage 5, ABI 2.3): a module's page asks
+                                             * for a picture by kind and the host draws it at the body's size */
+        static struct shuttle_view k;
+        static const int8_t wlo[64] = { -60, -100, -30, -90 }, whi[64] = { 60, 100, 30, 90 };
+        unsigned x, y, n, kind;
+        unsigned lo_x, hi_x, lo_y, hi_y;
+        for (kind = MOD_VIEW_STEPS; kind <= MOD_VIEW_TEXT; kind++) {
+            memset(&k, 0, sizeof k);
+            k.mod_name = "kinds", k.licence = "MIT", k.params = saw_p, k.values = saw_v, k.nparams = 4;
+            k.view = VIEW_KIND, k.kind = kind, k.kgen = 1, k.focus = 1, k.notes = notes;
+            switch (kind) {
+            case MOD_VIEW_STEPS:
+                k.kv.n = 16, k.kv.lit = 1, k.kv.total = 16;
+                for (i = 0; i < 16; i++)
+                    k.kv.u.step[i].kind = i % 4 == 0 ? MOD_STEP_ACCENT : i % 3 ? MOD_STEP_NOTE : MOD_STEP_REST,
+                    memcpy(k.kv.u.step[i].label, "C4", 2);
+                break;
+            case MOD_VIEW_RINGS:
+                k.kv.n = 2, k.kv.u.ring[0].steps = 8, k.kv.u.ring[0].pulses = 3, k.kv.u.ring[0].pos = 2;
+                k.kv.u.ring[1].steps = 16, k.kv.u.ring[1].pulses = 5, k.kv.u.ring[1].pos = 7;
+                break;
+            case MOD_VIEW_LANES:
+                k.kv.n = 5, k.kv.lit = 2;
+                for (i = 0; i < 5; i++)
+                    k.kv.u.ring[i].steps = 16, k.kv.u.ring[i].pulses = (uint8_t)(3 + i), k.kv.u.ring[i].note = (uint8_t)(48 + i), k.kv.u.ring[i].pos = 1;
+                break;
+            case MOD_VIEW_ENV:
+                k.kv.n = 4, k.kv.at = 100;
+                k.kv.u.pt[0].x = 0, k.kv.u.pt[0].y = 0, k.kv.u.pt[1].x = 40, k.kv.u.pt[1].y = 255;
+                k.kv.u.pt[2].x = 120, k.kv.u.pt[2].y = 160, k.kv.u.pt[3].x = 255, k.kv.u.pt[3].y = 0;
+                break;
+            case MOD_VIEW_WAVE:
+                k.kv.at = 64, k.kv.u.wave.lo = wlo, k.kv.u.wave.hi = whi, k.kv.u.wave.mark[0] = 10, k.kv.u.wave.mark[1] = 50;
+                break;
+            case MOD_VIEW_METER:
+                k.kv.n = 2, k.kv.u.meter[0].name = "in", k.kv.u.meter[0].level = 200, k.kv.u.meter[0].role = R_LEVEL;
+                k.kv.u.meter[1].name = "gr", k.kv.u.meter[1].level = 120, k.kv.u.meter[1].role = R_WARN;
+                break;
+            case MOD_VIEW_TEXT:
+                k.kv.n = 6, k.kv.lit = 1;
+                for (i = 0; i < 6; i++)
+                    k.kv.u.line[i] = "a line of text";
+                break;
+            }
+            screen_reset();
+            for (i = 0; i < 6; i++)
+                screen_draw_all(&k);
+            flush_all();
+            ppm(dir, kind == MOD_VIEW_STEPS ? "kind-steps" : kind == MOD_VIEW_RINGS ? "kind-rings" : kind == MOD_VIEW_LANES ? "kind-lanes" :
+                     kind == MOD_VIEW_ENV ? "kind-env" : kind == MOD_VIEW_WAVE ? "kind-wave" : kind == MOD_VIEW_METER ? "kind-meter" : "kind-text");
+            /* its ink: within x 6-233, y 46-224 and, where the kind fills, near the body's edges */
+            lo_x = W, hi_x = 0, lo_y = H, hi_y = 0;
+            for (y = SC_BODY_Y; y < SC_MSG_Y; y++)
+                for (x = 0; x < W; x++)
+                    if (fb[y * W + x] != S_BG)
+                        lo_x = x < lo_x ? x : lo_x, hi_x = x > hi_x ? x : hi_x, lo_y = y < lo_y ? y : lo_y, hi_y = y > hi_y ? y : hi_y;
+            CHECK(lo_x >= 6 && hi_x <= 233 && lo_y >= 46 && hi_y <= 224,
+                  "kind %u: ink outside the body (x %u-%u, y %u-%u)", kind, lo_x, hi_x, lo_y, hi_y);
+            if (kind != MOD_VIEW_METER && kind != MOD_VIEW_TEXT)
+                CHECK((kind == MOD_VIEW_RINGS || (lo_x <= 6 + 12 && hi_x >= 233 - 12)) && lo_y <= 46 + 12 && hi_y >= 224 - 12,  /* (rings: round, the height) */
+                      "kind %u: not at the body's size (x %u-%u, y %u-%u)", kind, lo_x, hi_x, lo_y, hi_y);
+            for (n = 0, y = SC_BODY_Y; y < SC_MSG_Y; y++)   /* (the old picture's keys/OUT: none) */
+                for (x = 0; x < W; x++)
+                    n += fb[y * W + x] == SR(R_KEY_W);
+            CHECK(!n, "kind %u: the default picture's keys under it (%u px)", kind, n);
+            switch (kind) {
+            case MOD_VIEW_STEPS:
+                CHECK(fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + (SC_STEP_W + 4) + 2] == S_LINE, "STEPS: the playing step (2) not lit");
+                CHECK(fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + 2] == S_CELL, "STEPS: a step not a cell");
+                for (n = 0, y = SC_PIC_Y0; y < SC_PIC_Y0 + SC_STEP_H; y++)
+                    for (x = SC_PIC_X0; x < SC_PIC_X0 + SC_STEP_W; x++)
+                        n += fb[y * W + x] == SR(R_ACCENT);
+                CHECK(n > 4, "STEPS: step 1's accent not in the accent's colour");
+                break;
+            case MOD_VIEW_RINGS: {
+                int rx, ry;
+                sc_kring_at(0, 0, 8, 0, &rx, &ry);
+                CHECK(fb[ry * W + rx] == SR(R_ACCENT), "RINGS: the outer ring's first hit not the accent (%04x)", fb[ry * W + rx]);
+                sc_kring_at(0, 2, 8, 8, &rx, &ry);
+                CHECK(fb[ry * W + rx] == SR(R_PLAYHEAD), "RINGS: no playhead mark at the outer's step 3");
+                break; }
+            case MOD_VIEW_LANES:
+                for (n = 0, x = SC_PIC_X0; x < SC_PIC_X0 + 30; x++)
+                    n += fb[(sc_klane_y(2) - 1) * W + x] == S_TEXT;
+                CHECK(n > 2, "LANES: the lit lane's name not bright");
+                for (n = 0, x = SC_PIC_X0; x < SC_PIC_X0 + 30; x++)
+                    n += fb[(sc_klane_y(0) - 1) * W + x] == S_TEXT;
+                CHECK(!n, "LANES: an unlit lane's name bright");
+                break;
+            case MOD_VIEW_ENV:
+                for (n = 0, y = SC_PIC_Y0; y < SC_PIC_Y1; y++)
+                    n += fb[y * W + sc_kenv_x(40)] == SR(R_CURVE);
+                CHECK(n && fb[sc_kenv_y(255) * W + sc_kenv_x(40)] == SR(R_CURVE), "ENV: the line not through its peak");
+                CHECK(fb[(SC_ENV_FLOOR + 5) * W + sc_kenv_x(100)] == S_TEXT, "ENV: the held note's tick missing");
+                break;
+            case MOD_VIEW_WAVE:
+                CHECK(fb[(SC_PIC_Y0 + SC_PIC_H / 2) * W + SC_PIC_X0 + 1] == S_TEXT, "WAVE: no column");
+                CHECK(fb[(SC_PIC_Y0 + 1) * W + SC_PIC_X0 + 10 * SC_PIC_W / 64] == SR(R_MARK), "WAVE: no mark");
+                break;
+            case MOD_VIEW_METER:
+                for (n = 0, x = SC_PIC_X0 + 50; x < SC_PIC_X1; x++)
+                    n += fb[(SC_KMETER_Y(1) + 6) * W + x] == SR(R_WARN);
+                CHECK(n > 20, "METER: the second meter not in its role's colour");
+                break;
+            case MOD_VIEW_TEXT:
+                for (n = 0, x = SC_PIC_X0; x < SC_PIC_X1; x++)
+                    n += fb[(SC_PIC_Y0 + 4 + 22 + 6) * W + x] == S_TEXT;
+                CHECK(n > 4, "TEXT: the lit line not bright");
+                for (n = 0, x = SC_PIC_X0; x < SC_PIC_X1; x++)
+                    n += fb[(SC_PIC_Y0 + 4 + 6) * W + x] == S_TEXT;
+                CHECK(!n, "TEXT: an unlit line bright");
+                break;
+            }
+            before = writes;                /* the same frame again: nothing sent */
+            screen_draw_all(&k);
+            CHECK(fb_flush(1000000) && writes == before, "kind %u: unchanged, %u px written", kind, writes - before);
+        }
+        /* only where it plays moves: the step's cells, not the body */
+        memset(&k.kv, 0, sizeof k.kv), k.kind = MOD_VIEW_STEPS, k.kv.n = 16, k.kv.lit = 0;
+        screen_reset();
+        for (i = 0; i < 6; i++)
+            screen_draw_all(&k);
+        flush_all();
+        before = writes, k.kv.lit = 1, k.cpu = 0;
+        for (i = 0; i < 3; i++)
+            screen_draw_all(&k);
+        flush_all();
+        CHECK(writes > before && writes - before <= (unsigned)(SC_PIC_W * SC_PIC_H) / 4,   /* (two cells in one band: the flush sends the span) */
+              "STEPS: the step moving rewrote %u px, not about its two cells", writes - before);
+        CHECK(fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + (SC_STEP_W + 4) + 2] == S_LINE && fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + 2] == S_CELL,
+              "STEPS: the lit step didn't move");
+        /* a ring's position moving: the old mark goes, the new one comes */
+        {
+            int rx, ry;
+            memset(&k.kv, 0, sizeof k.kv), k.kind = MOD_VIEW_RINGS, k.kv.n = 1;
+            k.kv.u.ring[0].steps = 8, k.kv.u.ring[0].pulses = 3, k.kv.u.ring[0].pos = 2;
+            screen_reset();
+            for (i = 0; i < 6; i++)
+                screen_draw_all(&k);
+            k.kv.u.ring[0].pos = 3, k.cpu = 0;
+            for (i = 0; i < 3; i++)
+                screen_draw_all(&k);
+            sc_kring_at(0, 2, 8, 8, &rx, &ry);
+            CHECK(fb[ry * W + rx] == S_BG, "RINGS: the old position's mark left (%04x)", fb[ry * W + rx]);
+            sc_kring_at(0, 3, 8, 8, &rx, &ry);
+            CHECK(fb[ry * W + rx] == SR(R_PLAYHEAD), "RINGS: no mark at the new position");
+        }
+        /* a page change mid-shape: RINGS half drawn, then a page with no kind: no ring pixels left */
+        memset(&k.kv, 0, sizeof k.kv), k.kind = MOD_VIEW_RINGS, k.kv.n = 2;
+        k.kv.u.ring[0].steps = 8, k.kv.u.ring[0].pulses = 3, k.kv.u.ring[1].steps = 16, k.kv.u.ring[1].pulses = 5;
+        screen_reset();
+        for (i = 0; i < 400; i++) {         /* a call at a time, until the first ring is on */
+            int rx, ry;
+            screen_draw(&k);
+            sc_kring_at(0, 0, 8, 0, &rx, &ry);
+            if (fb[ry * W + rx] == SR(R_ACCENT))
+                break;
+        }
+        CHECK(i < 400, "RINGS never drawn a call at a time");
+        k.view = VIEW_KEYS, k.page = 1;
+        for (i = 0; i < 6; i++)
+            screen_draw_all(&k);
+        flush_all();
+        for (n = 0, y = SC_PIC_Y0; y < SC_FOOT_VOICES - 4; y++)
+            for (x = SC_PIC_X0; x < SC_PIC_X1; x++)
+                n += fb[y * W + x] == SR(R_PULSE) || fb[y * W + x] == SR(R_ACCENT);
+        CHECK(!n, "a page change mid-RINGS left %u ring px", n);
+    }
     puts("PASS: screen: fb flushes to an equal panel within a 0.4 ms budget a block; views drawn; unchanged = nothing sent; "
          "rings and arcs as defined, text, fmt as the C library");
     return 0;
