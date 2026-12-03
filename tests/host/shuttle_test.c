@@ -232,11 +232,15 @@ static float out_at(float f, unsigned ms)
     return sqrtf(s1 * s1 + s2 * s2 - w * s1 * s2) / (nb * BLOCK_FRAMES);
 }
 /* TYPE +d then OK on the focused stage; the slot's module name after */
+/* The focused stage's button (the set's sends: SEND A's and B's) */
+static uint8_t focus_btn(void) { return stage_btn[set_focus ? set_stage : ui.focus < 5 ? ui.focus : 0]; }
+/* The focused stage's module d on (SELECT, D34: the stage held + SELECT, OK while held loads) */
 static const char *choose(int d)
 {
     int s = stage_slot(ui.focus);
-    hr_turn(ENC_TYPE, d);
-    hr_press(B_OK);
+    uint8_t b = focus_btn();
+    hr_down(b), hr_turn(ENC_TYPE, d), hr_press(B_OK), hr_up(b);
+    s = stage_slot(ui.focus);
     return slots[s].mem ? slots[s].desc->name : "-";
 }
 
@@ -650,13 +654,16 @@ static void disable_matrix(void)
 static int load_named(const char *name)
 {
     unsigned k;
+    uint8_t b = focus_btn();
+    hr_down(b);                     /* (SELECT, D34: the stage held chooses its module) */
     for (k = 0; k < 200; k++) {     /* (every module on the disk, both ways round) */
         hr_turn(ENC_TYPE, 1);
         if (pending >= 0 && !strcmp(files[pending].title, name)) {
-            hr_press(B_OK), hr_run(5);
+            hr_press(B_OK), hr_up(b), hr_run(5);
             return 1;
         }
     }
+    hr_down(B_NO), hr_up(B_NO), hr_up(b);
     return 0;
 }
 
@@ -2697,9 +2704,10 @@ static void mfx_three_test(void)
     with(stage_btn[ST_MFX], B_OK);          /* (the chord back) */
     /* taken out: the others close up; one added goes last; BACK brings the one taken out back */
     s = stage_slot(ST_MFX);
+    hr_down(stage_btn[ST_MFX]);             /* MFX held + SELECT to `-`, OK (D34) */
     for (k = 0; k < 200 && pending != -1; k++)
-        hr_turn(ENC_TYPE, -1);              /* TYPE to `-`, OK */
-    hr_press(B_OK), hr_run(5);
+        hr_turn(ENC_TYPE, -1);
+    hr_press(B_OK), hr_up(stage_btn[ST_MFX]), hr_run(5);
     CHECK(!slots[s].mem, "mfx3: chord not taken out ('%s')", status);
     mfx_chain_names(names, sizeof names);
     CHECK(!strcmp(names, "scale>arp"), "mfx3: after chord out '%s'", names);
@@ -4150,10 +4158,10 @@ static void list_ok_test(void)
     hr_run(60);                             /* the title: the song heard, the set's place (the review, C18) */
     CHECK(strstr(sc_sig[0], song_short(a)) && strstr(sc_sig[0], "C1/3") && !strstr(sc_sig[0], "?"),
           "ok: the title (%s)", sc_sig[0]);
-    hr_press(stage_btn[2]), hr_run(5);      /* VOICE: TYPE to another module, then OK loads it */
-    hr_turn(ENC_TYPE, 1), hr_run(20);
-    CHECK(pending > -2, "ok: TYPE picked nothing");
-    hr_press(B_OK), hr_run(20);
+    hr_press(stage_btn[2]), hr_run(5);      /* VOICE held + SELECT to another module, OK loads it */
+    hr_down(stage_btn[2]), hr_turn(ENC_TYPE, 1), hr_run(20);
+    CHECK(pending > -2, "ok: SELECT picked nothing");
+    hr_press(B_OK), hr_up(stage_btn[2]), hr_run(20);
     if (!strncmp(status, "over:", 5))       /* the module over the budget (it depends on the table): do it */
         hr_turn(ENC_TYPE, 1), hr_press(B_OK), hr_run(20);
     CHECK(pending == -2 && patch == a, "ok: TYPE + OK: pending %d, song %u (a %u), %s", pending, patch, a, status);
@@ -5704,28 +5712,114 @@ int main(int argc, char **argv)
         }
     }
 
-    /* U3: a TYPE browse is dropped by a parameter knob (which does its own job) and by a
-     * button other than the keys; MENU cancels; the keys play on meanwhile */
+    /* U3, with SELECT (D34): a held stage's browse is dropped by a parameter knob (which does its
+     * own job) and by a button other than the keys, and the release then loads nothing; NO cancels;
+     * the keys play on meanwhile */
     stage(1);
     {
         int c1 = slot_cell(&slots[S_ENGINE], 0);   /* knob 1's parameter (a page map may move it) */
         float v = slots[S_ENGINE].value[c1];
-        hr_turn(ENC_TYPE, 1);
-        CHECK(pending > -2, "TYPE: nothing pending");
+        int was = slots[S_ENGINE].file;
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1);
+        CHECK(pending > -2, "SELECT held: nothing pending");
         hr_key_down(0), hr_key_up(0);
         CHECK(pending > -2, "a key dropped the browse");
         hr_turn(ENC_1, 1);
         CHECK(pending == -2 && slots[S_ENGINE].value[c1] != v, "knob 1: pending %d, value %g -> %g",
               pending, v, slots[S_ENGINE].value[c1]);
-        hr_turn(ENC_TYPE, 1);
+        hr_up(stage_btn[ST_VOICE]);
+        CHECK(slots[S_ENGINE].file == was, "the release after knob 1 loaded");
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1);
         hr_press(B_DOWN);
         CHECK(pending == -2, "DOWN kept the browse");
-        hr_press(B_UP);
-        hr_turn(ENC_TYPE, 1);
-        hr_press(B_NO);
-        CHECK(pending == -2 && !strcmp(slots[S_ENGINE].desc->name, "polysaw"), "MENU: pending %d", pending);
+        hr_up(stage_btn[ST_VOICE]), hr_press(B_UP);
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1);
+        hr_press(B_NO), hr_up(stage_btn[ST_VOICE]);
+        CHECK(pending == -2 && !strcmp(slots[S_ENGINE].desc->name, "polysaw") && !rec_wiping, "NO: pending %d, %s",
+              pending, slots[S_ENGINE].desc->name);
     }
-
+    {   /* SELECT (D34): a loaded stage pages; a held stage chooses, letting go loads; back to the
+         * loaded one loads nothing; OK while held loads and the list stays; another stage held:
+         * the focus goes there; MIX held pages, its OK a bypass */
+        struct slot *e = &slots[S_ENGINE];
+        int was = e->file, next;
+        unsigned pg = e->param_page, byp;
+        stage(1);
+        e->param_page = 0;
+        hr_turn(ENC_TYPE, 1);
+        CHECK(e->param_page == 1 && pending == -2 && e->file == was, "SELECT on VOICE: page %u, pending %d",
+              e->param_page, pending);
+        hr_turn(ENC_TYPE, -1), hr_turn(ENC_TYPE, -1);
+        CHECK(e->param_page == 0, "SELECT back: page %u (the ends stop it)", e->param_page);
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1);
+        next = pending;
+        CHECK(next >= 0 && e->file == was, "VOICE held + SELECT: pending %d", next);
+        hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        CHECK(e->file == next && pending == -2, "letting go: %d loaded, %d wanted", e->file, next);
+        with(B_TRACKS, B_NO), hr_run(5);
+        CHECK(e->file == was, "BACK after the hold's load: %d", e->file);
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_turn(ENC_TYPE, -1), hr_up(stage_btn[ST_VOICE]);
+        CHECK(e->file == was, "back to the loaded one: %d loaded", e->file);
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_press(B_OK), hr_run(5);
+        CHECK(e->file == next, "OK while held: %d", e->file);
+        hr_turn(ENC_TYPE, 1);
+        CHECK(pending >= 0 && pending != next, "the list closed after OK (%d)", pending);
+        next = pending;
+        hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        CHECK(e->file == next, "the next one on letting go: %d", e->file);
+        hr_down(stage_btn[ST_VOICE]);
+        while (e->file != was && pending != was)
+            hr_turn(ENC_TYPE, -1);
+        hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        CHECK(e->file == was, "polysaw back: %d", e->file);
+        hr_down(stage_btn[ST_SOURCE]), hr_turn(ENC_TYPE, 1);
+        next = pending;
+        CHECK(ui.focus == ST_SOURCE, "SOURCE held + SELECT: focus %u", ui.focus);
+        hr_up(stage_btn[ST_SOURCE]), hr_run(5);
+        CHECK(slots[S_MIDI].file == next, "SOURCE held: %d into SOURCE (%d)", slots[S_MIDI].file, next);
+        with(B_TRACKS, B_NO), hr_run(5), stage(1);
+        mix_page = 0, byp = ui.bypass;
+        hr_down(stage_btn[S_MIX]), hr_turn(ENC_TYPE, 1);
+        CHECK(mix_page == 1 && pending == -2, "MIX held + SELECT: page %u", mix_page);
+        hr_press(B_OK), hr_up(stage_btn[S_MIX]), hr_run(5);
+        CHECK(ui.bypass != byp, "MIX held + OK after SELECT: no bypass");
+        hr_down(stage_btn[S_MIX]), hr_press(B_OK), hr_up(stage_btn[S_MIX]), hr_run(5);
+        CHECK(ui.bypass == byp, "MIX's bypass not back");
+        mix_page = 0, stage(1), e->param_page = pg;
+    }
+    {   /* SELECT on MIDI FX (D34): with an effect it pages, onto the empty page (the add) and back out;
+         * held there, it adds one. The set's SEND A: loaded, SELECT pages; held, it chooses */
+        unsigned l[NMFX], n, k;
+        struct slot *x;
+        hr_press(stage_btn[ST_MFX]);
+        if (!mfx_list(trk, l))
+            CHECK(load_named("arp"), "MFX: no arp");
+        n = mfx_list(trk, l);
+        for (k = 0; k < 40 && slots[stage_slot(ST_MFX)].mem; k++)
+            hr_turn(ENC_TYPE, 1);
+        CHECK(n < NMFX && !slots[stage_slot(ST_MFX)].mem && pending == -2, "SELECT to MFX's empty page (%u, pending %d)",
+              n, pending);
+        hr_turn(ENC_TYPE, -1);
+        CHECK(slots[stage_slot(ST_MFX)].mem && pending == -2, "SELECT back out of MFX's empty page");
+        hr_turn(ENC_TYPE, 1);
+        hr_down(stage_btn[ST_MFX]), hr_turn(ENC_TYPE, 1);
+        CHECK(pending >= 0, "MFX held on its empty page: nothing pending");
+        hr_up(stage_btn[ST_MFX]), hr_run(5);
+        CHECK(mfx_list(trk, l) == n + 1, "MFX held on its empty page: %u effects, %u before", mfx_list(trk, l), n);
+        with(B_TRACKS, B_NO), hr_run(5);
+        CHECK(mfx_list(trk, l) == n, "BACK: the effect added still there");
+        set_go(), hr_press(stage_btn[1]), hr_run(5);
+        x = &tracks[0].slots_[S_FX2];
+        if (x->file >= 0) {
+            hr_turn(ENC_TYPE, 1);
+            CHECK(pending == -2, "SEND A loaded: SELECT chose a module (%d)", pending);
+        }
+        hr_down(stage_btn[1]), hr_turn(ENC_TYPE, 1);
+        CHECK(pending > -2, "SEND A held + SELECT: nothing pending");
+        hr_down(B_NO), hr_up(B_NO), hr_up(stage_btn[1]), hr_run(5);
+        CHECK(pending == -2, "SEND A: NO left %d pending", pending);
+        set_back(), stage(1);
+    }
 
     /* states (still "scenes" here): a track's sets of values switch at once, no reload */
     {
@@ -9305,21 +9399,22 @@ int main(int argc, char **argv)
         CHECK(patch == 1 && strstr(status, "nothing to take back"), "BACK with no copy: %s", status);
         mix[X_GRID] = lg;
     }
-    {   /* Page jump: FILTER held + TYPE goes to VOICE's pages, the ends stop it; the release
-         * is no press (the page stays) */
+    {   /* Pages with SELECT (D34, was D25's held stage): FILTER tapped, SELECT goes through VOICE's
+         * pages, the ends stop it, nothing is chosen */
         unsigned last;
+        int was;
         slots[S_ENGINE].file = find_file("wavetable", MOD_ENGINE);
         swap_slot(S_ENGINE);
+        was = slots[S_ENGINE].file;
         last = (slots[S_ENGINE].nvalues - 1) / 4;
         ui.focus = 0, slots[S_ENGINE].param_page = 0;
-        hr_down(BTN_FILTER), hr_turn(ENC_TYPE, 1), hr_turn(ENC_TYPE, 1);
-        CHECK(shown_stage() == 2 && slots[S_ENGINE].param_page == 2, "page jump: shown %u, page %u", shown_stage(), slots[S_ENGINE].param_page);
+        hr_press(BTN_FILTER), hr_turn(ENC_TYPE, 1), hr_turn(ENC_TYPE, 1);
+        CHECK(shown_stage() == 2 && slots[S_ENGINE].param_page == 2, "SELECT pages: shown %u, page %u", shown_stage(), slots[S_ENGINE].param_page);
         hr_turn(ENC_TYPE, 9);
-        CHECK(slots[S_ENGINE].param_page == last, "page jump: past the end, page %u of %u", slots[S_ENGINE].param_page, last);
-        hr_up(BTN_FILTER);
-        CHECK(ui.focus == 2 && slots[S_ENGINE].param_page == last, "page jump: the release moved on (page %u)", slots[S_ENGINE].param_page);
-        hr_down(BTN_FILTER), hr_turn(ENC_TYPE, -20), hr_up(BTN_FILTER);
-        CHECK(slots[S_ENGINE].param_page == 0, "page jump: back to page 1");
+        CHECK(slots[S_ENGINE].param_page == last, "SELECT pages: past the end, page %u of %u", slots[S_ENGINE].param_page, last);
+        hr_turn(ENC_TYPE, -20);
+        CHECK(slots[S_ENGINE].param_page == 0 && slots[S_ENGINE].file == was && pending == -2,
+              "SELECT pages: back to page 1 (page %u, pending %d)", slots[S_ENGINE].param_page, pending);
     }
     {   /* The peek: a stage held + 1-4 shows that stage while held and goes back on the release;
          * held + TYPE + 1-4 pages it for the peek only; the next peek opens on the page worked on
@@ -9493,8 +9588,8 @@ int main(int argc, char **argv)
               "fm4 play page: %s / %s / %s", con_want[3], con_want[7], con_want[8]);
         hr_press(BTN_FILTER), hr_run(2);
         CHECK(slots[S_ENGINE].param_page == 0, "fm: didn't wrap: %u", slots[S_ENGINE].param_page);
-        hr_down(BTN_FILTER), hr_turn(ENC_TYPE, 16), hr_up(BTN_FILTER);
-        CHECK(slots[S_ENGINE].param_page == 4, "fm: page jump end %u", slots[S_ENGINE].param_page);
+        hr_turn(ENC_TYPE, 16);              /* SELECT (D34): to its last page, the end stops it */
+        CHECK(slots[S_ENGINE].param_page == 4, "fm: SELECT to the end %u", slots[S_ENGINE].param_page);
         slots[S_ENGINE].param_page = 0;
     }
     {                                       /* a state's program: out to the external synth */

@@ -211,6 +211,40 @@ static void list_keys_now(void)             /* (the page with the rows: not "fee
 {
     ui.list_keys = set_focus && set_stage == 0 && set_paged && set_page == 0;
 }
+static int hold_pick = -1;                  /* the stage whose module list a hold opened (a stage held +
+                                             * SELECT, D34), -1 none: its OK loads, its release loads */
+
+/* SELECT pages this stage (D34): it has its module (MFX: an effect at all; MIX: always) */
+static int stage_paged(unsigned st)
+{
+    int s;
+    if (st == S_MIX)
+        return 1;
+    if (st == ST_MFX) {
+        unsigned l[NMFX];
+        return mfx_list(trk, l) > 0;
+    }
+    s = stage_slot(st);
+    return s >= 0 && (slots[s].file >= 0 || slot_is_seq(s));
+}
+
+static unsigned stage_last_page(unsigned st);
+static unsigned *stage_page(unsigned st);
+static void mfx_page_step(int d, int wrap);
+/* The focused stage a page on or back, stopping at the ends (SELECT, D34) */
+static void page_stage(unsigned st, int d)
+{
+    unsigned *pg, last = stage_last_page(st);
+    int p;
+    if (st == ST_MFX)
+        mfx_page_step(d, 0);
+    else if ((pg = stage_page(st))) {
+        p = (int)*pg + d;
+        *pg = p < 0 ? 0 : (unsigned)p > last ? last : (unsigned)p;
+    }
+    pending = -2;
+}
+
 static void set_stage_go(unsigned st)
 {
     set_stage = st, pending = -2;
@@ -854,7 +888,8 @@ static void act(const struct ui_action *a)
     }
     aimed = ui.focus == ST_SEND && (a->type == UI_TYPE || a->type == UI_HOLD_SELECT
                                         || (a->type == UI_PARAM && a->stage == ST_SEND)
-                                        || (a->type == UI_OK && pending > -2));
+                                        || ((a->type == UI_OK || a->type == UI_HOLD_UP || a->type == UI_BYPASS)
+                                            && pending > -2));
     unsigned t;
     if (a->type != UI_NONE)                 /* the hands moved on: the cost line no longer says BACK */
         bk.fresh = 0;
@@ -863,12 +898,13 @@ static void act(const struct ui_action *a)
     /* choosing a module: anything but TYPE, OK, NO and the keys means the hands have moved on: the
      * choice is dropped, and the control does its own job */
     if (pending > -2 && a->type != UI_TYPE && a->type != UI_OK && a->type != UI_NO && a->type != UI_NOTE_ON
-            && a->type != UI_NOTE_OFF && a->type != UI_WIPE && a->type != UI_NONE)
+            && a->type != UI_NOTE_OFF && a->type != UI_WIPE && a->type != UI_NONE && a->type != UI_HOLD_SELECT
+            && a->type != UI_HOLD_UP && !(a->type == UI_BYPASS && hold_pick >= 0))
         pending = -2, status[0] = 0;
     if (keep_ask >= 0 && a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_NONE
             && a->type != UI_KEEP_SCENE && a->type != UI_KEEP_STATE && a->type != UI_KEEP_CUR)
         keep_ask = -1;                      /* the hands moved on: nothing kept */
-    if (over_ask && a->type != UI_TYPE && a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE
+    if (over_ask && a->type != UI_TYPE && a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_HOLD_UP
             && a->type != UI_NOTE_ON && a->type != UI_NOTE_OFF && a->type != UI_NONE)
         over_ask = 0;                       /* the hands moved on: dropped, as a choice is */
     if (a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_NONE
@@ -876,7 +912,7 @@ static void act(const struct ui_action *a)
         empty_asked = set_focus && set_stage == 0 ? empty_asked : -1;
     if (a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_NONE)
         recover_asked = 0;                  /* the hands moved on: the file stays, for next time */
-    if ((a->type == UI_PARAM || a->type == UI_LEVEL || a->type == UI_BYPASS || a->type == UI_SOUND
+    if ((a->type == UI_PARAM || a->type == UI_LEVEL || (a->type == UI_BYPASS && hold_pick < 0) || a->type == UI_SOUND
             || a->type == UI_TEMPO || a->type == UI_TEMPO_TURN || a->type == UI_KEEP_STATE
             || a->type == UI_KEEP_SCENE) && !act_global(a))
         song_edit();
@@ -901,27 +937,40 @@ static void act(const struct ui_action *a)
             pending = -2;
         }
         break;
-    case UI_HOLD_SELECT: {                  /* a stage held + SELECT (Task 2: its module; D25 pages for now) */
+    case UI_HOLD_SELECT: {                  /* a stage held + SELECT: its module (D34); letting go loads */
         unsigned *pg, last;
         int p;
         if (set_focus) {
             if (a->stage != set_stage)
                 set_stage_go(a->stage);
-            set_page_step(set_stage, a->delta, 0);
+            if (a->stage == 1 || a->stage == 2)     /* a send: its module */
+                hold_pick = (int)a->stage, browse(a->delta);
+            else                                    /* SONG, INSERT, MIX: no module, its pages */
+                set_page_step(set_stage, a->delta, 0);
             break;
         }
-        last = stage_last_page(a->stage);
+        if (stage_slot(a->stage) >= 0) {
+            if (ui.focus != a->stage)       /* the stage held is the one chosen for (and shown) */
+                ui.focus = a->stage, pending = -2;
+            hold_pick = (int)a->stage;
+            browse(a->delta);
+            break;
+        }
+        last = stage_last_page(a->stage);   /* MIX: no module; its pages, as D25 had (the peek) */
         peek_begin(a->stage);
         peek_paged = 1;
-        if (a->stage == ST_MFX)
-            mfx_page_step(a->delta, 0);
-        else if ((pg = stage_page(a->stage))) {
+        if ((pg = stage_page(a->stage))) {
             p = (int)*pg + a->delta;
             *pg = p < 0 ? 0 : (unsigned)p > last ? last : (unsigned)p;
         }
         pending = -2;
         break;
     }
+    case UI_HOLD_UP:                        /* the stage let go: what its hold chose, loaded */
+        if (hold_pick >= 0 && pending > -2 && !over_ask)    /* (asked already, by OK: it waits) */
+            commit_pending();
+        hold_pick = -1;
+        break;
     case UI_MUTE: {                         /* low black k (TRACKS held, SET latched): a mute on the grid; twice: now */
         struct track *q = &tracks[a->stage];
         if (view_bg && deck_bg_song()) {    /* the background view: the track's entry mute */
@@ -978,13 +1027,19 @@ static void act(const struct ui_action *a)
         if (set_focus) {
             if (set_stage == 0)
                 song_step(a->delta, a->step);
+            else if ((set_stage == 1 || set_stage == 2) && stage_paged(ST_SEND))
+                set_page_step(set_stage, a->delta, 0);  /* a send with its module: its pages */
             else if (set_stage == 1 || set_stage == 2)
                 browse(a->delta);
             else if (master_page() && master_cells_now()[0] >= 0)
                 master_turn(0, a->delta, a->step);  /* INSERT: the EQ's low */
             break;
         }
-        browse(a->delta);       /* the focused stage's modules */
+        if (stage_paged(ui.focus)) {        /* a stage with its module: its pages (D34) */
+            page_stage(ui.focus, a->delta);
+            break;
+        }
+        browse(a->delta);       /* an empty stage: its modules, OK loads */
         break;
     case UI_LEVEL:                          /* SET: track k's level, encoder n under button n */
         if (view_bg && deck_bg_song()) {    /* the background view: 1-3 the cut's setup */
@@ -1384,6 +1439,12 @@ static void act(const struct ui_action *a)
     }
     case UI_BYPASS: {                       /* SOUND: a stage held + OK */
         int sl = stage_slot(a->stage), midi = sl >= 0 && slot_kind[sl] == MOD_MIDI;
+        if (hold_pick >= 0) {               /* held for SELECT: OK loads the one chosen now, the list
+                                             * stays (turn on, let go); nothing to bypass (D34) */
+            if (pending > -2)
+                commit_pending();
+            break;
+        }
         if (set_focus) {                    /* the set: the master (INSERT) and the sends have one */
             if (a->stage == 3) {
                 master_byp ^= 1;
@@ -1468,6 +1529,12 @@ static void act(const struct ui_action *a)
         break;
     }
     case UI_WIPE:                           /* NO down while recording (or armed): what passes is wiped, till let go */
+        if (a->delta > 0 && hold_pick >= 0) {   /* NO while a stage is held for SELECT: nothing chosen,
+                                             * letting go loads nothing; no wipe (D34) */
+            hold_pick = -1, pending = -2;
+            snprintf(status, sizeof status, "not loaded");
+            break;
+        }
         if (a->delta > 0) {
             if (track_records(focus_track)) {
                 rec_verb(focus_track, MOD_REC_WIPE);
