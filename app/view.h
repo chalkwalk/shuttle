@@ -283,6 +283,36 @@ static void song_row(unsigned r, unsigned n, int place, int trash)
     }
     snprintf(song_rows[r][1], SC_ROW, "%.12s", lists_of(n, l));   /* (12 fit right of x 166) */
 }
+/* The picker as a list (screen v2 6.3, the owner's Q3): the empty stage, then the modules the
+ * focused stage takes in browse's order, the one looked at lit, each its licence */
+static int pick_cand[MAX_FILES + 1];
+static const char *pick_row(const struct shuttle_view *v, unsigned i, const char **d)
+{
+    int f = pick_cand[i];
+    (void)v;
+    if (f < 0) {
+        *d = 0;
+        return "-";
+    }
+    *d = files[f].desc ? files[f].desc->licence : 0;
+    return files[f].title;
+}
+static void picker_list(struct shuttle_view *v)
+{
+    int st = stage_slot(ui.focus), i;
+    unsigned n = 0, lit = 0;
+    if (st < 0 || !v->pending)
+        return;
+    pick_cand[n++] = -1;
+    for (i = 0; i < (int)nfiles; i++)
+        if (file_fits(st, i)) {
+            if (i == pending)
+                lit = n;
+            pick_cand[n++] = i;
+        }
+    v->lst.row = pick_row, v->lst.n = n, v->lst.lit = lit, v->lst.rows = 5, v->lst.nums = 0;
+}
+
 static void songs_view(struct shuttle_view *v)
 {
     static uint32_t sig[10];
@@ -1047,7 +1077,8 @@ static int show(void)
     }
 #endif
     sc_skipped = sc_skipped_other = 0, sc_last = -1;
-    sc_list_set(&v);                        /* the view's rows as the list piece's (stage 6.2) */
+    sc_list_set(&v);                        /* the view's rows as the list piece's (stage 6.2), */
+    picker_list(&v);                        /* or the picker's (6.3) */
     drawn = screen_draw(&v);
     t_draw = TSCL - t_draw;
     sh_now[0] = (uint32_t)(sc_last + 1), sh_now[1] = sc_last >= 0 ? sc_cost[sc_last] : 0;

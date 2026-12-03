@@ -5768,6 +5768,22 @@ int main(int argc, char **argv)
         next = pending;
         CHECK(next >= 0 && e->file == was, "VOICE held + SELECT: pending %d", next);
         CHECK(strstr(status, "let go") != NULL, "VOICE held + SELECT: the prompt says let go (%s)", status);
+        {                                   /* the picker as a list (screen v2 6.3): the voices, the one
+                                             * looked at lit, its own licence on its row */
+            struct shuttle_view rv;
+            unsigned k, fits = 0;
+            const char *d = 0, *nm = "";
+            memset(&rv, 0, sizeof rv), rv.pending = files[next].title, picker_list(&rv);
+            for (k = 0; k < nfiles; k++)
+                fits += files[k].kind == slot_kind[S_ENGINE] && !(files[k].flags & MOD_F_MFX_ONLY);
+            if (rv.lst.row)
+                nm = rv.lst.row(&rv, rv.lst.lit, &d);
+            CHECK(rv.lst.rows == 5 && rv.lst.n == fits + 1 && !strcmp(nm, files[next].title)
+                  && (!files[next].desc || (d && !strcmp(d, files[next].desc->licence))),
+                  "picker: %u rows of %u (%u voices), lit '%s' '%s'", rv.lst.rows, rv.lst.n, fits, nm, d ? d : "");
+            nm = rv.lst.row ? rv.lst.row(&rv, 0, &d) : "";
+            CHECK(!strcmp(nm, "-"), "picker: its first row the empty stage ('%s')", nm);
+        }
         hr_up(stage_btn[ST_VOICE]), hr_run(5);
         CHECK(e->file == next && pending == -2, "letting go: %d loaded, %d wanted", e->file, next);
         with(B_TRACKS, B_NO), hr_run(5);

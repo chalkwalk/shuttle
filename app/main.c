@@ -3972,6 +3972,13 @@ static void panic(void)
 }
 
 /* TYPE: the next module of the stage's kind, or none; shown, loaded on OK. */
+/* File i can go in slot st: its kind; the MIDI FX slot MIDI effects only, the others none of those */
+static int file_fits(int st, int i)
+{
+    return files[i].kind == slot_kind[st] && (is_mfx((unsigned)st) ? files[i].flags & MOD_F_MFX
+                                              : !(files[i].flags & MOD_F_MFX_ONLY));
+}
+
 static void browse(int dir)
 {
     int st = stage_slot(ui.focus);
@@ -3985,9 +3992,7 @@ static void browse(int dir)
             i = nfiles - 1;
         if (i >= (int)nfiles)
             i = -1;
-        if (i == -1 || (files[i].kind == slot_kind[st]  /* the MIDI FX slot: MIDI effects only */
-                        && (is_mfx((unsigned)st) ? files[i].flags & MOD_F_MFX
-                                        : !(files[i].flags & MOD_F_MFX_ONLY))))
+        if (i == -1 || file_fits(st, i))
             break;
     }
     pending = i == slots[st].file ? -2 : i;

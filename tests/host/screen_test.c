@@ -716,6 +716,33 @@ int main(int argc, char **argv)
         sc_list_reset();
     }
 
+    {                                       /* the picker as a list (6.3, the owner's Q3): five rows at
+                                             * y 54-128, the lit module's description under them in up
+                                             * to five whole lines at y 134-208; the licence its row's detail */
+        struct shuttle_view pv = v;
+        unsigned k, y;
+        pv.pending = "row 2", pv.view = VIEW_KEYS, pv.licence = 0;
+        pv.info = "a long description of what this module does, so long that it runs to more than five lines "
+                  "when it is wrapped at the body's width, and then some more words after that, and more, and "
+                  "more again until it is surely cut at five lines of text";
+        memset(&pv.lst, 0, sizeof pv.lst);
+        pv.lst.n = 30, pv.lst.lit = 2, pv.lst.rows = 5, pv.lst.row = lt_row;
+        screen_reset(), sc_list_reset();
+        for (k = 0; screen_draw(&pv) && k < 400; k++)
+            ;
+        CHECK(lt_count(6, 230, SC_LIST_Y + 30, SC_LIST_Y + 45, S_CELL) > 1500, "picker: the lit row on the chip");
+        CHECK(lt_count(16, 230, SC_LIST_Y + 60, SC_LIST_Y + 75, S_DIM) > 10, "picker: its fifth row");
+        CHECK(lt_count(6, 230, SC_LIST_Y + 75, 134, S_DIM) + lt_count(6, 230, SC_LIST_Y + 75, 134, S_TEXT) == 0,
+              "picker: ink between the rows and the description");
+        for (y = 0; y < 5; y++)
+            CHECK(lt_count(6, 234, 134 + 15 * y, 149 + 15 * y, S_TEXT) > 10, "picker: description line %u", y + 1);
+        CHECK(lt_count(0, W, 209, SC_MSG_Y, S_TEXT) == 0, "picker: the description runs past five lines");
+        k = lt_ink_right(SC_LIST_Y + 15, SC_LIST_Y + 30);
+        CHECK(k >= 222 && k <= 229, "picker: the licence right-justified (x %u)", k);
+        flush_all(), ppm(dir, "picker");
+        sc_list_reset();
+    }
+
     {                                       /* the lanes view (MIX's lanes line, app/lanes.h): a curve a
                                              * lane, the one picked amber; the playhead a mark under
                                              * them that moves, and leaves the screen as a fresh one */
@@ -1234,13 +1261,15 @@ int main(int argc, char **argv)
     flush_all();
     CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "MIDI FX");
     ppm(dir, "mfx");
-    {                                       /* the picker's row: the module, its licence at the right */
+    {                                       /* the picker's row: the module, its licence at the right
+                                             * (each row's own since 6.3: the list's detail) */
         unsigned lic = 0, k;
-        v.licence = "MIT";
+        v.lst.n = 1, v.lst.lit = 0, v.lst.rows = 5, v.lst.row = lt_row, sc_list_reset();
         sc_sig[2][0] = 0;
         screen_draw_all(&v);
         for (k = 0; k < 40 * 15; k++)
-            lic += fb[(112 - SC_UP + k / 40) * W + W - 40 + k % 40] == S_DIM;
+            lic += fb[(SC_LIST_Y + k / 40) * W + W - 46 + k % 40] == S_TEXT;
+        memset(&v.lst, 0, sizeof v.lst);
         CHECK(lic > 5, "the picker shows no licence at its row's right (%u)", lic);
         v.licence = 0;
     }

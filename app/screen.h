@@ -1020,6 +1020,8 @@ static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
 
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
 static void sc_list_redraw(void);
+#define SC_PICK_Y       134                 /* the picker: what the lit module does, under its five rows */
+#define SC_PICK_LINES   5                   /* (to y 208, above the hint line) */
 static int sc_body(const struct shuttle_view *v)
 {
     char s[40];
@@ -1031,13 +1033,13 @@ static int sc_body(const struct shuttle_view *v)
     if (sc_sig[5][0]) {
         if (!wrap_line)
             return 0;
-        if (!v->pending || !v->info || !v->info[wrap_at] || wrap_line > 5) {
+        if (!v->pending || !v->info || !v->info[wrap_at] || wrap_line > SC_PICK_LINES) {
             wrap_line = 0;
             return 0;
         }
         if (!sc_more(SC_BODY_STRIP))
             return 0;
-        wrap_at = (unsigned)(sc_wrap_line(6, 112 - SC_UP + 18 * (int)wrap_line, W - 12, v->info + wrap_at, S_TEXT)
+        wrap_at = (unsigned)(sc_wrap_line(6, SC_PICK_Y + 15 * ((int)wrap_line - 1), W - 12, v->info + wrap_at, S_TEXT)
                              - v->info);
         wrap_line++;
         return 1;
@@ -1058,16 +1060,12 @@ static int sc_body(const struct shuttle_view *v)
     sc_list_redraw();                       /* the list's rows: drawn again on the cleared body */
     sc_sig[3][0] = sc_sig[4][0] = 0;        /* the keys and OUT may have drawn between the strips */
     sc_sig[SC_SIDE_M][0] = sc_sig[SC_SIDE_C][0] = 0;   /* the side strips: cleared with it */
-    if (v->pending) {                       /* choosing: the module, its licence at the right, then
-                                             * what it does (the licence is the picker's, screen v2) */
-        snprintf(s, sizeof s, "%.20s", v->pending);
-        fb_text(6, 112 - SC_UP, s, v->pending_shelf ? S_DIM : SR(R_CHOOSE), FB_CLEAR, 1);
-        if (v->licence)
-            fb_text(W - 6 - fb_text_width(v->licence, 1), 112 - SC_UP, v->licence, S_DIM, FB_CLEAR, 1);
+    if (v->pending) {                       /* choosing: the modules a list (sc_list, five rows, each
+                                             * its licence), what the lit one does under it (6.3) */
         if (v->info)
             wrap_line = 1, wrap_at = 0;     /* (from the next call) */
         else
-            fb_text(6, 130 - SC_UP, "SELECT: choose a module", S_MUTED, FB_CLEAR, 1);
+            fb_text(6, SC_PICK_Y, "SELECT: choose a module", S_MUTED, FB_CLEAR, 1);
     } else switch (v->view) {
     case VIEW_EMPTY:
         if (v->mod_name && !strcmp(v->mod_name, "+ add")) {    /* MIDI FX's page after its effects:
