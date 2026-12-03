@@ -5778,7 +5778,7 @@ int main(int argc, char **argv)
                         && (!files[k].shelf || (int)k == e->file);
             if (rv.lst.row)
                 nm = rv.lst.row(&rv, rv.lst.lit, &d);
-            CHECK(rv.lst.rows == 5 && rv.lst.n == fits + 1 && !strcmp(nm, files[next].title)
+            CHECK(rv.lst.rows >= 5 && rv.lst.n == fits + 1 && !strcmp(nm, files[next].title)
                   && (!files[next].desc || (d && !strcmp(d, files[next].desc->licence))),
                   "picker: %u rows of %u (%u voices), lit '%s' '%s'", rv.lst.rows, rv.lst.n, fits, nm, d ? d : "");
             nm = rv.lst.row ? rv.lst.row(&rv, 0, &d) : "";
@@ -5787,7 +5787,26 @@ int main(int argc, char **argv)
                 nm = rv.lst.row(&rv, k, &d);
             CHECK(!strcmp(nm, "aux") && d && !strcmp(d, "MIT"), "picker: a built-in's licence too ('%s' '%s')",
                   nm, d ? d : "");
-            CHECK(rv.lst.gap == 5, "picker: the description's room under the lit one (%u)", rv.lst.gap);
+            {                               /* the picker setting's eight shapes (the owner, 2026-12-03, to
+                                             * compare): bit 0 centred (the room the description takes),
+                                             * bit 1 the chip over the description */
+                float keep = mix[X_PICKER];
+                unsigned st, dn = sc_wrap_n(files[next].info, W - 12, SC_PICK_LINES);
+                CHECK(files[next].info && dn > 0, "picker: %s says nothing", files[next].title);
+                for (st = 0; st < 8; st++) {    /* (the shapes themselves: the screen test's) */
+                    struct shuttle_view sv;
+                    struct sc_list want;
+                    mix[X_PICKER] = (float)st, pick_back = 0;
+                    memset(&sv, 0, sizeof sv), sv.pending = files[next].title, sv.info = files[next].info;
+                    picker_list(&sv);
+                    memset(&want, 0, sizeof want), sc_pick_shape(&want, files[next].info, st, 0);
+                    CHECK(sv.lst.mid && sv.lst.rows == want.rows && sv.lst.above == want.above && sv.lst.gap == want.gap
+                          && sv.lst.chip_n == want.chip_n && (st & 3 ? sv.lst.gap == dn : 1),
+                          "picker %s: %u rows, %u above, %u room, chip over %u (%u lines)",
+                          mix_label(X_PICKER, (float)st), sv.lst.rows, sv.lst.above, sv.lst.gap, sv.lst.chip_n, dn);
+                }
+                mix[X_PICKER] = keep;
+            }
             {                               /* the shelf left out (the owner, 2026-12-03); the one loaded
                                              * (polysaw, shelved) kept, muted */
                 unsigned sh = 0, mu = 0, at = 0;
@@ -5859,6 +5878,7 @@ int main(int argc, char **argv)
         hr_press(B_NO), hr_up(stage_btn[ST_VOICE]), hr_run(5);
         e->file = find_file("polysaw", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(300);  /* shelved */
         hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, -1), hr_run(40);
+        CHECK(pick_back, "picker: a turn back not kept (the follows shape)");
         memset(&rv, 0, sizeof rv), rv.pending = "x", picker_list(&rv);
         for (k = 1, n = 0, at0 = 0; k < rv.lst.n; k++)
             if (rv.lst.muted(&rv, k))

@@ -729,11 +729,11 @@ int main(int argc, char **argv)
                   "when it is wrapped at the body's width, and then some more words after that, and more, and "
                   "more again until it is surely cut at five lines of text";
         memset(&pv.lst, 0, sizeof pv.lst);
-        pv.lst.n = 30, pv.lst.lit = 0, pv.lst.rows = 5, pv.lst.gap = 5, pv.lst.row = lt_row;
+        pv.lst.n = 30, pv.lst.lit = 0, pv.lst.rows = 5, pv.lst.gap = 5, pv.lst.mid = 1, pv.lst.above = 2, pv.lst.row = lt_row;
         screen_reset(), sc_list_reset();
         for (k = 0; screen_draw(&pv) && k < 400; k++)
             ;
-        CHECK(SC_PICK_Y == yd, "picker: the description from y %d", SC_PICK_Y);
+        CHECK(sc_pick_y(&pv) == yd, "picker: the description from y %d", sc_pick_y(&pv));
         CHECK(lt_count(6, 230, yl, yl + 15, S_CELL) > 1500, "picker: the lit row on the chip, third");
         CHECK(lt_count(0, W, SC_LIST_Y, yl, S_CELL) + lt_count(0, W, yd, SC_FOOT_HINT, S_CELL) == 0, "picker: one chip");
         for (y = 0; y < 5; y++)
@@ -767,6 +767,70 @@ int main(int argc, char **argv)
             CHECK(lt_count(16, 230, yb, yb + 15, S_MUTED) > 10 && lt_count(16, 230, yb, yb + 15, S_DIM) == 0
                   && lt_count(16, 230, yb + 15, yb + 30, S_DIM) > 10, "picker: a muted row");
             pv.lst.muted = 0;
+        }
+        sc_list_reset();
+    }
+    {                                       /* the picker's shapes (the owner, 2026-12-03, to compare):
+                                             * centred, the lit row and its description in the middle
+                                             * (biased up), the rows round them; the chip over the
+                                             * description too */
+        static const char *const txt[2] = {
+            "four lines of words: what this module does, said at some length so that it wraps to four "
+            "lines in the body, no more",
+            "two lines: a short word on what this one does" };
+        struct shuttle_view pv = v;
+        unsigned t, k, d, y;
+        for (t = 0; t < 2; t++) {
+            const char *p = txt[t];
+            for (k = 0; *p && k < 9; k++)
+                p = sc_wrap_line(6, SC_BODY_Y, W - 12, p, S_TEXT);
+            d = sc_wrap_n(txt[t], W - 12, SC_PICK_LINES);
+            CHECK(d == k && d == (t ? 2u : 4u), "picker: '%.12s' %u lines counted, %u drawn", txt[t], d, k);
+        }
+        pv.pending = "row 0", pv.view = VIEW_KEYS, pv.licence = 0, pv.info = txt[0];
+        memset(&pv.lst, 0, sizeof pv.lst);
+        pv.lst.n = 30, pv.lst.lit = 0, pv.lst.row = lt_row;
+        sc_pick_shape(&pv.lst, txt[0], 1, 0);   /* centred */
+        CHECK(pv.lst.rows == 6 && pv.lst.gap == 4 && pv.lst.above == 2 && !pv.lst.chip_n, "picker centred, 4 lines: its shape");
+        screen_reset(), sc_list_reset();
+        for (k = 0; screen_draw(&pv) && k < 400; k++)
+            ;
+        CHECK(lt_count(6, 230, 84, 99, S_CELL) > 1500, "picker centred, 4 lines: the lit row third");
+        for (y = 99; y < 159; y += 15)
+            CHECK(lt_count(6, 230, (int)y, (int)y + 15, S_TEXT) > 10, "picker centred: description at y %u", y);
+        for (y = 159; y < 204; y += 15)
+            CHECK(lt_count(16, 230, (int)y, (int)y + 15, S_DIM) > 10, "picker centred: a row at y %u", y);
+        CHECK(lt_count(0, W, 99, 159, S_CELL) == 0, "picker centred: the chip over the description unasked");
+        flush_all(), ppm(dir, "picker-centred");
+        pv.info = txt[1], sc_pick_shape(&pv.lst, txt[1], 5, 0);     /* centred, boxed */
+        CHECK(pv.lst.rows == 8 && pv.lst.gap == 2 && pv.lst.above == 3 && pv.lst.chip_n == 2, "picker centred boxed, 2 lines: its shape");
+        screen_reset(), sc_list_reset();
+        for (k = 0; screen_draw(&pv) && k < 400; k++)
+            ;
+        CHECK(lt_count(6, 230, 99, 114, S_CELL) > 1500 && lt_count(16, 230, 54, 99, S_DIM) > 30,
+              "picker centred, 2 lines: the lit row fourth, three above");
+        CHECK(lt_count(6, 230, 114, 144, S_CELL) > 2 * 1500 && lt_count(6, 230, 114, 144, S_TEXT) > 20,
+              "picker: the chip over the description, its words on it");
+        CHECK(lt_count(0, W, 144, 204, S_CELL) == 0 && lt_count(16, 230, 189, 204, S_DIM) > 10,
+              "picker centred: four rows after it, no chip");
+        flush_all(), ppm(dir, "picker-centred-chip");
+        {                                   /* the other shapes: rows above and the room, by lines */
+            static const struct { unsigned style, back, d; uint8_t rows, above, gap, chip; } sh[] = {
+                { 0, 0, 2, 5, 2, 5, 0 }, { 4, 0, 2, 5, 2, 5, 2 },   /* fixed: the gap; boxed */
+                { 1, 0, 1, 9, 4, 1, 0 }, { 1, 0, 5, 5, 2, 5, 0 },   /* centred: the odd row below */
+                { 2, 0, 2, 8, 2, 2, 0 }, { 2, 1, 4, 6, 2, 4, 0 },   /* anchored: two above, either way */
+                { 3, 0, 2, 8, 2, 2, 0 }, { 3, 1, 2, 8, 4, 2, 0 }, { 7, 1, 4, 6, 4, 4, 4 },  /* follows */
+            };
+            for (k = 0; k < sizeof sh / sizeof sh[0]; k++) {
+                struct sc_list l;
+                memset(&l, 0, sizeof l);
+                sc_pick_shape(&l, sh[k].d == 4 ? txt[0] : sh[k].d == 2 ? txt[1] : sh[k].d == 1 ? "one line" :
+                              "five lines and more: this one says a great deal about itself, far more than will "
+                              "fit, so that it is cut at five lines on the screen, and more and more besides", sh[k].style, (int)sh[k].back);
+                CHECK(l.mid && l.rows == sh[k].rows && l.above == sh[k].above && l.gap == sh[k].gap && l.chip_n == sh[k].chip,
+                      "picker shape %u%s, %u lines: %u rows, %u above, room %u, chip %u", sh[k].style, sh[k].back ? " back" : "",
+                      sh[k].d, l.rows, l.above, l.gap, l.chip_n);
+            }
         }
         sc_list_reset();
     }

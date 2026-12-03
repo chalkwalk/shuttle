@@ -241,6 +241,12 @@ struct shuttle_view;
 /* One list (screen v2 stage 6, the owner's answers to the audit's Q1-Q5): rows at SC_LIST_DY from
  * SC_LIST_Y, the lit one on a chip, a detail right-justified to x 229, a thumb at x 231-232
  * always there. A view fills it; sc_list draws it a row a call. */
+#define SC_LIST_Y       54
+#define SC_LIST_DY      15
+#define SC_LIST_X       16                  /* the names; the numbers at x 7 */
+#define SC_LIST_R       230                 /* the chip and the details end before it (x 229) */
+#define SC_LIST_T       231                 /* the thumb's track (1 px), the thumb 2 px */
+#define SC_LIST_MAX     10
 struct sc_list {
     unsigned n, lit, rows;                  /* rows: the window (10; the picker's 5) */
     const char *(*row)(const struct shuttle_view *, unsigned i, const char **detail);  /* row i's name, its
@@ -249,8 +255,9 @@ struct sc_list {
     const char *hint;                       /* the hint line's (stage 6.4) */
     unsigned th_n, th_first;                /* the rows a window the view chose of a longer list (the
                                              * songs'): its length and the window's place, for the thumb */
-    uint8_t gap;                            /* the picker's: the lit row in the middle and this many rows'
-                                             * room under it (the description), round the list's ends */
+    uint8_t mid, above, gap, chip_n;        /* the picker's: the lit row after `above` rows, round the
+                                             * list's ends, gap rows' room under it (the description),
+                                             * the chip over chip_n of them */
     int (*muted)(const struct shuttle_view *, unsigned i);  /* row i in R_MUTED (a shelved module), or 0 */
 };
 struct shuttle_view {
@@ -999,11 +1006,10 @@ static int sc_stage(const struct shuttle_view *v)
 /* The stage's body, under the header sc_stage drew (split so neither takes a block). */
 /* Text in lines of up to w pixels, broken between words; at most `lines` lines. */
 /* One wrapped line; returns the text after it. */
-static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
+static const char *sc_wrap_cut(int w, const char *t, char line[64])  /* t's next line, and after it */
 {
-    char line[64];
     unsigned n = 0, brk = 0;
-    while (t[n] && n < sizeof line - 1) {
+    while (t[n] && n < 63) {
         line[n] = t[n], line[n + 1] = 0;
         if (fb_text_width(line, 1) > w)
             break;
@@ -1014,20 +1020,59 @@ static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
     if (t[n] && brk)
         n = brk;                            /* back to the last space */
     line[n] = 0;
-    fb_text(x, y, line, c, FB_CLEAR, 1);
     t += n;
     while (*t == ' ')
         t++;
     return t;
+}
+static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
+{
+    char line[64];
+    const char *next = sc_wrap_cut(w, t, line);
+    fb_text(x, y, line, c, FB_CLEAR, 1);
+    return next;
+}
+static unsigned sc_wrap_n(const char *t, int w, unsigned most)    /* the lines t wraps to, at most most */
+{
+    char line[64];
+    unsigned n = 0;
+    while (t && *t && n < most) {
+        const char *next = sc_wrap_cut(w, t, line);
+        if (next == t)
+            break;
+        t = next, n++;
+    }
+    return n;
 }
 
 
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
 static void sc_list_redraw(void);
 static char sc_hint_sig[64];                /* the hint line's (sc_hint) */
-#define SC_PICK_Y       99                  /* the picker: what the lit module does, right under it (the
-                                             * owner, 2026-12-03), its two neighbours each side round it */
-#define SC_PICK_LINES   5                   /* (to y 173, the rows after it at 174 and 189) */
+#define SC_PICK_LINES   5                   /* the picker: what the lit module does, right under it (the
+                                             * owner, 2026-12-03), at most five lines */
+/* The picker's shape (the "picker" setting, to compare; the owner, 2026-12-03). Ten rows: the lit
+ * module, its description's d lines, its neighbours round them. Bits 0-1 the layout: 0 fixed (two
+ * above, five lines' room, two below: still, with a gap under a short description); 1 centred
+ * (the rows left split, the odd one below: no gap, the lit row moves with d); 2 anchored (two
+ * above, the rest below: no gap, the lit row still); 3 follows (anchored, but four above after
+ * a turn back: what is coming shown either way, a jump of two rows when the turn reverses).
+ * Bit 2: the lit row's chip over the description. */
+static void sc_pick_shape(struct sc_list *l, const char *info, unsigned style, int back)
+{
+    unsigned d = sc_wrap_n(info, 228, SC_PICK_LINES), lay = style & 3;   /* (228: W - 12) */
+    l->mid = 1;
+    if (!lay)
+        l->rows = 5, l->gap = SC_PICK_LINES, l->above = 2;
+    else
+        l->rows = SC_LIST_MAX - d, l->gap = (uint8_t)d,
+        l->above = (uint8_t)(lay == 1 ? (SC_LIST_MAX - 1 - d) / 2 : lay == 3 && back ? 4 : 2);
+    l->chip_n = style & 4 ? (uint8_t)d : 0;
+}
+static int sc_pick_y(const struct shuttle_view *v)  /* its first line: under the lit row */
+{
+    return SC_LIST_Y + SC_LIST_DY * ((int)v->lst.above + 1);
+}
 static int sc_body(const struct shuttle_view *v)
 {
     char s[40];
@@ -1045,7 +1090,9 @@ static int sc_body(const struct shuttle_view *v)
         }
         if (!sc_more(SC_BODY_STRIP))
             return 0;
-        wrap_at = (unsigned)(sc_wrap_line(6, SC_PICK_Y + 15 * ((int)wrap_line - 1), W - 12, v->info + wrap_at, S_TEXT)
+        if (wrap_line == 1 && v->lst.chip_n)    /* the lit row's chip over the description too */
+            fb_rect(6, sc_pick_y(v), SC_LIST_R - 6, SC_LIST_DY * v->lst.chip_n, S_CELL);
+        wrap_at = (unsigned)(sc_wrap_line(6, sc_pick_y(v) + 15 * ((int)wrap_line - 1), W - 12, v->info + wrap_at, S_TEXT)
                              - v->info);
         wrap_line++;
         return 1;
@@ -2549,13 +2596,7 @@ static int sc_pagerow(const struct shuttle_view *v)
 
 /* The list piece (stage 6.1). The window moves only as far as keeps two rows above and below
  * the lit one, so moving it a line redraws two rows, not the window. */
-#define SC_LIST_Y       54
-#define SC_LIST_DY      15
-#define SC_LIST_X       16                  /* the names; the numbers at x 7 */
-#define SC_LIST_R       230                 /* the chip and the details end before it (x 229) */
-#define SC_LIST_T       231                 /* the thumb's track (1 px), the thumb 2 px */
 #define SC_LIST_COST    11                  /* sc_cost only (sc_sig[11] is free) */
-#define SC_LIST_MAX     10
 static char sc_lrow[SC_LIST_MAX + 1][80];   /* each row's signature, [rows] the thumb's */
 static unsigned sc_lfirst;
 
@@ -2584,8 +2625,8 @@ static void sc_list_reset(void)             /* another list: from its top */
  * in the middle and goes round its ends, when it has rows enough not to show one twice. */
 static int sc_list_at(const struct sc_list *l, unsigned r)
 {
-    if (l->gap && l->rows + l->gap <= SC_LIST_MAX) {
-        int i = (int)l->lit + (int)r - (int)(l->rows / 2);
+    if (l->mid && l->rows + l->gap <= SC_LIST_MAX && l->above < l->rows) {
+        int i = (int)l->lit + (int)r - (int)l->above;
         if (l->n >= l->rows)
             return (i % (int)l->n + (int)l->n) % (int)l->n;
         return i >= 0 && i < (int)l->n ? i : -1;
@@ -2597,7 +2638,8 @@ static int sc_list(const struct shuttle_view *v)
 {
     const struct sc_list *l = &v->lst;
     unsigned rows = l->rows > SC_LIST_MAX ? SC_LIST_MAX : l->rows, r;
-    unsigned gap = l->gap && rows + l->gap <= SC_LIST_MAX ? l->gap : 0;
+    unsigned mid = l->mid && rows + l->gap <= SC_LIST_MAX && l->above < rows, gap = mid ? l->gap : 0,
+             c0 = mid ? l->above : rows;
     int y0 = SC_LIST_Y, h = (int)(rows + gap) * SC_LIST_DY;
     char sig[80];
     static const void *who;                 /* the list shown: another, from its top */
@@ -2606,7 +2648,7 @@ static int sc_list(const struct shuttle_view *v)
         return 0;
     if (who != (const void *)l->row || who_view != v->view)
         who = (const void *)l->row, who_view = v->view, sc_lfirst = 0;
-    sc_lfirst = gap ? (l->lit < rows / 2 ? 0 : l->lit - rows / 2)   /* (the thumb's, for a gap) */
+    sc_lfirst = mid ? (l->lit < c0 ? 0 : l->lit - c0)    /* (the thumb's, for the picker) */
                     : sc_list_first(l->n, l->lit, rows, sc_lfirst);
     for (r = 0; r < rows; r++) {
         int at = sc_list_at(l, r);
@@ -2623,7 +2665,7 @@ static int sc_list(const struct shuttle_view *v)
             return 0;
         snprintf(sc_lrow[r], sizeof sc_lrow[r], "%s", sig);
         {
-            int y = y0 + (int)(r + (gap && r > rows / 2 ? gap : 0)) * SC_LIST_DY, dw = 0, room;
+            int y = y0 + (int)(r + (r > c0 ? gap : 0)) * SC_LIST_DY, dw = 0, room;
             uint16_t c = lit || num ? S_TEXT : mu ? S_MUTED : S_DIM;
             char nm[48];
             fb_rect(6, y, SC_LIST_R - 6, SC_LIST_DY, lit ? S_CELL : S_BG);
