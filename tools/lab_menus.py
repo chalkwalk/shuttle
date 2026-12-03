@@ -17,10 +17,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tests", "unit"))
 
 # name, what it shows (for the audit's table)
 STATES = [
-    ("picker", "the module picker: TYPE turned on VOICE (a module's name, licence, what it does)"),
-    ("songs", "the song list: the set's SONG, first page"),
-    ("set-song-2", "the set's SONG, its second page (a set page as a list of page names)"),
-    ("set-mix", "the set's MIX: its list (six lines, encoders 1-4 numbered)"),
+    ("picker", "the module picker: SELECT turned on an empty VOICE (the modules, the lit one's licence, what it does)"),
+    ("songs", "the set's SONG pressed again: its pages as a list of names"),
+    ("set-song-2", "the set's SONG, page 1: the song list"),
+    ("set-mix", "the set's MIX: its list (encoders 1-4's lines numbered)"),
     ("master", "the set's INSERT: the master's page"),
     ("track-mix", "a track's MIX page (the four levels)"),
     ("source", "a sampler's SOURCE page: its lines (name and value)"),

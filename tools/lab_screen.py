@@ -4,7 +4,7 @@
 a few named states, take a screenshot of each, and optionally build a blind round of them against
 an earlier capture's (blindweb's make_round.py), so the owner judges each stage from the panel.
 
-  tools/lab_screen.py OUT [--against PREV] [--round NAME] [--host]
+  tools/lab_screen.py OUT [--against PREV] [--round NAME] [--host] [--states menus --no-capture]
 
 --host draws the same states on the computer instead (tools/hostrack/screen_shots.c: app/main.c
 and app/screen.h as on the unit, a demo song with material), for when the unit is away; the
@@ -119,14 +119,14 @@ def capture_host(out):
             os.remove(ppm)
 
 
-def make_round(prev, out, name, only=None, host=False):
+def make_round(prev, out, name, only=None, host=False, states=None):
     where = "drawn on the computer (the screen code's pixels, not the panel's look)" if host else "captured on the unit"
     spec = dict(title="Shuttle screen v2: " + name,
                 brief="The panel as it is now (" + os.path.basename(out) + ") against before (" +
                       os.path.basename(prev) + "), " + where + ". Say which you would rather "
                       "have, and note anything that reads badly.",
                 columns=["rather have", "note"], pairs=[])
-    for st, what in STATES:
+    for st, what in states or STATES:
         if only and st not in only:
             continue
         a, b = os.path.join(prev, st + ".png"), os.path.join(out, st + ".png")
@@ -148,6 +148,8 @@ def main():
     ap.add_argument("--no-capture", action="store_true", help="only build the round")
     ap.add_argument("--only", help="the states to put in the round, comma separated")
     ap.add_argument("--host", action="store_true", help="draw on the computer, not the unit")
+    ap.add_argument("--states", choices=["screen", "menus"], default="screen",
+                    help="the round's states: this tool's, or tools/lab_menus.py's (with --no-capture)")
     a = ap.parse_args()
     out = folder(a.out)
     if a.host:
@@ -155,7 +157,11 @@ def main():
     elif not a.no_capture:
         capture(out)
     if a.against and a.round:
-        make_round(folder(a.against), out, a.round, a.only.split(",") if a.only else None, a.host)
+        states = None
+        if a.states == "menus":
+            import lab_menus
+            states = lab_menus.STATES
+        make_round(folder(a.against), out, a.round, a.only.split(",") if a.only else None, a.host, states)
 
 
 if __name__ == "__main__":

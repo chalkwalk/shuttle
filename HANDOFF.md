@@ -72,10 +72,12 @@ Stages 1-5 done and accepted by the owner's blind rounds (stage 5: 11/11). **Ins
   a held stage + SELECT chooses its module and letting go loads it (NO first: nothing; OK: load and
   go on; BACK undoes). docs/design/2026-12-02-select-design.md and -select-plan.md; checked by hand
   on the unit. The loaded stage's hint (`hold VOICE + SELECT: another module`) waits for stage 6.4.
-- Stage 6 (the host's menus made uniform): **audited, answered (Q1-Q5 in
-  docs/design/2026-12-02-screen-v2-menus-audit.md), plan adjusted, not started**:
-  docs/design/2026-12-02-screen-v2-stage6-plan.md (its "TYPE" is SELECT now). Stage 7 (the
-  documents) after it.
+- Stage 6 (the host's menus made uniform): **6.1-6.4 done 2026-12-03, round `screen-v2-stage6`
+  up, waiting for the owner's verdict; not installed** (RAM-run only). One list piece (`sc_list`:
+  ten rows, a chip, details right-justified, a thumb always), the four lists and the picker on it
+  (five rows, the description under), one hint line (`sc_hint`). Rulings in the plan's ledger
+  (.superpowers/sdd/2026-12-02-screen-v2-stage6-plan/progress.md). On acceptance: install, then
+  stage 7 (the documents).
 - Captures: `tools/lab_screen.py` (the stage states, `--host` on the computer) and
   `tools/lab_menus.py` (each kind of menu), into /home/programming/shuttle-blind/.
 
