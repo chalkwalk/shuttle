@@ -5763,12 +5763,17 @@ int main(int argc, char **argv)
         hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1);
         next = pending;
         CHECK(next >= 0 && e->file == was, "VOICE held + SELECT: pending %d", next);
+        CHECK(strstr(status, "let go") != NULL, "VOICE held + SELECT: the prompt says let go (%s)", status);
         hr_up(stage_btn[ST_VOICE]), hr_run(5);
         CHECK(e->file == next && pending == -2, "letting go: %d loaded, %d wanted", e->file, next);
         with(B_TRACKS, B_NO), hr_run(5);
         CHECK(e->file == was, "BACK after the hold's load: %d", e->file);
         hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_turn(ENC_TYPE, -1), hr_up(stage_btn[ST_VOICE]);
         CHECK(e->file == was, "back to the loaded one: %d loaded", e->file);
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_press(B_NO), hr_run(5);
+        CHECK(pending == -2 && !strcmp(status, "not loaded"), "NO while held: %d, '%s'", pending, status);
+        hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        CHECK(e->file == was && !strcmp(status, "not loaded"), "let go after NO: %d, '%s'", e->file, status);
         hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_press(B_OK), hr_run(5);
         CHECK(e->file == next, "OK while held: %d", e->file);
         hr_turn(ENC_TYPE, 1);

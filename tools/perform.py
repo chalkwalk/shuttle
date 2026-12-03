@@ -201,19 +201,23 @@ class Player(lab_tracks.Unit):
         time.sleep(0.15)
 
     def load(self, s, name):
-        """focus a stage, TYPE to the module, OK."""
+        """focus a stage, hold it and turn SELECT (the lab's "TYPE") to the module, let go: it
+        loads (D34; on an empty stage too). Not found: NO, then let go, so nothing loads."""
         self.stage(s)
         row = {"SOURCE": 1, "MFX": 2, "VOICE": 3, "INSERT": 4, "SEND": 6}[s]
+        btn = SET_STAGE["SEND A"] if s == "SEND" else STAGE[s]
+        self.down(btn)
         for d, most in (1, 24), (-1, 48):
             for _ in range(most):
                 self.turn("TYPE", d)
                 time.sleep(SLOW)
                 words = self.rows().get(row, "").split()
                 if name in words and "capture" not in words:    # (not "capture > seq": what was played)
-                    self.tap("OK")
+                    self.up(btn)
                     time.sleep(0.3)
                     return
-        raise SystemExit("no %s in %s's TYPE list" % (name, s))
+        self.tap("NO"), self.up(btn)
+        raise SystemExit("no %s in %s's SELECT list" % (name, s))
 
     def in_list(self, name, seen=None):
         """on a MIX's list page (PLAN 4.3) its lines are reached by TYPE, the one under encoder 1

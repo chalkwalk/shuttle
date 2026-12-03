@@ -211,7 +211,15 @@ static void list_keys_now(void)             /* (the page with the rows: not "fee
 {
     ui.list_keys = set_focus && set_stage == 0 && set_paged && set_page == 0;
 }
-static int hold_pick = -1;                  /* the stage whose module list a hold opened (a stage held +
+static int hold_pick = -1;
+static int hold_no;                         /* NO pressed while a stage was held: its release says nothing more */
+
+/* While a stage is held for SELECT, letting go is what loads: the prompt says so (D34). */
+static void hold_prompt(void) {
+    if (pending > -2)
+        snprintf(status, sizeof status, pending >= 0 && files[pending].shelf ? "on the shelf: let go loads it"
+                 : "let go: load  NO: keep");
+}                  /* the stage whose module list a hold opened (a stage held +
                                              * SELECT, D34), -1 none: its OK loads, its release loads */
 
 /* SELECT pages this stage (D34): it has its module (MFX: an effect at all; MIX: always) */
@@ -944,7 +952,7 @@ static void act(const struct ui_action *a)
             if (a->stage != set_stage)
                 set_stage_go(a->stage);
             if (a->stage == 1 || a->stage == 2)     /* a send: its module */
-                hold_pick = (int)a->stage, browse(a->delta);
+                hold_pick = (int)a->stage, browse(a->delta), hold_prompt();
             else                                    /* SONG, INSERT, MIX: no module, its pages */
                 set_page_step(set_stage, a->delta, 0);
             break;
@@ -953,7 +961,7 @@ static void act(const struct ui_action *a)
             if (ui.focus != a->stage)       /* the stage held is the one chosen for (and shown) */
                 ui.focus = a->stage, pending = -2;
             hold_pick = (int)a->stage;
-            browse(a->delta);
+            browse(a->delta), hold_prompt();
             break;
         }
         last = stage_last_page(a->stage);   /* MIX: no module; its pages, as D25 had (the peek) */
@@ -1509,6 +1517,10 @@ static void act(const struct ui_action *a)
     }
     case UI_NO: {                           /* NO tapped: call off all that waits or is asked; a */
         int wiped = rec_wiping != 0;        /* wipe its press began: what it wiped comes back (D22) */
+        if (hold_no) {                      /* its press called off a held stage's choice: said */
+            hold_no = 0;
+            break;
+        }
         if (chop_no())                      /* the chop, or a source playing to tap its tempo */
             break;
         if (!wiped && moves_no())           /* the lanes line: the lane picked goes (BACK has it) */
@@ -1531,8 +1543,12 @@ static void act(const struct ui_action *a)
     case UI_WIPE:                           /* NO down while recording (or armed): what passes is wiped, till let go */
         if (a->delta > 0 && hold_pick >= 0) {   /* NO while a stage is held for SELECT: nothing chosen,
                                              * letting go loads nothing; no wipe (D34) */
-            hold_pick = -1, pending = -2;
+            hold_pick = -1, pending = -2, hold_no = 1;
             snprintf(status, sizeof status, "not loaded");
+            break;
+        }
+        if (a->delta <= 0 && hold_no) {     /* NO let go after it called off a hold's choice */
+            hold_no = 0;
             break;
         }
         if (a->delta > 0) {
