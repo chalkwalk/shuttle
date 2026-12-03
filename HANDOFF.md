@@ -59,6 +59,21 @@ SHUTTLE.APP from 60eeb37, SEQ.MOD, SEQ2.MOD. In the order they were done:
   line, not saved); NO + REC no longer clears (hold NO through a dub instead); a first take left
   running counts its last bar down in amber and stops at the most. ac876db, f906ba8, 60eeb37.
 
+## Screen v2 (2026-12-02, same branch; the plans in docs/design/2026-12-02-screen-v2-*)
+
+Stages 1-5 done and accepted by the owner's blind rounds (stage 5: 11/11). **Installed on the unit**
+(2026-12-02 evening): SHUTTLE.APP from 729cff8, every module rebuilt at ABI 2.3, GM.FNT.
+- Stage 5: module ABI 2.3 (`page_view`, `view`, `draw`): the kinds the host draws (STEPS, RINGS,
+  LANES, ENV, WAVE, METER, TEXT) and seq2's roll on its own canvas; no picture chosen by a module's
+  name; the side strips (master level left, CPU right). The canvas budget measured on the unit:
+  seq2's roll 0.16 ms a band, SC_CANVAS_PX kept.
+- Stage 6 (the host's menus made uniform): **audited, not started.** The owner answers Q1-Q5 in
+  docs/design/2026-12-02-screen-v2-menus-audit.md (blindweb browse sets `shuttle-screen-v2-menus`
+  and `shuttle-screen-v2-stage6-docs`); then docs/design/2026-12-02-screen-v2-stage6-plan.md,
+  adjusted to the answers, once approved. Stage 7 (the documents) after it.
+- Captures: `tools/lab_screen.py` (the stage states, `--host` on the computer) and
+  `tools/lab_menus.py` (each kind of menu), into /home/programming/shuttle-blind/.
+
 ## The owner's findings at the unit (2026-11-30), in work
 
 Done on branch feedback-2026-11-30 (host tests ALL PASS; not yet installed): the drone the governor
