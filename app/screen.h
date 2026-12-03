@@ -21,35 +21,64 @@
 /* Two palettes: the song playing's, and the background song's view (the second deck: TRACKS +
  * PLAY), plum where the other is slate, so the view can't be taken for the song heard */
 static unsigned sc_pal;                     /* 1: the background view's, as last drawn */
-#define SC_BG_BG        SC(22, 8, 30)
-#define SC_BG_BAR       SC(74, 34, 98)
-#define SC_BG_CELL      SC(52, 22, 70)
-#define SC_BG_LINE      SC(110, 62, 138)
-#define SC_BG_OK        SC(92, 40, 120)
-#define S_BG            (sc_pal ? SC_BG_BG : SC(0, 0, 0))
-#define S_BAR           (sc_pal ? SC_BG_BAR : SC(27, 33, 48))
-#define S_CELL          (sc_pal ? SC_BG_CELL : SC(18, 23, 34))
-#define S_LINE          (sc_pal ? SC_BG_LINE : SC(42, 50, 68))
-#define S_DIM           SC(58, 67, 88)
-#define S_MUTED         SC(126, 138, 163)
-#define S_TEXT          SC(233, 237, 243)
-#define S_AMBER         SC(243, 195, 74)
-#define S_CYAN          SC(99, 208, 230)
-#define S_RED           SC(255, 59, 48)
-#define S_GREEN         SC(76, 217, 100)
-#define S_BLUE          SC(64, 128, 255)
-#define S_HALF          SC(160, 110, 245)   /* half select (white keys in the scale): its own colour */
-#define S_HALF_DIM      SC(72, 52, 124)
-/* The title bar, by the load (the owner, 2026-11-30): green all fits; yellow the estimate over
- * (every track at its limit) but what runs is fine; orangey yellow what runs at 65 %; reddy
- * orange at 85 %; red for a second when something was dropped (a late block, or the governor
- * cut a voice). The text on them white. The first dark ones read green (the yellow) and brown on
- * the panel (the owner, 2026-11-30): the warm ones brighter, the red well over the green. */
-#define S_BAR_OK        (sc_pal ? SC_BG_OK : SC(18, 72, 42))
-#define S_BAR_EST       SC(176, 132, 0)
-#define S_BAR_NEAR      SC(214, 110, 0)
-#define S_BAR_HIGH      SC(222, 64, 16)
-#define S_BAR_OVER      SC(200, 16, 16)
+/* Colours by function (screen v2, stage 4): each a role, the two palettes two themes of them, so a
+ * colour is changed in one place and a third theme is a row. The S_ names are the roles' (most
+ * read as their colour; their functions are the roles'). Stage 5's canvas draws in roles only. */
+enum sc_role {
+    R_BG, R_PANEL, R_CELL, R_LINE,          /* the ground, the bars, a cell, a lit cell or frame */
+    R_TEXT, R_DIM, R_MUTED,                 /* words; empty or off; labels */
+    R_EDIT,                                 /* what is edited, levels (amber) */
+    R_PLAY,                                 /* playing, fine, a state on (green) */
+    R_SCENE,                                /* scenes, the latch, choosing (cyan) */
+    R_MUTE,                                 /* muted, replace, a loss (red) */
+    R_DUB,                                  /* REC dubbing (blue) */
+    R_HALF, R_HALF_DIM,                     /* half select (violet) */
+    R_LOAD_OK, R_LOAD_EST, R_LOAD_NEAR, R_LOAD_HIGH, R_LOAD_OVER,   /* the top bar by the load */
+    R_LATCH, R_REPLACE, R_WARN, R_LOAD_FILL,    /* (as cyan, red, amber, green: their own, to change) */
+    R_ROLES
+};
+static uint16_t sc_theme[2][R_ROLES] = {
+    {   /* 0: the song playing's (slate) */
+        SC(0, 0, 0), SC(27, 33, 48), SC(18, 23, 34), SC(42, 50, 68),
+        SC(233, 237, 243), SC(58, 67, 88), SC(126, 138, 163),
+        SC(243, 195, 74), SC(76, 217, 100), SC(99, 208, 230), SC(255, 59, 48), SC(64, 128, 255),
+        SC(160, 110, 245), SC(72, 52, 124),
+        /* the load (the owner, 2026-11-30): green all fits; yellow the estimate over (every track at
+         * its limit) but what runs is fine; orangey yellow what runs at 65 %; reddy orange at 85 %;
+         * red for a second when something was dropped. The warm ones bright, red well over green. */
+        SC(18, 72, 42), SC(176, 132, 0), SC(214, 110, 0), SC(222, 64, 16), SC(200, 16, 16),
+        SC(99, 208, 230), SC(255, 59, 48), SC(243, 195, 74), SC(76, 217, 100),
+    },
+    {   /* 1: the background song's view (the second deck: TRACKS + PLAY), plum where the other is
+         * slate, so the view can't be taken for the song heard */
+        SC(22, 8, 30), SC(74, 34, 98), SC(52, 22, 70), SC(110, 62, 138),
+        SC(233, 237, 243), SC(58, 67, 88), SC(126, 138, 163),
+        SC(243, 195, 74), SC(76, 217, 100), SC(99, 208, 230), SC(255, 59, 48), SC(64, 128, 255),
+        SC(160, 110, 245), SC(72, 52, 124),
+        SC(92, 40, 120), SC(176, 132, 0), SC(214, 110, 0), SC(222, 64, 16), SC(200, 16, 16),
+        SC(99, 208, 230), SC(255, 59, 48), SC(243, 195, 74), SC(76, 217, 100),
+    },
+};
+#define SR(role)        (sc_theme[sc_pal][role])
+#define S_BG            SR(R_BG)
+#define S_BAR           SR(R_PANEL)
+#define S_CELL          SR(R_CELL)
+#define S_LINE          SR(R_LINE)
+#define S_DIM           SR(R_DIM)
+#define S_MUTED         SR(R_MUTED)
+#define S_TEXT          SR(R_TEXT)
+#define S_AMBER         SR(R_EDIT)
+#define S_CYAN          SR(R_SCENE)
+#define S_RED           SR(R_MUTE)
+#define S_GREEN         SR(R_PLAY)
+#define S_BLUE          SR(R_DUB)
+#define S_HALF          SR(R_HALF)          /* half select (white keys in the scale): its own colour */
+#define S_HALF_DIM      SR(R_HALF_DIM)
+#define S_BAR_OK        SR(R_LOAD_OK)
+#define S_BAR_EST       SR(R_LOAD_EST)
+#define S_BAR_NEAR      SR(R_LOAD_NEAR)
+#define S_BAR_HIGH      SR(R_LOAD_HIGH)
+#define S_BAR_OVER      SR(R_LOAD_OVER)
 
 enum { VIEW_EMPTY, VIEW_EUCLID, VIEW_KEYS, VIEW_FX, VIEW_MIX, VIEW_SEQ, VIEW_SETUP, VIEW_GRID, VIEW_MASTER, VIEW_LIST, VIEW_SOURCE,
        VIEW_LANES, VIEW_SONGS, VIEW_MOVES, VIEW_ROLL };

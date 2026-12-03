@@ -739,6 +739,22 @@ static void peek_check(void)
     ui.focus = peek_focus;
 }
 
+/* A record state alone on the status line ("T1 DUBBING | REC: end", "T2 REC off"): the band leaves
+ * it out, as the strip, the chain and REC's circle show it (screen v2). A prompt stays: what a
+ * press does now (OK: now, PLAY or a key starts) or what happens unasked (ends with the bar). The
+ * text stays in status for the lab's rows and the tests. */
+static int msg_redundant(const char *m)
+{
+    const char *p = m;
+    if (p[0] != 'T' || p[1] < '1' || p[1] > '5' || p[2] != ' ')
+        return 0;
+    p += 3;
+    if (!strcmp(p, "REC off"))
+        return 1;
+    if (strncmp(p, "DUBBING | REC: ", 15) && strncmp(p, "RECORDING | REC: ", 17) && strncmp(p, "REPLACING | REC: ", 17))
+        return 0;
+    return 1;
+}
 static unsigned *pager(unsigned *n, const char *const **names, const struct slot **sp)
 {
     int ss;
@@ -875,7 +891,7 @@ static int show(void)
     v.levels[3] = (trk->pan + 100) / 2, v.levels[4] = trk->muted ? 1.0f : 0.0f;
     v.send_fx[0] = send_fx_name(0), v.send_fx[1] = send_fx_name(1);
     v.wet = mix[st == ST_SEND ? X_FXB : X_FXA];
-    v.message = status;
+    v.message = msg_redundant(status) ? "" : status;
     if (ui.list_keys && ((ui.keep_down && !ui.keep_used) || (ui.tracks_down && !ui.tracks_used))) {
         /* KEEP or TRACKS held on the song list: the lists as the white keys under it, A to V (screen.h
          * draws them from this: \001, a letter each, capital: KEEP, the song is in it; TRACKS, it has

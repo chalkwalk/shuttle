@@ -3677,7 +3677,7 @@ static void deck_view_test(void)
     face(UI_SOUND_FACE);
     with(B_TRACKS, B_PLAY), hr_run(60);
     CHECK(view_bg && ui.face == UI_SET_FACE, "view: TRACKS + PLAY: %u, face %u", view_bg, ui.face);
-    CHECK(strstr(sc_sig[0], "BACKGROUND") && sc_pal == 1 && S_BAR == SC_BG_BAR,
+    CHECK(strstr(sc_sig[0], "BACKGROUND") && sc_pal == 1 && S_BAR == sc_theme[1][R_PANEL],
           "view: its title and palette (%s, %u)", sc_sig[0], sc_pal);
     on = set_on, m1 = tracks[1].muted;
     sk_launch(12), tap_black(1), hr_run(5);  /* (the high five: scene 3; the low: a mute) */
@@ -5376,6 +5376,16 @@ int main(int argc, char **argv)
             v = knob_step(&att, v, 1, UI_NORMAL);
         CHECK(n <= 16 && m >= 24 && m <= 30, "attack 1-20 ms: %u detents; 300-1000 ms: %u", n, m);
         CHECK(fabsf(sc_norm(&att, 1)) < 1e-6f && fabsf(sc_norm(&att, 5000) - 1) < 1e-6f, "the ring's ends");
+    }
+    {   /* the band leaves out what the strip, the chain and REC's circle say (screen v2): a record
+         * state alone goes, a prompt (what a press does now) stays */
+        CHECK(msg_redundant("T1 DUBBING | REC: end") && msg_redundant("T2 REC off") && msg_redundant("T3 RECORDING | REC: dub")
+              && msg_redundant("T1 REPLACING | REC: end") && msg_redundant("T5 RECORDING | REC: end at bar"),
+              "a record state alone still shown");
+        CHECK(!msg_redundant("T1 ARMED | PLAY or a key starts") && !msg_redundant("T1 DUBBING | ends at grid OK: now")
+              && !msg_redundant("T1 RECORDING | ends with the bar") && !msg_redundant("hold KEEP to save")
+              && !msg_redundant("T1 REC: replace") && !msg_redundant(""),
+              "a prompt left out of the band");
     }
     {   /* paging (the popover went, screen v2: the page row shows the pages always): MIX again
          * pages; MIX held + TYPE pages both ways, the ends stop it (D25); UP stays the octave */

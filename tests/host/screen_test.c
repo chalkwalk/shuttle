@@ -239,6 +239,19 @@ int main(int argc, char **argv)
         flush_all();
     }
 
+    {   /* colours by function (screen v2, stage 4): two themes of roles, every colour a role's */
+        uint16_t was = sc_theme[1][R_TEXT];
+        unsigned pal = sc_pal;
+        CHECK(R_ROLES >= 20 && sc_theme[0][R_TEXT] == SC(233, 237, 243) && sc_theme[0][R_BG] == SC(0, 0, 0)
+              && sc_theme[1][R_BG] == SC(22, 8, 30), "the themes aren't today's palettes");
+        sc_theme[1][R_TEXT] = 0x1234, sc_pal = 1;
+        CHECK(SR(R_TEXT) == 0x1234 && S_TEXT == 0x1234, "theme 1 doesn't set the text's colour");
+        sc_pal = 0;
+        CHECK(S_TEXT == sc_theme[0][R_TEXT] && S_AMBER == SR(R_EDIT) && S_HALF == SR(R_HALF) && S_BAR_NEAR == SR(R_LOAD_NEAR),
+              "an S_ colour isn't its role's");
+        sc_theme[1][R_TEXT] = was, sc_pal = pal;
+    }
+
     /* VOICE: polysaw, notes sounding */
     v.focus = 1, v.mod_name = "polysaw", v.params = saw_p, v.values = saw_v, v.nparams = 4, v.page = 0;
     v.view = VIEW_KEYS, v.message = "OK loads it, NO cancels";
