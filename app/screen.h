@@ -554,13 +554,12 @@ static int sc_status(const struct shuttle_view *v)
 /* The track strip (screen v2): under the top bar, a column a track over its button, its level
  * now (green, amber near the top), muted a red line in its place, the focused track framed
  * white, a latch a cyan edge along its top. A live readout: rate limited as the master's meters. */
-/* The strip sits under the stage buttons, over the body (the owner's try, 2026-12-02): over
- * TRACKS it is the columns' head, the focus frame one shape from its cell down the column; a
- * divider keeps it from reading as the buttons' own. */
-#define SC_CHAIN_Y      (SC_TOP_H + 2)      /* the stage buttons' boxes, SC_CHAIN_H tall */
-#define SC_CHAIN_H      26
-#define SC_DIV_Y        47                  /* the divider's row */
-#define SC_STRIP_Y      50
+/* The strip sits under the top bar, over the stage buttons: the screen goes from the song to
+ * all tracks to the focused track to its page (2026-12-02: tried under the buttons, where it
+ * joined TRACKS' columns, but it cut the buttons from the page they pick; the owner kept it here). */
+#define SC_STRIP_Y      SC_TOP_H
+#define SC_CHAIN_Y      26                  /* the stage buttons' boxes, SC_CHAIN_H tall */
+#define SC_CHAIN_H      28
 #define SC_STRIP_H      7
 #define SC_STRIP_COL    48
 #define SC_STRIP_SIG    58                  /* (44-57 are taken: SC_WAVE, the cells' costs) */
@@ -575,7 +574,7 @@ static int sc_strip(const struct shuttle_view *v)
         float p = v->tpeak[t] > 1 ? 1 : v->tpeak[t] < 0 ? 0 : v->tpeak[t];
         lv[t] = v->mute_mask >> t & 1 ? -1 : (int)(p * 41 + 0.5f);
     }
-    snprintf(head, sizeof head, "%u|%x|%x|%x|%u", v->track, v->mute_mask, v->latch_mask, v->trk_used, v->tscope);
+    snprintf(head, sizeof head, "%u|%x|%x|%x", v->track, v->mute_mask, v->latch_mask, v->trk_used);
     snprintf(sig, sizeof sig, "%s|%d %d %d %d %d", head, lv[0], lv[1], lv[2], lv[3], lv[4]);
     n = strlen(head);                       /* only a level changed: it can wait its turn */
     if (sc_sig[SC_STRIP_SIG][0] && !strncmp(sc_sig[SC_STRIP_SIG], head, n) && sc_sig[SC_STRIP_SIG][n] == '|'
@@ -597,11 +596,7 @@ static int sc_strip(const struct shuttle_view *v)
             if (lv[t] > 31)
                 fb_rect(mx + 31, my, lv[t] - 31, 3, S_AMBER);
         }
-        if (foc && v->tscope) {             /* open below: the column's frame goes on from it */
-            fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, S_TEXT);
-            fb_rect(x, SC_STRIP_Y, 1, SC_STRIP_H + 1, S_TEXT);
-            fb_rect(x + SC_STRIP_COL - 2, SC_STRIP_Y, 1, SC_STRIP_H + 1, S_TEXT);
-        } else if (foc)
+        if (foc)
             fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, S_TEXT);
         if (v->latch_mask >> t & 1)
             fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, S_CYAN);
@@ -667,8 +662,7 @@ static int sc_chain(const struct shuttle_view *v)
              v->stage_mod[0], v->stage_mod[1], v->stage_mod[2], v->stage_mod[3], v->stage_mod[4], v->mfx_byp);
     if (!sc_changed(1, sig))
         return 0;
-    fb_rect(0, SC_TOP_H, W, SC_STRIP_Y - SC_TOP_H, S_BG);
-    fb_rect(0, SC_DIV_Y, W, 1, S_CELL);     /* the divider: buttons above, tracks below */
+    fb_rect(0, SC_STRIP_Y + SC_STRIP_H + 1, W, 58 - (SC_STRIP_Y + SC_STRIP_H + 1), S_BG);   /* (stage 4 makes it 22 px) */
     /* five boxes over the track scope's five columns (SC_COL), each button's tab over its track:
      * the sends' A and B at the end went (the user, 2026-11-21: the set names them now) */
     for (i = 0; i < 5; i++) {
@@ -2267,10 +2261,8 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
     fb_text_centre(mid - 1 + key_ofs[t], 58, s, c->group ? S_CYAN : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     snprintf(s, sizeof s, "%.6s", c->name);   /* (eight pixels a letter, the column is 48) */
     fb_text_centre(mid - 1, 75, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
-    if (c->focus) {                         /* (its top is the strip's cell) */
-        fb_rect(x, 58, 1, 144, S_TEXT), fb_rect(x + w - 1, 58, 1, 144, S_TEXT);
-        fb_rect(x, 201, w, 1, S_TEXT);
-    }
+    if (c->focus)
+        fb_frame(x, 58, w, 144, S_TEXT);
     if (!on)
         return;
     if (c->midi) {                          /* no voice: where its notes go instead */

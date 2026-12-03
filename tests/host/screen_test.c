@@ -803,9 +803,7 @@ int main(int argc, char **argv)
         CHECK(fb[60 * W + 1 * 48 + 40] == S_LINE, "the focused head isn't the strip's lit cell (%04x)", fb[60 * W + 1 * 48 + 40]);
         CHECK(fb[100 * W + 1 * 48] == S_TEXT && fb[100 * W + 1 * 48 + 46] == S_TEXT && fb[201 * W + 1 * 48 + 30] == S_TEXT,
               "the focused column isn't framed white");
-        CHECK(fb[SC_STRIP_Y * W + 1 * 48 + 30] == S_TEXT && fb[(SC_STRIP_Y + SC_STRIP_H) * W + 1 * 48] == S_TEXT
-              && fb[(SC_STRIP_Y + SC_STRIP_H) * W + 1 * 48 + 46] == S_TEXT && fb[(SC_STRIP_Y + SC_STRIP_H - 1) * W + 1 * 48 + 30] != S_TEXT,
-              "the focus isn't one frame from the strip's cell down the column");
+        CHECK(fb[58 * W + 1 * 48 + 30] == S_TEXT, "the focused column's frame has no top");
         CHECK(fb[100 * W + 2 * 48] != S_TEXT, "an unfocused column framed");
         CHECK(fb[60 * W + 2 * 48 + 46] == S_CELL && fb[60 * W + 2 * 48 + 47] == S_BG,
               "a head isn't the strip's 47 px cell (%04x %04x)", fb[60 * W + 2 * 48 + 46], fb[60 * W + 2 * 48 + 47]);
@@ -1193,12 +1191,10 @@ int main(int argc, char **argv)
         CHECK(fb[0 * SC_STRIP_COL + 6 + (SC_STRIP_Y + 3) * W] == S_GREEN, "T1 at 0.5: not green");
         CHECK(fb[1 * SC_STRIP_COL + 3 + 34 + (SC_STRIP_Y + 3) * W] == S_AMBER, "T2 at 0.9: not amber near its top");
         CHECK(fb[4 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] != S_GREEN, "T5 silent: a level");
-        s.focus = 1;                        /* under the stage buttons, a divider between (the owner's try) */
+        s.focus = 1;                        /* under the top bar, over the stage buttons (the owner, 2026-12-02) */
         sc_sig[1][0] = 0, sc_chain(&s);
-        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == S_AMBER && fb[(SC_CHAIN_Y + SC_CHAIN_H) * W + 48 + 10] == S_BG,
-              "the focused stage button isn't at SC_CHAIN_Y, %u tall", SC_CHAIN_H);
-        CHECK(SC_CHAIN_Y + SC_CHAIN_H < SC_DIV_Y && SC_DIV_Y < SC_STRIP_Y && fb[SC_DIV_Y * W + 120] == S_CELL,
-              "no divider between the buttons and the strip");
+        CHECK(SC_STRIP_Y == SC_TOP_H && SC_STRIP_Y + SC_STRIP_H < SC_CHAIN_Y, "the strip isn't between the top bar and the buttons");
+        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == S_AMBER, "the focused stage button isn't at SC_CHAIN_Y");
         CHECK(fb[(SC_STRIP_Y + 3) * W + 6] == S_GREEN, "the chain cleared the strip");
         CHECK(!sc_strip(&s), "the strip unchanged: drawn again");
         s.tpeak[0] = 0.2f;
