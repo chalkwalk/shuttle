@@ -13,7 +13,7 @@ import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tests", "unit"))
 
-SHAPES = ["fixed", "centred", "anchored", "follows", "fixed box", "centred box", "anchored box", "follows box"]
+SHAPES = ["fixed", "centred", "anchored", "follows", "fix box", "cent box", "anch box", "foll box"]
 AT = [2, 3, 8]                              # detents from "-" (slowly: one module each)
 
 

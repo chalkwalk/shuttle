@@ -177,7 +177,7 @@ static void line_say(unsigned k)            /* the line k below the cursor, in f
     unsigned n, *pos, i;
     const uint8_t *l = list_lines(&n, &pos);
     const char *w;
-    i = *pos + k < n ? *pos + k : *pos;
+    i = n ? (*pos + k) % n : 0;              /* (round its end, as the encoders) */
     if (l[i] == XM) {
         moves_say(i, n);
         return;
@@ -218,8 +218,8 @@ static int hold_no;                         /* NO pressed while a stage was held
 static void hold_prompt(void)
 {
     if (pending > -2)
-        snprintf(status, sizeof status, pending >= 0 && files[pending].shelf ? "on the shelf: let go loads it"
-                 : "let go: load  NO: keep");
+        snprintf(status, sizeof status, pending == slots[stage_slot(ui.focus)].file ? "loaded: let go keeps it"
+                 : pending >= 0 && files[pending].shelf ? "on the shelf: let go loads it" : "let go: load  NO: keep");
 }
 
 /* SELECT pages this stage (D34): it has its module (MFX: an effect at all; MIX: always) */

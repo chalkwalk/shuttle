@@ -666,6 +666,36 @@ int main(int argc, char **argv)
         sc_list_reset();
     }
 
+    {                                       /* a list that goes round (the owner, 2026-12-03): the lines
+                                             * past its end shown from its top, after a divider; all four
+                                             * numbered lines always there; a short list's repeats dimmer */
+        struct shuttle_view lv = v;
+        const int y0 = SC_LIST_Y;
+        unsigned k, r;
+        lv.lst.n = 6, lv.lst.lit = 4, lv.lst.rows = 10, lv.lst.row = lt_row, lv.lst.nums = 1, lv.lst.ring = 1;
+        lt_draw(&lv, 1);
+        for (k = 0; k < 4; k++)             /* lines 4, 5, then 0, 1 again: numbered 1-4 */
+            CHECK(lt_count(7, 13, y0 + 15 * (int)(4 + k), y0 + 15 * (int)(5 + k), S_TEXT) > 5, "ring, 6 lines, lit 4: number %u", k + 1);
+        CHECK(lt_count(16, 230, y0 + 90, y0 + 120, S_MUTED) > 20 && lt_count(16, 230, y0 + 90, y0 + 120, S_DIM) == 0,
+              "ring, 6 lines: the repeats dimmer");
+        CHECK(lt_count(6, 230, y0 + 90, y0 + 91, S_LINE) > 150, "ring, 6 lines: the divider at its end");
+        CHECK(lt_count(6, 230, y0 + 121, y0 + 150, S_MUTED) + lt_count(6, 230, y0 + 121, y0 + 150, S_DIM) == 0,
+              "ring, 6 lines: nothing past the numbered lines");
+        lv.lst.n = 20, lv.lst.lit = 15, lt_draw(&lv, 1);
+        for (r = 16; r <= 19; r++)
+            lv.lst.lit = r, lt_draw(&lv, 0);
+        for (k = 0; k < 4; k++)             /* lit 19 on row 6; 0-2 under it after the divider */
+            CHECK(lt_count(7, 13, y0 + 15 * (int)(6 + k), y0 + 15 * (int)(7 + k), S_TEXT) > 5, "ring, 20 lines, lit 19: number %u", k + 1);
+        CHECK(lt_count(6, 230, y0 + 90, y0 + 105, S_CELL) > 1500, "ring, 20 lines: lit 19 on row 6");
+        CHECK(lt_count(6, 230, y0 + 105, y0 + 106, S_LINE) > 150, "ring, 20 lines: the divider before line 0");
+        CHECK(sc_list_item(&lv.lst, 7) == 0 && sc_list_item(&lv.lst, 9) == 2 && sc_list_item(&lv.lst, 0) == 13,
+              "ring, 20 lines: rows 13-19 then 0-2 (%d %d %d)", sc_list_item(&lv.lst, 0), sc_list_item(&lv.lst, 7), sc_list_item(&lv.lst, 9));
+        lv.lst.lit = 0, lt_draw(&lv, 0);    /* on round: the window goes on, no jump to the top */
+        CHECK(sc_list_item(&lv.lst, 6) == 0 && sc_list_item(&lv.lst, 0) == 14, "ring, 20 lines: 19 to 0 scrolled on (%d at row 6)",
+              sc_list_item(&lv.lst, 6));
+        sc_list_reset();
+    }
+
     {                                       /* the four lists on the piece (stage 6.2): each view's rows */
         static char rows[SONG_ROWS][2][SC_ROW];
         static const char *const pn[3] = { "song", "feel", "name" };

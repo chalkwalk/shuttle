@@ -259,6 +259,9 @@ struct sc_list {
                                              * list's ends, gap rows' room under it (the description),
                                              * the chip over chip_n of them */
     int (*muted)(const struct shuttle_view *, unsigned i);  /* row i in R_MUTED (a shelved module), or 0 */
+    uint8_t ring;                           /* it goes round (SELECT, list_step): past its end its top
+                                             * again, after a divider; a list shorter than the window
+                                             * shows again (dimmer) only the numbered lines past its end */
 };
 struct shuttle_view {
     unsigned patch, patch_shown, bpm10, running, cpu, latch_on;
@@ -277,6 +280,8 @@ struct shuttle_view {
     unsigned focus, bypass;
     const char *pending;                    /* TYPE: the module shown, or 0 */
     unsigned pending_shelf;                 /* and it is on the shelf: drawn dim */
+    unsigned pending_on;                    /* and it is the one loaded ("-" on an empty stage): the
+                                             * list stays, nothing to load (the owner, 2026-12-03) */
     const char *mod_name, *licence;         /* the focused stage's */
     const char *status;                     /* its module's state at a glance (abi 14), or 0 */
     const char *stage_label;                /* the focused stage's title, if not its own (MIDI FX) */
@@ -2616,9 +2621,64 @@ static void sc_list_redraw(void)            /* the body was cleared: every row a
     memset(sc_lrow, 0, sizeof sc_lrow);
 }
 
+static int sc_lv, sc_lvlit, sc_lvset;       /* a ring's window and lit line, in a count that goes on
+                                             * past its ends (so 19 to 0 scrolls on, not back) */
 static void sc_list_reset(void)             /* another list: from its top */
 {
-    sc_list_redraw(), sc_lfirst = 0;
+    sc_list_redraw(), sc_lfirst = 0, sc_lvset = 0;
+}
+/* A ring's line at window row r: its item, -1 none; *copy a short list's repeat */
+static int sc_ring_at(const struct sc_list *l, unsigned rows, unsigned r, int *copy)
+{
+    int n = (int)l->n, v = sc_lv + (int)r;
+    *copy = 0;
+    if (!n)
+        return -1;
+    if (n >= (int)rows)
+        return (v % n + n) % n;
+    if (v >= 0 && v < n)
+        return v;
+    if (l->nums && v >= n && v <= sc_lvlit + 3)
+        return *copy = 1, v % n;
+    return -1;
+}
+static int sc_list_at(const struct sc_list *l, unsigned r);
+static int sc_list_item(const struct sc_list *l, unsigned r)    /* row r's item as last drawn (tests) */
+{
+    int copy;
+    return l->ring ? sc_ring_at(l, l->rows > SC_LIST_MAX ? SC_LIST_MAX : l->rows, r, &copy) : sc_list_at(l, r);
+}
+static void sc_ring_window(const struct sc_list *l, unsigned rows)
+{
+    int n = (int)l->n, lit = (int)l->lit, below = l->nums ? 3 : 2, R = (int)rows;
+    if (!n)
+        return;
+    if (n < R) {                            /* it fits: from its top, unless the numbered lines run past */
+        sc_lvlit = lit, sc_lv = lit + below > R - 1 ? lit + below - (R - 1) : 0, sc_lvset = 1;
+        return;
+    }
+    if (!sc_lvset) {                        /* a fresh one: from its top, as a list that ends */
+        sc_lvlit = lit, sc_lvset = 1;
+        sc_lv = lit > R - 1 - below ? lit - (R - 1 - below) : 0;
+        return;
+    }
+    {                                       /* the lit line nearest where it was: round, not back */
+        int was = sc_lvlit, base = sc_lvlit - (sc_lvlit % n + n) % n, best = base + lit, c;
+        for (c = base + lit - n; c <= base + lit + n; c += n)
+            if ((c > was ? c - was : was - c) < (best > was ? best - was : was - best))
+                best = c;
+        sc_lvlit = best;                    /* the window moves only the way the line went */
+        if (best < was && sc_lvlit < sc_lv + 2)
+            sc_lv = sc_lvlit - 2;
+        if (best > was && sc_lvlit > sc_lv + R - 1 - below)
+            sc_lv = sc_lvlit - (R - 1 - below);
+        if (sc_lvlit < sc_lv || sc_lvlit > sc_lv + R - 1)   /* (a jump: the line in sight) */
+            sc_lv = sc_lvlit - 2;
+    }
+    while (sc_lv >= n)
+        sc_lv -= n, sc_lvlit -= n;
+    while (sc_lv < -n)
+        sc_lv += n, sc_lvlit += n;
 }
 
 /* Which row the window's place r shows, -1 none. A list with a gap (the picker) keeps the lit row
@@ -2647,18 +2707,24 @@ static int sc_list(const struct shuttle_view *v)
     if (!l->row || !rows || !sc_sig[5][0])  /* no list, or the body not cleared yet */
         return 0;
     if (who != (const void *)l->row || who_view != v->view)
-        who = (const void *)l->row, who_view = v->view, sc_lfirst = 0;
-    sc_lfirst = mid ? (l->lit < c0 ? 0 : l->lit - c0)    /* (the thumb's, for the picker) */
-                    : sc_list_first(l->n, l->lit, rows, sc_lfirst);
+        who = (const void *)l->row, who_view = v->view, sc_lfirst = 0, sc_lvset = 0;
+    if (l->ring)
+        sc_ring_window(l, rows), sc_lfirst = l->n ? (unsigned)((sc_lv % (int)l->n + (int)l->n) % (int)l->n) : 0;
+    else
+        sc_lfirst = mid ? (l->lit < c0 ? 0 : l->lit - c0)    /* (the thumb's, for the picker) */
+                        : sc_list_first(l->n, l->lit, rows, sc_lfirst);
     for (r = 0; r < rows; r++) {
-        int at = sc_list_at(l, r);
+        int copy = 0, at = l->ring ? sc_ring_at(l, rows, r, &copy) : sc_list_at(l, r), vr = sc_lv + (int)r;
         unsigned i = at < 0 ? 0 : (unsigned)at;
         const char *name = "", *det = 0;
-        int have = at >= 0, lit = have && i == l->lit, num = have && l->nums && i >= l->lit && i < l->lit + 4
-                   ? (int)(i - l->lit) + 1 : 0, mu = have && l->muted && l->muted(v, i);
+        int have = at >= 0, lit = have && !copy && i == l->lit && (!l->ring || vr == sc_lvlit),
+            num = !have || !l->nums ? 0 : l->ring ? (vr >= sc_lvlit && vr <= sc_lvlit + 3 ? vr - sc_lvlit + 1 : 0)
+                : i >= l->lit && i < l->lit + 4 ? (int)(i - l->lit) + 1 : 0,
+            mu = have && (copy || (l->muted && l->muted(v, i))),
+            div = have && l->ring && r > 0 && i == 0;   /* where it starts again */
         if (have)
             name = l->row(v, i, &det);
-        snprintf(sig, sizeof sig, "%d|%d|%d|%d|%.40s|%.20s", have, lit, num, mu, name, det ? det : "");
+        snprintf(sig, sizeof sig, "%d|%d|%d|%d%d|%.40s|%.20s", have, lit, num, mu, div, name, det ? det : "");
         if (!strcmp(sc_lrow[r], sig))
             continue;
         if (!sc_more(SC_LIST_COST))
@@ -2666,11 +2732,13 @@ static int sc_list(const struct shuttle_view *v)
         snprintf(sc_lrow[r], sizeof sc_lrow[r], "%s", sig);
         {
             int y = y0 + (int)(r + (r > c0 ? gap : 0)) * SC_LIST_DY, dw = 0, room;
-            uint16_t c = lit || num ? S_TEXT : mu ? S_MUTED : S_DIM;
+            uint16_t c = mu ? S_MUTED : lit || num ? S_TEXT : S_DIM;
             char nm[48];
             fb_rect(6, y, SC_LIST_R - 6, SC_LIST_DY, lit ? S_CELL : S_BG);
             if (!have)
                 return 1;
+            if (div)                        /* the divider: a ring's top again */
+                fb_rect(6, y, SC_LIST_R - 6, 1, S_LINE);
             if (num) {
                 char e[2] = { (char)('0' + num), 0 };
                 fb_text(7, y, e, S_TEXT, FB_CLEAR, 1);
@@ -2742,8 +2810,8 @@ static void sc_list_set(struct shuttle_view *v)
         return;
     switch (v->view) {
     case VIEW_SETUP:    l->row = sc_row_page, l->n = v->npages, l->lit = v->page; break;
-    case VIEW_LIST:     l->row = sc_row_mix, l->n = v->nlist, l->lit = v->list_pos, l->nums = 1; break;
-    case VIEW_SOURCE:
+    case VIEW_LIST:     l->row = sc_row_mix, l->n = v->nlist, l->lit = v->list_pos, l->nums = 1, l->ring = 1; break;
+    case VIEW_SOURCE:   l->row = sc_row_src, l->n = v->nlist, l->lit = v->list_pos, l->ring = 1; break;
     case VIEW_SONGS:    l->row = sc_row_src, l->n = v->nlist, l->lit = v->list_pos; break;
     default:            return;
     }
@@ -2760,7 +2828,8 @@ static const char *sc_hint_of(const struct shuttle_view *v, char *buf, size_t n)
     if (v->tscope)
         return 0;
     if (v->pending)
-        return v->held ? "let go: load  NO: keep" : "OK: load  NO: cancel";
+        return v->pending_on ? (v->held ? "loaded: let go keeps it" : "SELECT: a module  OK: load")
+               : v->held ? "let go: load  NO: keep" : "OK: load  NO: cancel";
     if (v->lst.row && v->lst.hint)
         return v->lst.hint;
     switch (v->view) {

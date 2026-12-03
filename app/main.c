@@ -274,7 +274,8 @@ static const struct mod_param mix_params[NMIX] = {
     { "cut key", "", 0, 1, 0, MOD_INT },        /* ignore, match (the nearest, within +-6) */
     { "keys", "", 0, 1, 0, MOD_INT },           /* at start: full or half select (ui.half) */
     { "auto off", "", 0, 4, 4, MOD_INT },       /* on outside power: off, 1, 2, 4, 8 h untouched (pwr_ext_s) */
-    { "picker", "", 0, 7, 2, MOD_INT },         /* the module list's shape, to compare (the owner, 2026-12-03):
+    { "picker", "", 0, 7, 5, MOD_INT },         /* the module list's shape, to compare (the owner, 2026-12-03;
+                                                 * centred boxed won the round, the default):
                                                  * fixed, centred, anchored, follows; 4-7 the same, boxed */
 };
 static const char *const mix_short[NMIX] = {
@@ -364,8 +365,9 @@ static int mix_cell(unsigned k)
     const uint8_t *l = set_paged ? set_list : track_list;
     if (x == XL)
         x = l[p];
-    else if (x == XN && k >= 1 && k < 4 && list_page() && p + k < n)
-        x = l[p + k];                       /* encoders 2-4: the three lines below (the user, round 2) */
+    else if (x == XN && k >= 1 && k < 4 && list_page() && n)
+        x = l[(p + k) % n];                 /* encoders 2-4: the three lines below (the user, round 2),
+                                             * round the list's end as SELECT goes (2026-12-03) */
     return x == XN || x == XM ? -1 : (int)x;
 }
 /* The page shown is a list (the track's MIX or the set's), and its lines */
@@ -429,7 +431,7 @@ static const char *mix_label(unsigned i, float x)
     case X_KEYS:    return v ? "half" : "full";
     case X_AUTO_OFF: return v < 5 ? (const char *[]){ "off", "1 h", "2 h", "4 h", "8 h" }[v] : 0;
     case X_PICKER: return v < 8 ? (const char *[]){ "fixed", "centred", "anchored", "follows",
-                                                    "fixed box", "centred box", "anchored box", "follows box" }[v] : 0;
+                                                    "fix box", "cent box", "anch box", "foll box" }[v] : 0;  /* (8: a cell) */
     case X_CLICK:   return v < 3 ? (const char *[]){ "off", "rec", "on" }[v] : 0;
     case X_CLOCK:   return v < CLK_NSOURCES ? (const char *[]){ "int", "USB", "SYNC" }[v] : 0;
     case X_CLK_OUT: return v < 4 ? outs[v] : 0;
@@ -4029,10 +4031,11 @@ static void browse(int dir)
         if (i == -1 || file_offered(st, i))
             break;
     }
-    pending = i == slots[st].file ? -2 : i;
+    pending = i;                            /* the one loaded too: the list stays, marked, and OK or
+                                             * letting go there loads nothing (the owner, 2026-12-03) */
     /* SELECT, then OK loads (PLAN 2.6: one behaviour; auto load as a setting went in phase 5) */
-    snprintf(status, sizeof status, pending >= 0 && files[pending].shelf ? "on the shelf: OK loads it"
-             : pending > -2 ? "OK loads it, NO cancels" : "");
+    snprintf(status, sizeof status, i == slots[st].file ? "loaded" : pending >= 0 && files[pending].shelf
+             ? "on the shelf: OK loads it" : "OK loads it, NO cancels");
 }
 
 #define COST_BUDGET     750                 /* green below 75 % of a block (tenths) */
@@ -4125,6 +4128,10 @@ static void commit_pending(void)
     struct slot *sl;
     if (s < 0)
         return;
+    if (pending == slots[s].file) {         /* the one loaded: the list closes, nothing loads (no BACK) */
+        pending = -2, status[0] = 0;
+        return;
+    }
     if (!over_go && over_check(s)) {        /* the answer comes by TYPE, OK, MENU (act_on) */
         over_ask = 1;
         over_say();

@@ -157,7 +157,7 @@ static void view_list(struct shuttle_view *v)
     v->list = list_lines(&n, &pos), v->nlist = n, v->list_pos = *pos;
     for (i = 0; i < 4 * v->npages && i < sizeof m; i++) {  /* encoders 2-4: the lines below */
         m[i] = v->map[i] == XL ? v->list[*pos]
-             : i % 4 && v->map[i - i % 4] == XL && *pos + i % 4 < n ? v->list[*pos + i % 4] : v->map[i];
+             : i % 4 && v->map[i - i % 4] == XL && n ? v->list[(*pos + i % 4) % n] : v->map[i];   /* (round) */
         m[i] = m[i] == XM ? XN : m[i];      /* (the lanes line: no knob) */
     }
     v->map = m, v->view = VIEW_LIST;
@@ -287,10 +287,37 @@ static void song_row(unsigned r, unsigned n, int place, int trash)
  * focused stage takes in browse's order, the one looked at lit, each its licence */
 static int hold_pick;                       /* (actions.h's: a stage held for SELECT, D34) */
 static int pick_cand[MAX_FILES + 1];
+/* What "-" does, as a module's description (the owner, 2026-12-03) */
+static const char *pick_none_info(void)
+{
+    int st = stage_slot(ui.focus);
+    return st >= 0 && slots[st].file < 0 ? "no module yet: SELECT chooses one, OK loads it"
+         : "no module: loading it empties the stage";
+}
+/* An empty stage shows its list at once, on "-" (the owner, 2026-12-03); a stage with a module
+ * shows it only while held + SELECT. MIDI FX's "+ add" page (effects there already) is a held one. */
+static void picker_auto(struct shuttle_view *v)
+{
+    int st = stage_slot(ui.focus);
+    if (v->pending || v->view != VIEW_EMPTY || v->tscope || st < 0 || slots[st].file >= 0 || over_ask
+        || (v->mod_name && !strcmp(v->mod_name, "+ add")))
+        return;
+    v->pending = "-", v->pending_on = 1, v->info = pick_none_info();
+}
 static const char *pick_row(const struct shuttle_view *v, unsigned i, const char **d)
 {
-    int f = pick_cand[i];
+    static char mark[20];
+    int f = pick_cand[i], st = stage_slot(ui.focus);
     (void)v;
+    if (st >= 0 && f == slots[st].file) {   /* the one loaded ("-" on an empty stage): marked */
+        *d = f >= 0 && files[f].desc ? files[f].desc->licence : 0;
+        if (f >= 0 && !files[f].data) {
+            const char *err;
+            *d = file_desc(f, &err)->licence;
+        }
+        snprintf(mark, sizeof mark, "> %s", f >= 0 ? files[f].title : "-");
+        return mark;
+    }
     if (f < 0) {
         *d = 0;
         return "-";
@@ -791,7 +818,8 @@ static void peek_check(void)
 static int msg_redundant(const char *m)
 {
     const char *p = m;
-    if (!strcmp(m, "OK loads it, NO cancels") || !strcmp(m, "let go: load  NO: keep"))
+    if (!strcmp(m, "OK loads it, NO cancels") || !strcmp(m, "let go: load  NO: keep") || !strcmp(m, "loaded")
+        || !strcmp(m, "loaded: let go keeps it"))
         return 1;                           /* the picker's: its hint line says it (6.4) */
     if (p[0] != 'T' || p[1] < '1' || p[1] > '5' || p[2] != ' ')
         return 0;
@@ -910,7 +938,7 @@ static int show(void)
     v.dropped = gov_flash && (int32_t)(gov_flash - ui.now) > 0;
     v.rec = ui.rec, v.blink = ui.now / (UI_RATE / 2) % 2 == 0;   /* (armed: as REC's LED blinks) */
     v.rec_mode = rec_mark(focus_track);
-    v.info = pending >= 0 ? files[pending].info : 0;
+    v.info = pending >= 0 ? files[pending].info : pending == -1 ? pick_none_info() : 0;
     v.stage_label = st == ST_SEND ? (send_sel ? "SEND B" : "SEND A") : st == ST_MFX ? mfx_label() : 0;
     v.focus = st;
     for (s = 0; s < 5; s++)
@@ -933,6 +961,7 @@ static int show(void)
     }
     v.pending = pending > -2 ? (pending >= 0 ? files[pending].title : "-") : 0;
     v.pending_shelf = pending >= 0 && files[pending].shelf;
+    v.pending_on = pending > -2 && stage_slot(ui.focus) >= 0 && pending == slots[stage_slot(ui.focus)].file;
     v.held = hold_pick >= 0;
     v.notes = sounding, v.peak = out_peak, v.voices = ninst;
     v.peak_lr[0] = out_lr[0], v.peak_lr[1] = out_lr[1];
@@ -1092,6 +1121,7 @@ static int show(void)
     }
 #endif
     sc_skipped = sc_skipped_other = 0, sc_last = -1;
+    picker_auto(&v);                        /* an empty stage: its list at once */
     sc_list_set(&v);                        /* the view's rows as the list piece's (stage 6.2), */
     picker_list(&v);                        /* or the picker's (6.3) */
     drawn = screen_draw(&v);

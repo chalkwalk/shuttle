@@ -5557,8 +5557,8 @@ int main(int argc, char **argv)
             if (first == -3)
                 first = pending;
             snprintf(seen + strlen(seen), sizeof seen - strlen(seen), "%s%s ", pending >= 0 ? files[pending].title : "-",
-                     pending >= 0 && files[pending].shelf ? "(s)" : "");
-        }
+                     pending >= 0 && files[pending].shelf && pending != slots[S_ENGINE].file ? "(s)" : "");
+        }                                   /* (the one loaded, shelved or not, stays in its list) */
         pending = -2, status[0] = 0, ui.focus = was;
         CHECK(!strstr(seen, "(s)") && strstr(seen, "fm ") && strstr(seen, "wavetable") && strstr(seen, "- "),
               "VOICE list: %s", seen);
@@ -5751,7 +5751,7 @@ int main(int argc, char **argv)
          * the focus goes there; MIX held pages, its OK a bypass */
         struct slot *e = &slots[S_ENGINE];
         int orig = e->file, was, next;
-        unsigned pg = e->param_page, byp;
+        unsigned pg = e->param_page, byp, n_bk;
         stage(1);
         e->file = find_file("fm", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(5);  /* (in the list's middle:
                                              * polysaw, shelved, sits at its end, round to "-") */
@@ -5823,8 +5823,22 @@ int main(int argc, char **argv)
         CHECK(e->file == next && pending == -2, "letting go: %d loaded, %d wanted", e->file, next);
         with(B_TRACKS, B_NO), hr_run(5);
         CHECK(e->file == was, "BACK after the hold's load: %d", e->file);
-        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_turn(ENC_TYPE, -1), hr_up(stage_btn[ST_VOICE]);
-        CHECK(e->file == was, "back to the loaded one: %d loaded", e->file);
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_run(40), hr_turn(ENC_TYPE, -1), hr_run(5);
+        {                                   /* on the loaded one the list stays, the row marked, and
+                                             * letting go loads nothing (the owner, 2026-12-03) */
+            struct shuttle_view rv;
+            const char *d, *nm;
+            memset(&rv, 0, sizeof rv), rv.pending = "x", picker_list(&rv);
+            nm = rv.lst.row ? rv.lst.row(&rv, rv.lst.lit, &d) : "";
+            CHECK(pending == was && !strncmp(nm, "> ", 2) && strstr(status, "loaded"),
+                  "back to the loaded one: pending %d (%d), row '%s', '%s'", pending, was, nm, status);
+            nm = rv.lst.row(&rv, rv.lst.lit + 1, &d);
+            CHECK(strncmp(nm, "> ", 2), "only the loaded row marked ('%s')", nm);
+        }
+        n_bk = bk_gen_n;
+        hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        CHECK(e->file == was && pending == -2 && bk_gen_n == n_bk, "back to the loaded one, let go: %d loaded, "
+              "pending %d, BACK's copy %u (%u before)", e->file, pending, bk_gen_n, n_bk);
         hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, 1), hr_press(B_NO), hr_run(5);
         CHECK(pending == -2 && !strcmp(status, "not loaded"), "NO while held: %d, '%s'", pending, status);
         hr_up(stage_btn[ST_VOICE]), hr_run(5);
@@ -5876,6 +5890,22 @@ int main(int argc, char **argv)
         CHECK((pending > -2 ? pending : e->file) == pick_cand[1], "picker: slowly on from '-': %d, not row 1 (%d)",
               pending, pick_cand[1]);   /* (acid: row 1 and the one loaded, so nothing pending) */
         hr_press(B_NO), hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        {                                   /* an empty stage shows its list at once, on "-", saying so
+                                             * (the owner, 2026-12-03); a loaded one only when held */
+            struct shuttle_view av;
+            const char *d, *nm;
+            e->file = -1, swap_slot(S_ENGINE), hr_run(5);
+            memset(&av, 0, sizeof av), av.view = VIEW_EMPTY, picker_auto(&av), picker_list(&av);
+            nm = av.lst.row ? av.lst.row(&av, av.lst.lit, &d) : "";
+            CHECK(av.pending && av.pending_on && av.info && strstr(av.info, "no module") && !strcmp(nm, "> -"),
+                  "empty VOICE: the list at once ('%s', '%s')", nm, av.info ? av.info : "");
+            hr_turn(ENC_TYPE, 1), hr_run(40);
+            CHECK(pending == pick_cand[1], "empty VOICE: SELECT on from '-' (%d)", pending);
+            hr_press(B_NO), hr_run(5);
+            e->file = find_file("acid", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(5);
+            memset(&av, 0, sizeof av), av.view = VIEW_KEYS, picker_auto(&av);
+            CHECK(!av.pending, "loaded VOICE: no list until held");
+        }
         e->file = find_file("polysaw", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(300);  /* shelved */
         hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, -1), hr_run(40);
         CHECK(pick_back, "picker: a turn back not kept (the follows shape)");
@@ -8911,7 +8941,10 @@ int main(int argc, char **argv)
              * five lines a detent, and its first line a stop the rest of the flick stays on */
             unsigned f = ui.focus, n, *pos, k;
             hr_run(300), set_paged_show(0), mix_page = 1, ui.focus = S_MIX, list_lines(&n, &pos);
-            *pos = n - 1, hr_turn(ENC_TYPE, 1), hr_run(40);
+            *pos = n - 1;                   /* encoders 2-4 go round with it (the owner, 2026-12-03) */
+            CHECK(mix_cell(1) == (int)track_list[0] && mix_cell(2) == (int)track_list[1],
+                  "list: on its last line, encoders 2 and 3 on %d %d, not its first two", mix_cell(1), mix_cell(2));
+            hr_turn(ENC_TYPE, 1), hr_run(40);
             CHECK(*pos == 0, "list: round its end: line %u of %u", *pos, n);
             hr_turn(ENC_TYPE, -1), hr_run(300);
             CHECK(*pos == n - 1, "list: round its start: line %u of %u", *pos, n);
