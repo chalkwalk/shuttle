@@ -765,6 +765,7 @@ int main(int argc, char **argv)
             ;
         CHECK(sc_pick_y(&pv) == yd, "picker: the description from y %d", sc_pick_y(&pv));
         CHECK(lt_count(6, 230, yl, yl + 15, S_CELL) > 1500, "picker: the lit row on the chip, third");
+        CHECK(lt_count(6, 230, yl, yl + 1, S_LINE) > 150, "picker: the divider over row 0 (the list starts again)");
         CHECK(lt_count(0, W, SC_LIST_Y, yl, S_CELL) + lt_count(0, W, yd, SC_FOOT_HINT, S_CELL) == 0, "picker: one chip");
         for (y = 0; y < 5; y++)
             CHECK(lt_count(6, 230, yd + 15 * (int)y, yd + 15 * (int)y + 15, S_TEXT) > 10, "picker: description line %u", y + 1);

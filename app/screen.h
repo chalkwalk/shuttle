@@ -2721,7 +2721,7 @@ static int sc_list(const struct shuttle_view *v)
             num = !have || !l->nums ? 0 : l->ring ? (vr >= sc_lvlit && vr <= sc_lvlit + 3 ? vr - sc_lvlit + 1 : 0)
                 : i >= l->lit && i < l->lit + 4 ? (int)(i - l->lit) + 1 : 0,
             mu = have && (copy || (l->muted && l->muted(v, i))),
-            div = have && l->ring && r > 0 && i == 0;   /* where it starts again */
+            div = have && (l->ring || mid) && r > 0 && i == 0;  /* where it starts again (the picker too) */
         if (have)
             name = l->row(v, i, &det);
         snprintf(sig, sizeof sig, "%d|%d|%d|%d%d|%.40s|%.20s", have, lit, num, mu, div, name, det ? det : "");
