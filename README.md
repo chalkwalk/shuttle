@@ -2,16 +2,17 @@
 
 **Shuttle** is a five-track instrument for the **Sonicware ELZ_1** (the original, not the ELZ_1
 *play*), an app for [Hako](https://hako.chalkwalkmusic.com), the open firmware platform for that
-synth. It is made for improvised sets that start from nothing. You record phrases live and set
-generators going, play them against each other, and build and change a piece on the bar, with no
-laptop and mostly without looking at the screen. It also sequences external synths and keeps a
-rig's clock. Each track is a chain of loadable modules: sequencers and generators, synth engines,
+synth. It is an all-round groovebox for solo sets, whether prepared (a set list of songs,
+played through scenes and mutes), half improvised (saved songs played into) or improvised from a
+new song. You record phrases live and set generators going, play them against each other, and
+build and change a piece on the bar, with no laptop, by hand first: the screen is there for the
+look that pays, in fixed places. It also sequences external synths and keeps a rig's clock. Each track is a chain of loadable modules: sequencers and generators, synth engines,
 effects. You can swap them, save them and play them live.
 
 <p align="center">
   <img src="website/static/img/screens/splash.png" width="240" alt="Shuttle starting, on Hako">
-  <img src="website/static/img/screens/playing.png" width="240" alt="A song playing: track 3, its sequencer">
-  <img src="website/static/img/screens/tracks.png" width="240" alt="The SET face: all five tracks">
+  <img src="website/static/img/screens/playing.png" width="240" alt="A song playing: track 1, its sequencer's steps">
+  <img src="website/static/img/screens/tracks.png" width="240" alt="TRACKS held: the five tracks">
 </p>
 
 It is opinionated. There is one way to do each thing, the gestures combine, and learning them
@@ -48,8 +49,8 @@ below and [AGENTS.md](AGENTS.md).
   audio. (Program Change selects no song, in or out: songs have names, not numbers.)
 - **Clock**: internal, USB MIDI clock, or SYNC IN; MIDI clock out. **External MIDI**: track n plays
   channel n; pitch bend, wheel, poly aftertouch, MPE and release velocity reach the engines.
-- **Knows its limits**: every module's cost was measured on the unit; a line under the title shows
-  what the song could take, and if the DSP ever runs late Shuttle drops one voice rather than clicking.
+- **Knows its limits**: every module's cost was measured on the unit; the top bar's colour shows
+  what the song could take and what runs now, and if the DSP ever runs late Shuttle drops one voice rather than clicking.
 
 ## How hard it works
 
@@ -65,8 +66,9 @@ What that means when you plan a set:
 - **A track that only plays an external synth over MIDI costs next to nothing.** Three tracks of
   sound and two of MIDI out stay fluid almost always.
 - **Four or five sound tracks can reach the ceiling**, with heavy engines (pads at full
-  polyphony, physical models, the drones) sooner. The cost line under the title shows it before
-  you play: green has room, amber is close, red is over.
+  polyphony, physical models, the drones) sooner. The top bar shows it before you
+  play: green has room, yellow when every track at its limit would be over, orange as the CPU
+  climbs, red when a block was late.
 - **Bounce a track to free the DSP**: KEEP + the track's black key turns it into audio in place
   (playing audio back costs far less than most engines and effects); BACK brings the original
   back. The manual's [Cost](docs/MANUAL.md#cost) and [the bounce](docs/MANUAL.md#audio-the-looper-and-the-bounce)
@@ -169,8 +171,10 @@ No control means more than four things. Panic is NO held + OK.
   held while recording it wipes what passes, and a tap gives it back.
 - **Each setting has one home.** A track's: its stages and its MIX (one knob page, then a list).
   The set's: the sixth chain (TRACKS held + OK). The unit's: the set's MIX list.
-- **The screen says what will happen.** The status line names what waits and what the next press
-  does; the title bar names the focused track, the stage name the face (`SET` on the set).
+- **The screen says what will happen, always in the same place.** The top bar is the song and the
+  transport, the strip under it the tracks, then the focused chain, its picture, its page and
+  knobs; the bottom bar the keyboard (violet in half select; mutes, states, scenes). A message
+  over the picture's foot names what waits and what the next press does.
 
 ## The grammar: seven rules
 
@@ -200,9 +204,9 @@ for the grid. There is no long press.
 | a stage held + SELECT / + 1-4 | its module, loaded when you let go (NO first: nothing; OK: load and go on) / its knobs from anywhere (the peek) |
 | MIX | page 1: level, send A, send B, pan; then the list: SELECT moves the line, encoder 1 sets it, 2-4 the three below (voices, bend, swing, fade, stage levels, the LFO, MIDI, wheel and pressure) |
 | keys, UP/DOWN | play the focused track (or the key group); octave |
-| REC | record on the focused track: stopped, armed (PLAY or the first key starts it); playing, from the next grid line (OK: now); again: the end on the grid (a double tap: now). A first take goes on as a dub (a double tap: no dub); left running it stops at the most (seq 64 steps, seq2 128), its last bar counted down in amber. A track with material: a take over it, dub (at once) or replace (on the grid; a double tap: now), NO then REC flips which; the title's circle says which (blue dub, red replace; small idle, large recording). Knobs turned while seq records are kept as moves and played with the loop (four a track; NO held + turn clears one). On seq's step page with REC lit, the keys write steps |
+| REC | record on the focused track: stopped, armed (PLAY or the first key starts it); playing, from the next grid line (OK: now); again: the end on the grid (a double tap: now). A first take goes on as a dub (a double tap: no dub); left running it stops at the most (seq 64 steps, seq2 128), its last bar counted down in amber. A track with material: a take over it, dub (at once) or replace (on the grid; a double tap: now), NO then REC flips which; the top bar's circle says which (blue dub, red replace; small idle, large recording). Knobs turned while seq records are kept as moves and played with the loop (four a track; NO held + turn clears one). On seq's step page with REC lit, the keys write steps |
 | NO held while recording | wipe what passes (a tap: nothing wiped) |
-| NO held + REC | replace or dub: how every take goes over a loop (global, not saved; the title's circle: red replace, blue dub). To clear a track, hold NO through a dub's loop |
+| NO held + REC | replace or dub: how every take goes over a loop (global, not saved; the top bar's circle: red replace, blue dub). To clear a track, hold NO through a dub's loop |
 | KEEP + REC | keep the last bars just played (notes, or audio on a looper) |
 | TRACKS + NO | BACK: the last take, wipe, swap, load or store undone; again: forward |
 | TRACKS held + a stage button | focus that track; hold one, tap others: a key group |

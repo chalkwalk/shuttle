@@ -45,7 +45,7 @@ it uses `1:/SHUTTLE`.
   for engines flagged MOD_F_MONO (macro).
 - A module whose block has a NaN or an infinity in it (an unstable filter: its state then
   keeps it for ever) is made afresh in place with its values, and that block is silent
-  (an effect's is passed dry); the status line says "NAME: NaN, restarted".
+  (an effect's is passed dry); a message says "NAME: NaN, restarted".
 
 
 ## Tests

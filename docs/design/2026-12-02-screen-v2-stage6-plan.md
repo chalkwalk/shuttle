@@ -118,4 +118,4 @@ the hint `fb_text` calls in `sc_body` replaced), tests (one hint per view; none 
 - [ ] Rounds: `screen-v2-stage6`, s6 against `screen-v2-menus`, built by `lab_screen.make_round`
   with lab_menus' STATES (add a `--states menus` switch).
 - [ ] Commit.
-- [ ] **The owner's verdict.** On acceptance: install, then plan stage 7 (the documents).
+- [x] **The owner's verdict.** Accepted (7/7), installed; stage 7 (the documents) done 2026-12-03.

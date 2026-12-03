@@ -1,6 +1,6 @@
 # Screen v2: design
 
-Status: draft for the owner's approval (2026-12-02). Working notes and the rounds behind it:
+Status: approved (2026-12-02); all seven stages done (2026-12-03). Working notes and the rounds behind it:
 [2026-12-02-screen-v2-notes.md](2026-12-02-screen-v2-notes.md); mocks `tools/uimock.py`
 (`python3 tools/uimock.py OUT c` draws the baseline); blind rounds in
 `/home/programming/shuttle-blind/screen-v2-r1..r3`, the baseline in blindweb's browse set

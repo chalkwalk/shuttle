@@ -59,7 +59,20 @@ SHUTTLE.APP from 60eeb37, SEQ.MOD, SEQ2.MOD. In the order they were done:
   line, not saved); NO + REC no longer clears (hold NO through a dub instead); a first take left
   running counts its last bar down in amber and stops at the most. ac876db, f906ba8, 60eeb37.
 
-## Screen v2 (2026-12-02, same branch; the plans in docs/design/2026-12-02-screen-v2-*)
+## Screen v2 (2026-12-02/03; the plans in docs/design/2026-12-02-screen-v2-*): done, on `main`
+
+**All seven stages done (2026-12-03) and merged to `main` locally (not pushed).** Stages 1-6
+accepted by the owner's blind rounds; the picker's follow-ups chosen at the unit (soft box);
+installed: SHUTTLE.APP of 7cb9ab0. Stage 7, the documents: PRINCIPLES (the north star's three
+kinds of set, §15 "Hands first; a look at the screen pays", §18's screen budget, §7's latch if
+always shown, §13 the view kinds; JOURNAL 2026-12-03), GOALS (G1, P5 templates, P6 the rig
+ordered, P8, P12 velocity, P13 the screen; MIDI-only tracks and themes non-goals), ROADMAP
+(templates, the panel's velocity), DESIGN's screen, the MANUAL, README (its two screenshots,
+from `tools/lab_screen.py --host`), TUTORIAL, CUJ, MODULES to the new screen. **For the owner:**
+the song list no longer names the list it shows (`all songs`, `list C`): that was the old
+header's right, gone in stage 4; it needs a place (the manual says nothing of it now).
+The work goes on in /home/programming/shuttle (main) from here; the worktree
+build-chalkwalk/wt (branch feedback-2026-11-30) is merged and may be removed.
 
 Stages 1-5 done and accepted by the owner's blind rounds (stage 5: 11/11). **Installed on the unit**
 (2026-12-02 evening): SHUTTLE.APP from 729cff8, every module rebuilt at ABI 2.3, GM.FNT.

@@ -51,8 +51,8 @@ One program, `app/main.c`, with the headers beside it (`screen.h`, `voices.h`, `
   relaunched at. The timeline-locked sequencers take their step from it, so a relaunch
   restarts them in time with no module change.
 - **Cost**: `COSTS.CFG` (measured by `tools/bench.py`, compiled in) gives each engine's cost
-  at 0-8 notes and each effect's; the estimate (every track at its voice limit) is drawn as
-  a line under the title; a late block (not one in a load's window), 0.5 s of a starved panel, or 0.34 s without
+  at 0-8 notes and each effect's; the estimate (every track at its voice limit) is a tick on
+  the top bar and one of its colours, below what really runs (the CPU now); a late block (not one in a load's window), 0.5 s of a starved panel, or 0.34 s without
   a wait calls the governor, which ends the note that frees the most engine time and is missed
   the least, and holds its track a voice lower for a while (docs/PERFORM.md).
 - **UI**: `msdk/ui.h` turns events into actions; Shuttle applies them. Two faces (SOUND, the
@@ -97,12 +97,26 @@ One program, `app/main.c`, with the headers beside it (`screen.h`, `voices.h`, `
   texts waiting for the stop) share one 2 MB space in blocks of their real size (`texts.h`,
   docs/design/2026-11-28-text-space-design.md): sized for the largest song each, they took 9 MB
   from the modules once. `tools/appmem.py` checks the modules keep 16 MB.
-- **The screen**: status bar, the chain, the focused stage's view (Euclid rings, notes,
-  levels), four parameter cells; drawn in pieces, each only if its own last cost fits the room
-  left (`ui_room`): up to the next block's finish, less the larger of the audio's recent level
-  plus a quarter block and its peak of the last 16 s plus an eighth. It may borrow the other
-  block's slack (an overrun, on purpose); it must leave the next audio its peak (JOURNAL
-  2026-11-05). The lab's text copy of the screen also runs in the wait for a block.
+- **The screen** (`screen.h`, from the `shuttle_view` that `view.h` fills; screen v2,
+  docs/design/2026-12-02-screen-v2-design.md): fixed regions, top to bottom: the top bar (the
+  song and the set's place, REC's circle, PLAY, bar.beat, tempo, clock, battery; its colour the
+  load), the track strip (a level a track, mute, focus, latch), the chain row, the body (the
+  module's picture, the master's and the CPU's side strips, a hint line at its foot, the message
+  band over it while there is something to say), the page row (the pages by name, the module's
+  status word), four knob cells, and the bottom bar (the keyboard: key, scale, octave; mutes,
+  states, scenes; violet in half select). Text in two fonts, font15 (Hako's) and a 6x10
+  (`app/font10.h`). Colours are functions (`R_*` roles, mapped by a theme), never hues, in the
+  host and the ABI. A module's picture is declared, not chosen by its name (§13): ABI 2.3's
+  `page_view` names a kind per page (steps, rings, lanes, an envelope, a wave, meters, text),
+  drawn by the host from the module's `view` data, or a canvas the module draws itself through
+  `draw` (a small set: rect, line, text; clipped to the body; a budget of pixels a draw, past it
+  cut and deferred). The host's own pages (the lists, MIX, the set) share one list piece
+  (`sc_list`: ten rows, a chip, details right-justified, a thumb), one knob page and one hint
+  line. Drawn in pieces, each skipped when its signature is unchanged and drawn only if its own
+  last cost fits the room left (`ui_room`): up to the next block's finish, less the larger of the
+  audio's recent level plus a quarter block and its peak of the last 16 s plus an eighth. It may
+  borrow the other block's slack (an overrun, on purpose); it must leave the next audio its peak
+  (JOURNAL 2026-11-05). The lab's text copy of the screen also runs in the wait for a block.
 
 ## 4. Testing
 

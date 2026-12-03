@@ -185,7 +185,7 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
   - **The record seam** (`record(mem, verb)`, optional; `docs/ux/PLAN.md` 2.4): a module that
     records sets `MOD_F_REC_NOTES` (a sequencer, on SOURCE) or `MOD_F_REC_AUDIO` (a looper, on
     VOICE) and gives `record`. Shuttle owns the record act: its REC button, the grid, the
-    count-in, the LED and the status line; it tells the module what to do and the module returns
+    count-in, the LED and the messages; it tells the module what to do and the module returns
     its state after (`MOD_RS_IDLE`, `ARMED`, `RECORDING`, `DUBBING`, with `MOD_RS_TAKE` or'd in
     while a take can be undone). The verbs: `MOD_REC_STATE` (only asks, every block: keep it
     cheap), `ARM` (waiting for the grid or PLAY), `START` (on the grid line: a first take on an
@@ -235,7 +235,7 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
     name (macro's model).
   - `cost(mem)` (optional): the share of the module's measured
     cost (COSTS.CFG) its current settings need, in thousandths; 0 or 1000: all of it. Shuttle's
-    cost line and over-budget prompt scale the table by it. `fm` reports the operators in use
+    estimate and over-budget prompt scale the table by it. `fm` reports the operators in use
     (1000, 770, 571, 325 for four to one, measured with `tools/scenarios/archive/fm_ops.py`). Measure
     the shares on the unit; don't guess them (PRINCIPLES §4).
   - `version`: yours, from 1 up (0: none). The name stays the module's identity;
@@ -306,7 +306,7 @@ Before 2.0 (the history: none of these loads now):
 | 12 | `mod_desc.npages`, `page_map`, `page_names`: the module's own pages |
 | 13 | `mod_desc.grid_first`, `grid_rows`, `grid_cols`: pages shown as a grid |
 | 14 | `mod_desc.status`: the parameter shown beside the stage's name |
-| 15 | `mod_desc.cost`: what the settings need, for the cost line |
+| 15 | `mod_desc.cost`: what the settings need, for the estimate |
 | 16 | `mod_param.flags` (hold, hidden, no glide, no state); `mod_desc.version`, `cost_m`; `save` and `load` (a block of the module's own in the song). Songs keep values by name (Shuttle's side: any ABI) |
 
 ## Building

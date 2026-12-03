@@ -120,8 +120,8 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 
 ## Sound: pages, the peek, bypass, pick pages
 
-27. Focus T3 (TRACKS held + button 3). Press VOICE, then VOICE again: its next page (a popover says
-    `2/5`). Turn SELECT: the pages go both ways, stopping at the ends.
+27. Focus T3 (TRACKS held + button 3). Press VOICE, then VOICE again: its next page (the row over the
+    knobs names the pages and lights the one shown). Turn SELECT: the pages go both ways, stopping at the ends.
     Hold VOICE and turn SELECT: the module list; let go to load the lit one, or press NO first to keep
     what you have (BACK takes a load back).
 28. **The peek**: press SOURCE, then hold VOICE and turn encoder 1: VOICE's page, turned from where
@@ -174,8 +174,8 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 ## Audio: the bounce and the looper
 
 46. PLAY. **Bounce**: KEEP held + black 3: from the next bar T3 is recorded as audio; KEEP + black 3
-    again ends it on a bar. T3 now plays the loop with its modules freed (the cost line shows what
-    was saved). NO, while it waits, calls it off.
+    again ends it on a bar. T3 now plays the loop with its modules freed (the CPU strip on the right
+    shows what was saved). NO, while it waits, calls it off.
 47. **A looper**: focus T5, VOICE `looper`, OK. On its page 2, `from` to `set` (the other tracks'
     sum). REC waits for the next bar; REC again ends on a bar and it loops; REC again: an overdub.
     TRACKS + NO takes the last layer back.
@@ -201,7 +201,7 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 ## Songs and getting out
 
 53. **KEEP**: the song is saved (a new one gets a two-word name; loops go to the stick).
-54. **Load**: the set's SONG, SELECT to another song, OK: playing, it loads behind (the title bar
+54. **Load**: the set's SONG, SELECT to another song, OK: playing, it loads behind (the top bar
     `>MeQu40%`, then `MeQu ready: OK cuts`); OK again: it comes in on the grid. **TRACKS +
     NO**: the song you left is back as it was.
 55. **Panic**: NO held + OK: every note off, the drones quiet.
