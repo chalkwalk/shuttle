@@ -38,7 +38,8 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 - **Shape it**: encoders 1-4 turn the page shown. Page 1 of every VOICE is the module's four most
   playable knobs (`work/host/modcheck --page1` lists them). They accelerate: slowly a quarter
   step a detent, fast four; time knobs step evenly by ratio, so the short end isn't cramped.
-- **More pages**: press the stage again (up to five pages; a popover says `2/5` while you move).
+- **More pages**: press the stage again (up to five pages; the row above the knobs names them, the
+  shown one lit, and the module's status word at its right).
   A stage held + TYPE pages it both ways.
 - **Another stage's knobs without leaving this one (the peek)**: hold its button and turn 1-4;
   letting go comes back.
