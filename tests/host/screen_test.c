@@ -629,8 +629,8 @@ int main(int argc, char **argv)
         CHECK(cyan > 10, "roll: E3 not falling (%u px)", cyan);
         y = RK - 1 - (int)((384 - 24) * (float)(RK - 1 - RT) / 384.0f);
         CHECK(fb[y * W + SC_CV_X + 2] == SR(R_PLAYHEAD) || fb[(y + 1) * W + SC_CV_X + 2] == SR(R_PLAYHEAD), "roll: no loop line at y %d", y);
-        for (y = RT; y < SC_MSG_Y; y++)     /* nothing outside the canvas: the strips' room is the ground */
-            CHECK(fb[y * W + 2] == S_BG && fb[y * W + W - 3] == S_BG, "roll: drawn outside x 6-233 at y %d", y);
+        for (y = RT; y < SC_MSG_Y; y++)     /* nothing outside the canvas: the gaps by the strips the ground */
+            CHECK(fb[y * W + 5] == S_BG && fb[y * W + W - 6] == S_BG, "roll: drawn outside x 6-233 at y %d", y);
         ppm(dir, "roll");
         {   /* the edit page, stopped: a box on D3's column round the 16th at beat 2 (its bottom edge on
              * the 96th it starts at), the window from the loop's start */
@@ -706,7 +706,7 @@ int main(int argc, char **argv)
                   fb[(SC_CV_Y + 1) * W + SC_CV_X + SC_CV_W - 2]);
             for (y = SC_CV_Y - 1; y < SC_MSG_Y; y++)    /* (the strips' room either side; the gap above) */
                 for (k = 0; k < W; k++)
-                    if (y < SC_CV_Y || k < SC_CV_X || k >= SC_CV_X + SC_CV_W)
+                    if ((y < SC_CV_Y && k >= SC_SIDE_W && k < W - SC_SIDE_W) || k == SC_CV_X - 1 || k == SC_CV_X + SC_CV_W)
                         CHECK(fb[y * W + k] == S_BG, "canvas: drawn outside the body at %u,%d (%04x)", k, y, fb[y * W + k]);
             cv.kgen = 101, cv_calls = 0;
             screen_draw(&cv);
@@ -754,7 +754,7 @@ int main(int argc, char **argv)
         sv.kv.n = 16, sv.kv.at = 0, sv.kv.total = 32, sv.kv.cursor = 3, sv.kv.lit = 1;
         for (c = 0; c < 16; c++)
             sv.kv.u.step[c].kind = c % 2 ? MOD_STEP_REST : c % 4 ? MOD_STEP_ACCENT : MOD_STEP_NOTE,
-            memcpy(sv.kv.u.step[c].label, c % 2 ? "." : "C4+", 4);
+            strncpy(sv.kv.u.step[c].label, c % 2 ? "." : "C4+", 8);
         sv.params = saw_p, sv.values = saw_v, sv.nparams = 4, sv.page = 0, sv.label = 0, sv.focus = 0, sv.pending = 0;
         screen_draw_all(&sv);
         flush_all();
@@ -1013,7 +1013,7 @@ int main(int argc, char **argv)
 
     /* a parameter turned: only its cell is sent */
     {
-        float vals[4] = { 1, 50, 1300, 35 };
+        static float vals[4] = { 1, 50, 1300, 35 };   /* (static: v keeps it past the block) */
         v.values = vals;
         before = writes;
         screen_draw_all(&v);
@@ -1259,10 +1259,10 @@ int main(int argc, char **argv)
                     red += fb[x + y * W] == SR(R_DANGER);
             CHECK(red > 3, "the clock lost: not crossed red (%u px)", red);
         }
-        {                                   /* the CPU: a line along the bar's foot until the side strip
-                                             * (stage 4), the estimate's tick */
+        {                                   /* the CPU: no line along the bar's foot now (the side strip,
+                                             * stage 5); the estimate's tick stays */
             t.estimate = 500, t.cpu = 50, t.beat = 2, status_all(&t);
-            CHECK(fb[W / 4 + (SC_TOP_H - 1) * W] == S_TEXT && fb[W * 3 / 4 + (SC_TOP_H - 1) * W] != S_TEXT, "the CPU line at 50 %%");
+            CHECK(fb[W / 4 + (SC_TOP_H - 1) * W] != S_TEXT, "a CPU line in the top bar");
             CHECK(fb[W / 2 - 1 + (SC_TOP_H - 2) * W] == SR(R_WARN), "the estimate's tick");
         }
         {                                   /* the longest of everything: the left and the right never meet */
@@ -1392,7 +1392,7 @@ int main(int argc, char **argv)
             /* its ink: within x 6-233, y 46-224 and, where the kind fills, near the body's edges */
             lo_x = W, hi_x = 0, lo_y = H, hi_y = 0;
             for (y = SC_BODY_Y; y < SC_MSG_Y; y++)
-                for (x = 0; x < W; x++)
+                for (x = SC_SIDE_W; x < W - SC_SIDE_W; x++)    /* (between the side strips) */
                     if (fb[y * W + x] != S_BG)
                         lo_x = x < lo_x ? x : lo_x, hi_x = x > hi_x ? x : hi_x, lo_y = y < lo_y ? y : lo_y, hi_y = y > hi_y ? y : hi_y;
             CHECK(lo_x >= 6 && hi_x <= 233 && lo_y >= 46 && hi_y <= 224,
@@ -1506,6 +1506,91 @@ int main(int argc, char **argv)
             for (x = SC_PIC_X0; x < SC_PIC_X1; x++)
                 n += fb[y * W + x] == SR(R_PULSE) || fb[y * W + x] == SR(R_ACCENT);
         CHECK(!n, "a page change mid-RINGS left %u ring px", n);
+        {                                   /* the body cleared mid-shape (a page to the same kind): the
+                                             * shape starts again, not from the part it had reached */
+            static uint16_t got[W * H];
+            memset(&k.kv, 0, sizeof k.kv), k.view = VIEW_KIND, k.kind = MOD_VIEW_STEPS, k.kv.n = 16, k.kv.lit = 3;
+            k.page = 0, screen_reset();
+            for (i = 0; i < 400 && fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + 2] != S_CELL; i++)
+                screen_draw(&k);
+            CHECK(i < 400, "STEPS never drawn a call at a time");
+            k.page = 1;
+            for (i = 0; i < 12; i++)
+                screen_draw_all(&k);
+            flush_all();
+            memcpy(got, fb, sizeof got);
+            screen_reset();
+            for (i = 0; i < 12; i++)
+                screen_draw_all(&k);
+            flush_all();
+            for (n = 0, i = 0; i < W * H; i++)
+                n += got[i] != fb[i];
+            CHECK(!n, "STEPS: the body cleared mid-shape, %u px differ from a whole redraw", n);
+        }
+    }
+    {                                       /* the side strips (screen v2 stage 5): the master's level at
+                                             * x 0-4 (green, amber over -6 dB, red over -1 dB, a held
+                                             * peak), the CPU at 235-239 (blocks on the load's colour, near
+                                             * from 65 %), redrawn only where they moved; none in track scope */
+        static struct shuttle_view sv;
+        unsigned n, x, y2, red = 0, amber = 0, green = 0, w0;
+        memset(&sv, 0, sizeof sv);
+        sv.view = VIEW_KEYS, sv.mod_name = "x", sv.params = saw_p, sv.values = saw_v, sv.nparams = 4, sv.cpu = 40;
+        sv.peak_lr[0] = 0.97f, sv.peak_lr[1] = 0.5f;
+        screen_reset();
+        screen_draw_all(&sv), flush_all();
+        ppm(dir, "strips");
+        for (y2 = SC_SIDE_TOP; y2 < SC_SIDE_BOT; y2++)
+            red += fb[y2 * W + 0] == SR(R_LEVEL_CLIP), amber += fb[y2 * W + 3] == SR(R_LEVEL_HOT), green += fb[y2 * W + 3] == SR(R_LEVEL);
+        CHECK(red > 0 && fb[(SC_SIDE_BOT - SC_SIDE_H + 2) * W + 0] == SR(R_LEVEL_CLIP), "master 0.97: no red near its top (%u)", red);
+        CHECK(green > 50 && !amber, "master 0.5: not only green (%u green, %u amber)", green, amber);
+        for (n = 0, y2 = SC_BODY_Y; y2 < SC_BODY_Y + 8; y2++)
+            for (x = 0; x < SC_SIDE_W; x++)
+                n += fb[y2 * W + x] == S_MUTED;
+        CHECK(n > 8, "master strip: no M at its top (%u px)", n);
+        CHECK(fb[(sc_cpu_y(0) + 1) * W + 237] == SR(R_LOAD_FILL), "CPU 40: the first block not the fill colour (%04x)",
+              fb[(sc_cpu_y(0) + 1) * W + 237]);
+        CHECK(fb[(sc_cpu_y(0) - 1) * W + 237] == sc_load_colour(&sv), "CPU: the gap between blocks not the strip's ground");
+        CHECK(fb[(sc_cpu_y(SC_CPU_BLOCKS - 2) + 1) * W + 237] == sc_load_colour(&sv), "CPU 40: lit near its top");
+        for (n = 0, x = 0; x < W; x++)      /* no CPU line in the top bar */
+            n += fb[(SC_TOP_H - 1) * W + x] == S_TEXT;
+        CHECK(n < 40, "the top bar still has a CPU line (%u px)", n);
+        sv.cpu = 70;
+        writes += 400000u, screen_draw_all(&sv), flush_all();
+        CHECK(fb[(sc_cpu_y(0) + 1) * W + 237] == SR(R_LOAD_FILL_NEAR), "CPU 70: not the near colour (%04x)", fb[(sc_cpu_y(0) + 1) * W + 237]);
+        {                                   /* the blocks stand off the ground at every load (from 75 %
+                                             * the ground is amber, then reddy orange, then red) */
+            static const unsigned load[] = { 40, 70, 80, 90 };
+            for (n = 0; n < 4; n++) {
+                sv.cpu = load[n], sv.dropped = 0;
+                writes += 400000u, screen_draw_all(&sv), flush_all();
+                CHECK(fb[(sc_cpu_y(0) + 1) * W + 237] != fb[(sc_cpu_y(SC_CPU_BLOCKS - 1) + 1) * W + 237],
+                      "CPU %u: the blocks the ground's colour", load[n]);
+            }
+            sv.cpu = 70;
+        }
+        sv.cpu = 40;
+        writes += 400000u, screen_draw_all(&sv), flush_all();
+        w0 = writes, sv.cpu = 42;           /* a small move: the blocks between, not the strip (a mark
+                                             * in a block far off stays: the flush sends only changes,
+                                             * so the writes alone can't tell) */
+        fb[(sc_cpu_y(30) + 1) * W + 237] = 0x1234;
+        writes += 400000u, w0 += 400000u, screen_draw_all(&sv), flush_all();
+        CHECK(writes > w0 && fb[(sc_cpu_y(30) + 1) * W + 237] == 0x1234, "CPU 40 to 42 redrew the whole strip");
+        fb[(sc_cpu_y(30) + 1) * W + 237] = sc_load_colour(&sv);
+        for (n = 0; n < 5; n++)
+            sv.col[n].name = "-";
+        sv.tscope = 1;                      /* track scope: the columns full width, no strips */
+        screen_draw_all(&sv), flush_all();
+        sv.cpu = 70, sv.peak_lr[0] = sv.peak_lr[1] = 0.97f;    /* (levels move there: the strips
+                                             * would draw if they weren't held back) */
+        screen_draw_all(&sv), flush_all();
+        CHECK(fb[(sc_cpu_y(0) + 1) * W + 237] != SR(R_LOAD_FILL_NEAR) && fb[(SC_SIDE_BOT - 3) * W + 3] != SR(R_LEVEL),
+              "track scope: the strips still drawn");
+        sv.cpu = 40, sv.peak_lr[0] = sv.peak_lr[1] = 0.5f;
+        sv.tscope = 0;
+        screen_draw_all(&sv), flush_all();
+        CHECK(fb[(sc_cpu_y(0) + 1) * W + 237] == SR(R_LOAD_FILL), "the strips not back after track scope");
     }
     puts("PASS: screen: fb flushes to an equal panel within a 0.4 ms budget a block; views drawn; unchanged = nothing sent; "
          "rings and arcs as defined, text, fmt as the C library");

@@ -475,6 +475,7 @@ enum {
     MOD_R_LOAD_HIGH,
     MOD_R_LOAD_OVER,
     MOD_R_LOAD_FILL,
+    MOD_R_LOAD_FILL_NEAR,
     MOD_R_ROLES
 };
 

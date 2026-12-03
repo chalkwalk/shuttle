@@ -20,12 +20,11 @@
 
 static const char *out;
 
-static void shot(const char *name)
+static void write_shot(const char *name)
 {
     char path[512];
     FILE *f;
     unsigned i;
-    hr_run(700);                            /* every piece drawn, in its turn */
     snprintf(path, sizeof path, "%s/%s.ppm", out, name);
     f = fopen(path, "wb");
     if (!f) {
@@ -40,6 +39,12 @@ static void shot(const char *name)
     }
     fclose(f);
     printf("shot %s | %s\n", name, status);
+}
+
+static void shot(const char *name)
+{
+    hr_run(700);                            /* every piece drawn, in its turn */
+    write_shot(name);
 }
 
 int main(int argc, char **argv)
@@ -88,5 +93,52 @@ int main(int argc, char **argv)
     shot("message");
     hr_press(BTN_ARPSEQ), hr_run(200);
     shot("mix");
+    {                                       /* the modules' pictures (stage 5), T1 playing: a source
+                                             * each on SOURCE, then polysaw's envelope on VOICE */
+        static const char *const src[] = { "euclid", "lanes", "seq", "seq2" };
+        struct slot *sm = &slots[S_MIDI], *se = &slots[S_ENGINE];
+        unsigned i;
+        if (!ui.running)
+            hr_press(B_PLAY), hr_run(300);
+        hr_press(BTN_OSCILLATOR), hr_run(100);
+        for (i = 0; i < 4; i++) {
+            sm->file = find_file(src[i], MOD_MIDI), sm->nvalues = 0, reload_all(), hr_run(50);
+            if (!sm->mem) {
+                printf("screen_shots: no %s\n", src[i]);
+                continue;
+            }
+            sm->param_page = 0;
+            if (i == 2) {                   /* seq: a phrase of a few steps, an accent, a tie */
+                static const unsigned st[] = { 60 + 2048, 63 + 2048, 63 + 128, 67 + 2048 + 512, 65 + 2048, 65 + 128, 63 + 128,
+                                               60 + 2048, 58 + 2048, 58 + 128, 60 + 2048 + 512, 60 + 128, 63 + 2048, 65 + 2048,
+                                               65 + 128, 67 + 2048 };   /* (+128 a rest) */
+                unsigned j;
+                for (j = 0; j < 16; j++)
+                    sm->value[SEQ_STEP + j] = (float)st[j], slot_set(S_MIDI, SEQ_STEP + j, sm->value[SEQ_STEP + j]);
+            }
+            if (i == 3)                     /* seq2: a key held, lit on its roll */
+                hr_key_down(WHITE(9)), hr_run(150);
+            shot(src[i]);
+            if (i == 3)
+                hr_key_up(WHITE(9)), hr_run(50);
+        }
+        if (find_file("polysaw", MOD_ENGINE) >= 0) {
+            se->file = find_file("polysaw", MOD_ENGINE), se->nvalues = 0, reload_all(), hr_run(50);
+            hr_press(BTN_FILTER), hr_run(100);
+            se->param_page = 1;             /* its env page, a note held */
+            hr_key_down(WHITE(7)), hr_run(150);
+            shot("env");
+            hr_key_up(WHITE(7));
+        }
+        {                                   /* a busy song: the load the unit would show (the host's
+                                             * own is tiny), set before each drawing, no blocks run */
+            unsigned k;
+            se->param_page = 0, hr_key_down(WHITE(7)), hr_run(300);
+            for (k = 0; k < 400; k++)
+                busy_pct = 72, cpu_peak = 0, show();
+            write_shot("busy");
+            hr_key_up(WHITE(7));
+        }
+    }
     return 0;
 }

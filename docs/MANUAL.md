@@ -16,12 +16,17 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
   hear, then the set: the running list's place (`C2/5`, `~` on a detour) and the song behind
   (`>MeQu`, `60%` while it loads, `!` when cued), the tempo, the clock, the bar, the
   CPU. It is green, amber or red by what fits (every track at its voice limit: under 75 % of a
-  block, up to 100 %, over); its lower edge is what plays now. `9/12%` on the right is the focused
-  track's share and the total, peaks.
+  block, up to 100 %, over). `9/12%` on the right is the focused track's share and the total, peaks.
+- **The side strips**, down the body's edges (not in track scope): on the left `M`, the master's
+  level, left and right, green, amber over -6 dB, red over -1 dB, with the peak held a moment
+  (1.5 s); on the right `%`, what plays now as blocks on the CPU's colour (amber from 65 %), ticks
+  at 50 and 75 %, the peak held 3 s.
 - **The chain row**: the focused track's five stages as boxes (`>` the focused stage, cyan while
   TYPE chooses), one over each stage button.
-- **The stage's picture**: Euclid rings for `euclid`, rows of dots for `lanes` (a lane a row), seq's grid, the notes sounding for a voice,
-  levels for effects, the EQ's curve, the gain taken off by the compressor and limiters.
+- **The stage's picture**, the width between the strips: what the module asks for on that page
+  (Euclid rings for `euclid`, rows of dots for `lanes`, seq's steps, an envelope's shape, a
+  sample's wave, seq2's notes), else the notes sounding for a voice, levels for effects, the EQ's
+  curve, the gain taken off by the compressor and limiters.
 - **Four cells** in line with encoders 1-4: the page's parameters. A bypassed stage's are dim.
 - **The status line** names what waits for the grid, what a question asks, and what the next press
   does (`REC at the grid  OK: now`, `back: the take`). It is one line of 33 characters; a hint

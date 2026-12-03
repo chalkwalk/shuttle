@@ -776,6 +776,7 @@ static int trash_at = -1;                   /* the SONG list in the trash: 0 its
 static unsigned trash_asked;                /* OK on the entry: "empty N songs? OK" */
 static unsigned trash_del;                  /* NO + KEEP on a song in the trash: "gone for good? OK" */
 static float out_peak;                      /* the output's peak, falling slowly */
+static float out_lr[2];                     /* its left and right (the master strip), the same */
 static char status[40] = "";
 /* The status line is one line of 33 characters (7 px each on 232): a text fits it, its hints
  * ("NO: off") only where there is room (the review 2026-11-27 C17; shuttle_test fails on any wider). */
@@ -6145,6 +6146,7 @@ static void shuttle_block(void)
     if (ui.bypass & 1u << S_MIX)        /* MIX bypassed: the output muted */
         master = 0;
     out_peak *= 0.97f;                  /* about 60 ms to fall by half */
+    out_lr[0] *= 0.97f, out_lr[1] *= 0.97f;
     for (i = 0; i < NTRACKS; i++)
         trk_peak[i] *= 0.97f;
     memset(ck, 0, sizeof ck);
@@ -6159,6 +6161,8 @@ static void shuttle_block(void)
         ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
         float pk = ax > ay ? ax : ay;
         if (pk > out_peak) out_peak = pk > 1 ? 1 : pk;
+        if (ax > out_lr[0]) out_lr[0] = ax > 1 ? 1 : ax;
+        if (ay > out_lr[1]) out_lr[1] = ay > 1 ? 1 : ay;
         if (pk * lim_gain > LIM_CEILING)    /* the limiter: down at once, back slowly; both sides */
             lim_gain = LIM_CEILING / pk, clipped = 1;
         x *= lim_gain, y *= lim_gain;

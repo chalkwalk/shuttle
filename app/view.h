@@ -877,6 +877,7 @@ static int show(void)
     v.pending = pending > -2 ? (pending >= 0 ? files[pending].title : "-") : 0;
     v.pending_shelf = pending >= 0 && files[pending].shelf;
     v.notes = sounding, v.peak = out_peak, v.voices = ninst;
+    v.peak_lr[0] = out_lr[0], v.peak_lr[1] = out_lr[1];
     v.levels[0] = trk->level, v.levels[1] = trk->send, v.levels[2] = trk->send2;  /* MIX: the track's */
     v.levels[3] = (trk->pan + 100) / 2, v.levels[4] = trk->muted ? 1.0f : 0.0f;
     v.send_fx[0] = send_fx_name(0), v.send_fx[1] = send_fx_name(1);

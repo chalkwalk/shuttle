@@ -76,6 +76,7 @@ enum sc_role {
     R_LOAD_HIGH,         /* 85 % */
     R_LOAD_OVER,         /* something dropped */
     R_LOAD_FILL,         /* the CPU strip's blocks */
+    R_LOAD_FILL_NEAR,    /* the CPU strip's blocks from 65 %: off every ground (the load colours) */
     R_ROLES
 };
 static uint16_t sc_theme[2][R_ROLES] = {
@@ -133,6 +134,7 @@ static uint16_t sc_theme[2][R_ROLES] = {
         SC(222, 64, 16),       /* LOAD_HIGH */
         SC(200, 16, 16),       /* LOAD_OVER */
         SC(76, 217, 100),      /* LOAD_FILL */
+        SC(255, 196, 120),     /* LOAD_FILL_NEAR */
     },
     {   /* 1: the background song's view (the second deck: TRACKS + PLAY), plum where the other is
          * slate, so the view can't be taken for the song heard */
@@ -187,6 +189,7 @@ static uint16_t sc_theme[2][R_ROLES] = {
         SC(222, 64, 16),       /* LOAD_HIGH */
         SC(200, 16, 16),       /* LOAD_OVER */
         SC(76, 217, 100),      /* LOAD_FILL */
+        SC(255, 196, 120),     /* LOAD_FILL_NEAR */
     },
 };
 #define SR(role)        (sc_theme[sc_pal][role])
@@ -293,6 +296,7 @@ struct shuttle_view {
     const char *send_fx[2];                 /* VIEW_MIX: the effect on send A and B, 0 none (a send level
                                              * with nothing there turns and nothing is heard: the user) */
     float peak;                             /* the output's peak, 0-1 */
+    float peak_lr[2];                       /* its left and right (the master strip) */
     unsigned voices;
     const char *message;
     float wet;                              /* the effect shown: its share */
@@ -698,7 +702,6 @@ static int sc_status(const struct shuttle_view *v)
     fb_rect(0, SC_TOP_H - 2, W, 2, bar);
     snprintf(s, sizeof s, "%3u.%u", v->bar % 1000, v->beat % 10);
     fb_text(SC_BEAT_X, 1, s, S_TEXT, FB_CLEAR, 1);
-    fb_rect(0, SC_TOP_H - 1, W * (int)cpu / 100, 1, S_TEXT);    /* (the bar's colour says how much) */
     if (v->estimate) {
         unsigned e = v->estimate > 1000 ? 1000 : v->estimate;
         fb_rect((int)(W * e / 1000) - 1, SC_TOP_H - 2, 2, 2, SR(R_WARN));
@@ -922,6 +925,10 @@ static void sc_keystrip(const struct shuttle_view *v);
 static uint32_t sc_kind_shape(const struct shuttle_view *v);
 #define SC_KIND         36                  /* the kinds' signature (the old header status's slot) */
 #define SC_CANVAS       44                  /* a canvas's (was a sampler's strip) */
+#define SC_SIDE_W       5                   /* the side strips' width (x 0-4, 235-239) */
+#define SC_SIDE_M       19                  /* their signatures (seq's old grid rows) */
+#define SC_SIDE_C       20
+#define CYCLES_PER_MS_SC 372000u            /* (the unit's cycles a ms, as sc_too_soon's) */
 /* What the old header showed (the stage, its module, page, seq's steps): its signature only. */
 static int sc_stage(const struct shuttle_view *v)
 {
@@ -1045,6 +1052,7 @@ static int sc_body(const struct shuttle_view *v)
     part = 0;
     strcpy(sc_sig[5], "drawn");
     sc_sig[3][0] = sc_sig[4][0] = 0;        /* the keys and OUT may have drawn between the strips */
+    sc_sig[SC_SIDE_M][0] = sc_sig[SC_SIDE_C][0] = 0;   /* the side strips: cleared with it */
     if (v->pending) {                       /* choosing: the module, its licence at the right, then
                                              * what it does (the licence is the picker's, screen v2) */
         snprintf(s, sizeof s, "%.20s", v->pending);
@@ -1255,7 +1263,7 @@ static int sc_mpic(const struct shuttle_view *v)
     if (!sc_changed_as(30, SC_MPIC_EQ, sig))
         return 0;
 draw_mpic:
-    fb_rect(0, 110 - SC_UP, W, 95, S_BG);
+    fb_rect(SC_SIDE_W, 110 - SC_UP, W - 2 * SC_SIDE_W, 95, S_BG);
     if (v->page == 0) {
         int px = -1, py = 0, x;
         fb_hspan(6, W - 6, 157 - SC_UP, S_LINE);    /* 0 dB */
@@ -1335,14 +1343,14 @@ static int sc_keyboard(const struct shuttle_view *v)
     }
     for (t = 0; t < 5; t++) {
         const struct track_col *c = &v->col[t];
-        int x = 2 + (int)t * 47, empty = !c->name || !strcmp(c->name, "-");
+        int x = 6 + (int)t * 46, empty = !c->name || !strcmp(c->name, "-");   /* (x 6-233: the strips beside) */
         uint16_t ink = c->focus ? SR(R_FOCUS) : c->muted || empty ? S_DIM : S_TEXT;
         snprintf(sig, sizeof sig, "%.6s|%u%u%u%u%u%u|%u|%.5s", c->name ? c->name : "-", c->state,
                  c->deviated, c->changed, c->muted, c->mute_dev, c->focus, c->level / 10, c->due ? c->due : "");
         if (!sc_changed_as(45 + t, SC_KEYS_ALL, sig))
             continue;
         drew = 1;
-        fb_rect(t ? x : 0, 122 - SC_UP, t < 4 ? 47 + (t ? 0 : x) : W - x, 40, S_BG);
+        fb_rect(t ? x : SC_SIDE_W, 122 - SC_UP, t < 4 ? 46 + (t ? 0 : x - SC_SIDE_W) : W - SC_SIDE_W - x, 40, S_BG);
         snprintf(s, sizeof s, "%.6s", empty ? "-" : c->name);
         fb_text_centre(x + 22, 124 - SC_UP, s, ink, FB_CLEAR, 1);
         if (c->due)
@@ -1716,7 +1724,7 @@ static int sc_pick(const struct shuttle_view *v)
     first = lit < rows ? 0 : lit - rows + 1;    /* (wavedrum's tom, hat, all, the user 2026-11-19) */
     snprintf(sig, sizeof sig, "pick %lx", (unsigned long)(uintptr_t)pk);
     if (sc_changed(23, sig)) {              /* the columns' names: the module's, or knobs 2-4's */
-        fb_rect(0, y0 - 2, W, 16, S_BG);
+        fb_rect(SC_SIDE_W, y0 - 2, W - 2 * SC_SIDE_W, 16, S_BG);
         for (c = 0; c < 4; c++) {
             const char *name = 0;
             if (cols > 1)
@@ -1745,7 +1753,7 @@ static int sc_pick(const struct shuttle_view *v)
         }
         if (!sc_changed(24 + r, sig))
             continue;
-        fb_rect(0, y - 2, W, rh, S_BG);
+        fb_rect(SC_SIDE_W, y - 2, W - 2 * SC_SIDE_W, rh, S_BG);
         if (cols > 1 && pk->row_names && pk->row_names[rr])
             fb_text(4, y + 3, pk->row_names[rr], lit_row ? S_TEXT : S_MUTED, FB_CLEAR, 1);
         else if (cols == 1) {
@@ -1815,7 +1823,7 @@ static int sc_mgrid(const struct shuttle_view *v)
         }
         if (!sc_changed(24 + r, sig))
             continue;
-        fb_rect(0, y - 2, W, rh, S_BG);
+        fb_rect(SC_SIDE_W, y - 2, W - 2 * SC_SIDE_W, rh, S_BG);
         if (v->page_names)
             fb_text(4, y + 3, v->page_names[page], lit ? S_TEXT : S_MUTED, FB_CLEAR, 1);
         for (c = 0; c < 4; c++) {
@@ -2202,11 +2210,14 @@ static int sc_kind(const struct shuttle_view *v)
     if (v->view != VIEW_KIND || v->kind == MOD_VIEW_CANVAS || v->pending || !sc_sig[5][0])   /* (the body first) */
         return 0;
     nparts = v->kind == MOD_VIEW_STEPS ? 4 : v->kind == MOD_VIEW_RINGS ? 2 : v->kind == MOD_VIEW_LANES ? 5 : 1;
+    if (!sc_sig[SC_KIND][0])                /* the body cleared (perhaps mid-shape): from the first part */
+        part = 0;
     if (!sc_sig[SC_KIND][0] || part) {      /* the shape, a part a call */
         if (!sc_more(SC_KIND))
             return 0;
         if (!part)
             shown[0] = shown[1] = shown[2] = shown[3] = shown[4] = -1, lit = -1, at = -1, cur = -1;
+        strcpy(sc_sig[SC_KIND], "parts");   /* (emptied by a clear while the parts go on) */
         switch (v->kind) {
         case MOD_VIEW_STEPS:
             for (i = 4 * (unsigned)part; i < 4 * (unsigned)part + 4; i++)
@@ -2282,6 +2293,118 @@ static int sc_kind(const struct shuttle_view *v)
         sc_kmeters(v, 0);
         break;
     }
+    return 1;
+}
+
+/* The side strips (screen v2 stage 5): the master's level at the left (x 0-4), the CPU at the
+ * right (235-239), beside the body from its top to the band (a pixel's ground between them and
+ * the body). Not with the tracks' columns (track scope: those are full width). */
+#define SC_SIDE_TOP     (SC_BODY_Y + 10)    /* under the letter */
+#define SC_SIDE_BOT     SC_MSG_Y            /* (exclusive) */
+#define SC_SIDE_H       (SC_SIDE_BOT - SC_SIDE_TOP)
+#define SC_SIDE_DB      48.0f               /* the master strip's floor, dB */
+/* a level 0-1 as the master strip's rows (dB, from the floor to 0 dB) */
+static int sc_side_rows(float x)
+{
+    float db = x > 1e-6f ? 20.0f * log10f(x) : -SC_SIDE_DB;
+    int h = (int)((db + SC_SIDE_DB) / SC_SIDE_DB * SC_SIDE_H + 0.5f);
+    return h < 0 ? 0 : h > SC_SIDE_H ? SC_SIDE_H : h;
+}
+/* a row's colour: green, amber over -6 dB, red over -1 dB */
+static uint16_t sc_side_ink(int row)
+{
+    float db = (float)row / SC_SIDE_H * SC_SIDE_DB - SC_SIDE_DB;
+    return db > -1.0f ? SR(R_LEVEL_CLIP) : db > -6.0f ? SR(R_LEVEL_HOT) : SR(R_LEVEL);
+}
+static void sc_side_bar(int x, int was, int now, int all)    /* rows from the foot, redrawn where moved */
+{
+    int r, a = all ? 0 : was < now ? was : now, b = all ? SC_SIDE_H : was > now ? was : now;
+    for (r = a; r < b; r++)
+        fb_rect(x, SC_SIDE_BOT - 1 - r, 2, 1, r < now ? sc_side_ink(r) : S_BG);
+}
+static int sc_side_master(const struct shuttle_view *v)
+{
+    static int shown[2], held[2], tick[2] = { -1, -1 };
+    static uint32_t at, held_at[2];
+    char sig[32];
+    int c, all = !sc_sig[SC_SIDE_M][0], h[2];
+    if (v->tscope || !sc_sig[5][0])
+        return 0;
+    for (c = 0; c < 2; c++) {
+        h[c] = sc_side_rows(v->peak_lr[c]);
+        if (h[c] >= held[c] || FB_CYCLES() - held_at[c] > 1500u * CYCLES_PER_MS_SC)   /* the peak held 1.5 s */
+            held[c] = h[c], held_at[c] = FB_CYCLES();
+    }
+    snprintf(sig, sizeof sig, "M%d,%d|%d,%d", h[0] / 2, h[1] / 2, held[0], held[1]);
+    if (!all && (!strcmp(sc_sig[SC_SIDE_M], sig) || sc_too_soon(at, v->cpu, 53, 353)))
+        return 0;
+    if (!sc_more(SC_SIDE_M))
+        return 0;
+    snprintf(sc_sig[SC_SIDE_M], sizeof sc_sig[SC_SIDE_M], "%s", sig);
+    at = FB_CYCLES();
+    if (all) {
+        fb_rect(0, SC_BODY_Y, SC_SIDE_W, SC_SIDE_BOT - SC_BODY_Y, S_BG);
+        sc_cap(0, SC_BODY_Y, 'M', S_MUTED);
+        shown[0] = shown[1] = 0, tick[0] = tick[1] = -1;
+    }
+    for (c = 0; c < 2; c++) {
+        int x = 3 * c;                      /* left 0-1, right 3-4 */
+        if (tick[c] >= 0 && tick[c] >= h[c])    /* the old tick off (unless the bar covers it) */
+            fb_rect(x, SC_SIDE_BOT - 1 - tick[c], 2, 1, S_BG);
+        sc_side_bar(x, shown[c], h[c], all);
+        shown[c] = h[c];
+        tick[c] = held[c] > h[c] && held[c] > 0 ? held[c] - 1 : -1;
+        if (tick[c] >= 0)
+            fb_rect(x, SC_SIDE_BOT - 1 - tick[c], 2, 1, sc_side_ink(tick[c]));
+    }
+    return 1;
+}
+/* the CPU: blocks of 3 rows and a row's gap on the load's colour (the old top bar's), filled to the
+ * load in the fill colour (near from 65 %), ticks at 50 and 75 %, a line at the peak of the last
+ * few seconds; only the blocks between the old level and the new redrawn */
+#define SC_CPU_BLOCKS   (SC_SIDE_H / 4)
+static int sc_cpu_y(unsigned b) { return SC_SIDE_BOT - 4 * (int)(b + 1) + 1; }  /* a block's top */
+static void sc_cpu_block(unsigned b, unsigned lit, uint16_t fill, uint16_t ground)
+{
+    unsigned tk = b == SC_CPU_BLOCKS / 2 || b == SC_CPU_BLOCKS * 3 / 4;
+    fb_rect(SC_PIC_X1 + 1, sc_cpu_y(b), SC_SIDE_W, 3, b < lit ? fill : ground);
+    fb_rect(SC_PIC_X1 + 1, sc_cpu_y(b) - 1, SC_SIDE_W, 1, tk ? S_MUTED : ground);   /* the gap above (a tick) */
+}
+static int sc_side_cpu(const struct shuttle_view *v)
+{
+    static unsigned shown, peak, pk_shown;
+    static uint16_t ground_was, fill_was;
+    static uint32_t at, peak_at;
+    char sig[40];
+    unsigned cpu = v->cpu > 100 ? 100 : v->cpu, lit = (cpu * SC_CPU_BLOCKS + 50) / 100, b, a, z;
+    uint16_t ground = sc_load_colour(v), fill = cpu >= 65 ? SR(R_LOAD_FILL_NEAR) : SR(R_LOAD_FILL);
+    int all = !sc_sig[SC_SIDE_C][0] || ground != ground_was || fill != fill_was;
+    if (v->tscope || !sc_sig[5][0])
+        return 0;
+    if (lit >= peak || FB_CYCLES() - peak_at > 3000u * CYCLES_PER_MS_SC)   /* its peak held 3 s */
+        peak = lit, peak_at = FB_CYCLES();
+    snprintf(sig, sizeof sig, "C%u|%u|%04x|%04x", lit, peak, ground, fill);
+    if (!all && (!strcmp(sc_sig[SC_SIDE_C], sig) || sc_too_soon(at, v->cpu, 53, 353)))
+        return 0;
+    if (!sc_more(SC_SIDE_C))
+        return 0;
+    snprintf(sc_sig[SC_SIDE_C], sizeof sc_sig[SC_SIDE_C], "%s", sig);
+    at = FB_CYCLES(), ground_was = ground, fill_was = fill;
+    if (all) {
+        fb_rect(SC_PIC_X1 + 1, SC_BODY_Y, SC_SIDE_W, SC_SIDE_BOT - SC_BODY_Y, ground);
+        sc_cap(SC_PIC_X1 + 1, SC_BODY_Y, '%', S_TEXT);
+        for (b = 0; b < SC_CPU_BLOCKS; b++)
+            sc_cpu_block(b, lit, fill, ground);
+    } else {
+        a = shown < lit ? shown : lit, z = shown > lit ? shown : lit;
+        for (b = a; b < z && b < SC_CPU_BLOCKS; b++)
+            sc_cpu_block(b, lit, fill, ground);
+        if (pk_shown && pk_shown != peak && pk_shown - 1 < SC_CPU_BLOCKS)   /* the old peak line off */
+            sc_cpu_block(pk_shown - 1, lit, fill, ground);
+    }
+    if (peak > lit && peak - 1 < SC_CPU_BLOCKS)     /* the peak: its block's top row */
+        fb_rect(SC_PIC_X1 + 1, sc_cpu_y(peak - 1), SC_SIDE_W, 1, S_TEXT);
+    shown = lit, pk_shown = peak;
     return 1;
 }
 
@@ -2495,10 +2618,12 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 17: return sc_bottom(v) ? SC_BOT_SIG : 0;
     case 18: return !v->tscope && sc_kind(v) ? 10 : 0;
     case 19: return !v->tscope && sc_canvas(v) ? 10 : 0;
+    case 20: return sc_side_master(v) ? 10 : 0;
+    case 21: return sc_side_cpu(v) ? 10 : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
     }
 }
-#define SC_PIECES 20
+#define SC_PIECES 22
 
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and

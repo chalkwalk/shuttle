@@ -28,6 +28,12 @@ STATES = [
     ("tracks", "TRACKS held: the tracks' columns"),
     ("message", "a message showing (KEEP tapped: 'hold it')"),
     ("mix", "the track's MIX page"),
+    ("euclid", "euclid on SOURCE, playing: its rings"),
+    ("lanes", "lanes on SOURCE, playing: its rows"),
+    ("seq", "seq on SOURCE, playing: its steps"),
+    ("seq2", "seq2 on SOURCE, a key held: its roll"),
+    ("env", "polysaw's envelope page on VOICE, a note held"),
+    ("busy", "a busy song (CPU 72 %, set by hand on the computer): the side strips"),
 ]
 
 
