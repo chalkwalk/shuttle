@@ -324,6 +324,10 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 - **Powering off with unsaved changes** (the power button, auto-off, or a flat battery): the screen
   asks `FaWi unsaved: hold KEEP saves` for 5 s. Hold KEEP to save; do nothing and it goes off, the
   work kept in `RECOVER.CFG` as above.
+- **Auto off**: on batteries Shuttle powers off after 10 minutes untouched and silent, or an hour
+  untouched. On outside power (the jack, or a computer's USB) the set's list `auto off` says when:
+  `off`, `1 h`, `2 h`, `4 h` or `8 h` (at first) untouched, with 10 minutes silent. While a computer
+  has the unit as a USB device it never powers off by itself.
 - **The battery**: at `BAT!` (its lowest reading) the status line says `battery low` (with unsaved
   changes: `hold KEEP to save`), once a minute. After 10 minutes at `BAT!` Shuttle powers off,
   asking first as above.

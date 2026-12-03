@@ -160,7 +160,7 @@ static unsigned stage_bypass_bit(unsigned st)   /* (bit 4 is MIX's: S_MIX is a s
 /* MIX's parameters, Shuttle's own */
 enum { X_MASTER, X_VOICES, X_TEMPO, X_CLOCK, X_KEY, X_MODE, X_METER, X_UNIT, X_SRC, X_VOICE, X_FXA, X_FXB,
        X_L1TO, X_L1AMT, X_L1RATE, X_L1WAVE,
-       X_WHL_TO, X_WHL_AMT, X_PRS_TO, X_PRS_AMT, X_BEND, X_PPQN_IN, X_CLK_OUT, X_PPQN_OUT, X_GLIDE, X_MOUT, X_MOUT_CH, X_LOCAL, X_SEED, X_SWING, X_SWOFF, X_INCH, X_GRID, X_FADE, X_DUCK, X_DKEY, X_DREL, X_DISK, X_MIDI, X_MPE_BEND, X_MPE_Y, X_CLICK, X_PGM, X_USB, X_SPREAD, X_ORDER, X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY, X_KEYS, NMIX };
+       X_WHL_TO, X_WHL_AMT, X_PRS_TO, X_PRS_AMT, X_BEND, X_PPQN_IN, X_CLK_OUT, X_PPQN_OUT, X_GLIDE, X_MOUT, X_MOUT_CH, X_LOCAL, X_SEED, X_SWING, X_SWOFF, X_INCH, X_GRID, X_FADE, X_DUCK, X_DKEY, X_DREL, X_DISK, X_MIDI, X_MPE_BEND, X_MPE_Y, X_CLICK, X_PGM, X_USB, X_SPREAD, X_ORDER, X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY, X_KEYS, X_AUTO_OFF, NMIX };
 /* One LFO a track, one target (PLAN D17, phase 6: the second LFO, the second targets and the four
  * performance controls went; a track held in SET turns its VOICE's page 1 instead, 2.7) */
 #define NLFO            1
@@ -187,6 +187,7 @@ static const uint8_t mix_file[NMIX] = {
     X_ORDER,                                /* (Shuttle's: SET.CFG) */
     X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY,     /* (Shuttle's: SET.CFG) */
     X_KEYS,                                 /* (Shuttle's: SET.CFG) */
+    X_AUTO_OFF,                             /* (Shuttle's: SET.CFG) */
 };
 enum { MOUT_OFF, MOUT_KEYS, MOUT_SOURCE, MOUT_CHAIN };  /* MIX midi out: what USB MIDI out plays */
 enum { LOCAL_OFF, LOCAL_ON, LOCAL_REMOTE };   /* MIX local; remote: the keys only out, MIDI in plays */
@@ -271,6 +272,7 @@ static const struct mod_param mix_params[NMIX] = {
     { "glide", "", 0, 1, 0, MOD_INT },          /* glide first's: 4 or 8 bars */
     { "cut key", "", 0, 1, 0, MOD_INT },        /* ignore, match (the nearest, within +-6) */
     { "keys", "", 0, 1, 0, MOD_INT },           /* at start: full or half select (ui.half) */
+    { "auto off", "", 0, 4, 4, MOD_INT },       /* on outside power: off, 1, 2, 4, 8 h untouched (pwr_ext_s) */
 };
 static const char *const mix_short[NMIX] = {
     [X_L1TO] = "to", [X_L1AMT] = "amount", [X_L1RATE] = "rate", [X_L1WAVE] = "wave",
@@ -314,7 +316,7 @@ static const uint8_t set_list[] = {         /* the set's: the meter, the clock, 
     X_DKEY, X_DREL, X_DISK, X_USB, X_SPREAD, X_ORDER,
     X_CLICK, X_SEED,                        /* (were on the set's MIX page) */
     X_CUT_TEMPO, X_CUT_BARS, X_CUT_KEY,     /* (and on SONG's second page while a song is behind) */
-    X_KEYS,
+    X_KEYS, X_AUTO_OFF,
 };
 static unsigned list_pos[2];                /* the line each list is on: the track's (one for all), the set's */
 static const uint8_t mix_map[] = {
@@ -422,6 +424,7 @@ static const char *mix_label(unsigned i, float x)
     case X_CUT_BARS: return v ? "8 bars" : "4 bars";
     case X_CUT_KEY: return v ? "match" : "ignore";
     case X_KEYS:    return v ? "half" : "full";
+    case X_AUTO_OFF: return v < 5 ? (const char *[]){ "off", "1 h", "2 h", "4 h", "8 h" }[v] : 0;
     case X_CLICK:   return v < 3 ? (const char *[]){ "off", "rec", "on" }[v] : 0;
     case X_CLOCK:   return v < CLK_NSOURCES ? (const char *[]){ "int", "USB", "SYNC" }[v] : 0;
     case X_CLK_OUT: return v < 4 ? outs[v] : 0;
@@ -5724,7 +5727,9 @@ static void stick_wait(void)
  *       * 1 hour (3600 s) with no interaction regardless of output.
  *   - On outside power (GP4[11], or a computer's USB: the user's unit went off "even on AC power",
  *     2026-11-30, on the computer's 5 V, which GP4[11] doesn't see): full brightness (127), and
- *     off only after 8 hours with no interaction and 10 min with no output. */
+ *     off only after the set's "auto off" (off, 1, 2, 4, 8 h; 8 h at first) with no interaction
+ *     and 10 min with no output; never while a computer has the USB port (the lab, MIDI, the disk
+ *     may be why it's on: the owner, 2026-12-02). On batteries the hour stays, whatever it says. */
 #define PWR_BL_FULL     127u
 #define PWR_BL_BAT      108u
 #define PWR_BL_MIN      25u
@@ -5734,12 +5739,19 @@ static void stick_wait(void)
 #define PWR_OFF_IDLE_S  3600u
 #define PWR_OFF_EXT_S   (8u * 3600u)
 
-static unsigned pwr_step(int on_bat, uint32_t idle_s, uint32_t quiet_s, int *want_off)
+/* Outside power's limit in seconds, 0 never: a computer has the USB port, or the setting is off */
+static uint32_t pwr_ext_s(int computer, float setting)
+{
+    unsigned v = (unsigned)(setting + 0.5f);
+    return computer || !v ? 0 : 3600u << (v - 1);
+}
+
+static unsigned pwr_step(int on_bat, uint32_t ext_s, uint32_t idle_s, uint32_t quiet_s, int *want_off)
 {
     unsigned steps, n;
     *want_off = 0;
     if (!on_bat) {
-        *want_off = idle_s >= PWR_OFF_EXT_S && quiet_s >= PWR_OFF_QUIET_S;
+        *want_off = ext_s && idle_s >= ext_s && quiet_s >= PWR_OFF_QUIET_S;
         return PWR_BL_FULL;
     }
     if (idle_s >= PWR_OFF_IDLE_S || (idle_s >= PWR_OFF_QUIET_S && quiet_s >= PWR_OFF_QUIET_S))
@@ -5751,11 +5763,21 @@ static unsigned pwr_step(int on_bat, uint32_t idle_s, uint32_t quiet_s, int *wan
     return PWR_BL_BAT - (PWR_BL_BAT - PWR_BL_MIN) * steps / n;
 }
 
-/* On batteries: GP4[11] says not, and no computer has the USB port (configured, its 5 V valid) */
+/* A computer has the USB port: configured, its 5 V valid */
+static int pwr_computer(void)
+{
+#ifdef _TMS320C6X
+    return usb.config && (USB_R8(USB_DEVCTL) >> 3 & 3) == 3;
+#else
+    return 0;
+#endif
+}
+
+/* On batteries: GP4[11] says not, and no computer has the USB port */
 static int pwr_on_bat(void)
 {
 #ifdef _TMS320C6X
-    return controls_battery() >= 0 && !(usb.config && (USB_R8(USB_DEVCTL) >> 3 & 3) == 3);
+    return controls_battery() >= 0 && !pwr_computer();
 #else
     return 0;
 #endif
@@ -5811,7 +5833,7 @@ static void pwr_service(void)
     on_bat = pwr_on_bat();
     idle_s = (blk_n - pwr_act_blk) / 750;
     quiet_s = (blk_n - pwr_out_blk) / 750;
-    want = pwr_step(on_bat, idle_s, quiet_s, &want_off);
+    want = pwr_step(on_bat, pwr_ext_s(pwr_computer(), mix[X_AUTO_OFF]), idle_s, quiet_s, &want_off);
 #ifdef _TMS320C6X
     static uint32_t low_since;
     switch (pwr_low(on_bat ? controls_battery() : -1, blk_n / 750, &low_since)) {

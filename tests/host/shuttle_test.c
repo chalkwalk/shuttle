@@ -8194,18 +8194,37 @@ int main(int argc, char **argv)
                     int off = 0;
                     /* on outside power (the jack, or a computer's USB): off only after 8 h untouched and
                      * 10 min quiet (the user, 2026-11-30: it went off "even on AC power") */
-                    CHECK(pwr_step(0, 9999, 9999, &off) == PWR_BL_FULL && !off, "pwr AC: full, on at 9999 s");
-                    CHECK(pwr_step(0, 8 * 3600 - 1, 9 * 3600, &off) == PWR_BL_FULL && !off, "pwr AC: on under 8 h");
-                    CHECK(pwr_step(0, 8 * 3600, 600, &off) == PWR_BL_FULL && off, "pwr AC: off at 8 h untouched, quiet");
-                    CHECK(pwr_step(0, 9 * 3600, 10, &off) == PWR_BL_FULL && !off, "pwr AC: on at 9 h untouched, playing");
-                    CHECK(pwr_step(1, 0, 0, &off) == PWR_BL_BAT && !off, "pwr bat 0s: 15%% dim");
-                    CHECK(pwr_step(1, 90, 0, &off) == (PWR_BL_BAT + PWR_BL_MIN + 1) / 2 && !off, "pwr bat 90s: midpoint");
-                    CHECK(pwr_step(1, 180, 0, &off) == PWR_BL_MIN && !off, "pwr bat 180s: 80%% dim floor");
-                    CHECK(pwr_step(1, 599, 599, &off) == PWR_BL_MIN && !off, "pwr bat 599s quiet: still on");
-                    CHECK(pwr_step(1, 600, 600, &off) == PWR_BL_MIN && off, "pwr bat 600s quiet: auto off");
-                    CHECK(pwr_step(1, 600, 10, &off) == PWR_BL_MIN && !off, "pwr bat 600s playing: stays on");
-                    CHECK(pwr_step(1, 3599, 0, &off) == PWR_BL_MIN && !off, "pwr bat 3599s playing: stays on");
-                    CHECK(pwr_step(1, 3600, 0, &off) == PWR_BL_MIN && off, "pwr bat 3600s playing: auto off");
+                    CHECK(pwr_step(0, PWR_OFF_EXT_S, 9999, 9999, &off) == PWR_BL_FULL && !off, "pwr AC: full, on at 9999 s");
+                    CHECK(pwr_step(0, PWR_OFF_EXT_S, 8 * 3600 - 1, 9 * 3600, &off) == PWR_BL_FULL && !off, "pwr AC: on under 8 h");
+                    CHECK(pwr_step(0, PWR_OFF_EXT_S, 8 * 3600, 600, &off) == PWR_BL_FULL && off, "pwr AC: off at 8 h untouched, quiet");
+                    CHECK(pwr_step(0, PWR_OFF_EXT_S, 9 * 3600, 10, &off) == PWR_BL_FULL && !off, "pwr AC: on at 9 h untouched, playing");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 0, 0, &off) == PWR_BL_BAT && !off, "pwr bat 0s: 15%% dim");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 90, 0, &off) == (PWR_BL_BAT + PWR_BL_MIN + 1) / 2 && !off, "pwr bat 90s: midpoint");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 180, 0, &off) == PWR_BL_MIN && !off, "pwr bat 180s: 80%% dim floor");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 599, 599, &off) == PWR_BL_MIN && !off, "pwr bat 599s quiet: still on");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 600, 600, &off) == PWR_BL_MIN && off, "pwr bat 600s quiet: auto off");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 600, 10, &off) == PWR_BL_MIN && !off, "pwr bat 600s playing: stays on");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 3599, 0, &off) == PWR_BL_MIN && !off, "pwr bat 3599s playing: stays on");
+                    CHECK(pwr_step(1, PWR_OFF_EXT_S, 3600, 0, &off) == PWR_BL_MIN && off, "pwr bat 3600s playing: auto off");
+                    /* the setting and the computer (the owner, 2026-12-02): auto off on outside power
+                     * off, 1, 2, 4 or 8 h (8 h at first); never while a computer has the USB port; on
+                     * batteries the hour stays whatever it says */
+                    CHECK(X_AUTO_OFF >= X_GLOBAL && mix_params[X_AUTO_OFF].def == 4
+                          && !strcmp(mix_label(X_AUTO_OFF, 0), "off") && !strcmp(mix_label(X_AUTO_OFF, 1), "1 h")
+                          && !strcmp(mix_label(X_AUTO_OFF, 4), "8 h"), "pwr: the auto off setting");
+                    {
+                        unsigned k, in = 0;
+                        for (k = 0; k < sizeof set_list; k++)
+                            in |= set_list[k] == X_AUTO_OFF;
+                        CHECK(in, "pwr: auto off on the set's list");
+                    }
+                    CHECK(pwr_ext_s(0, 4) == 8 * 3600 && pwr_ext_s(0, 3) == 4 * 3600 && pwr_ext_s(0, 2) == 2 * 3600
+                          && pwr_ext_s(0, 1) == 3600 && pwr_ext_s(0, 0) == 0, "pwr: the setting's hours");
+                    CHECK(pwr_ext_s(1, 4) == 0 && pwr_ext_s(1, 1) == 0, "pwr: a computer: never");
+                    CHECK(pwr_step(0, 0, 99 * 3600, 99 * 3600, &off) == PWR_BL_FULL && !off, "pwr AC, never: on at 99 h");
+                    CHECK(pwr_step(0, 3600, 3600, 600, &off) == PWR_BL_FULL && off, "pwr AC, 1 h: off at 1 h, quiet");
+                    CHECK(pwr_step(0, 3600, 3599, 600, &off) == PWR_BL_FULL && !off, "pwr AC, 1 h: on under it");
+                    CHECK(pwr_step(1, 0, 3600, 0, &off) == PWR_BL_MIN && off, "pwr bat, the setting off: the hour stays");
                 }
                 mix[X_GRID] = g0;
                 for (i = 0; i < SEQ_MAX; i++)   /* (a new seq's again, for what follows) */
