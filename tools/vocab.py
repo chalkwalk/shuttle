@@ -94,16 +94,16 @@ class Vocab:
 
     def turn(self, e):
         self.moved.update(self.held)
-        enc = "TYPE" if e == "TYPE" else "1-4"
+        enc = "SELECT" if e == "TYPE" else "1-4"   # (the lab names the first encoder TYPE; the table SELECT, D34)
         h = self.held[-1] if self.held else None
         if h is None:
-            self.use(enc, {("TYPE", "SOUND"): "choose the focused stage's module (OK confirms)",
-                           ("TYPE", "SET"): "track 1's level", ("1-4", "SOUND"): "the page",
+            self.use(enc, {("SELECT", "SOUND"): "the focused stage's pages (empty: its module, OK loads)",
+                           ("SELECT", "SET"): "track 1's level", ("1-4", "SOUND"): "the page",
                            ("1-4", "SET"): "levels of tracks 2-5"}[(enc, self.face)])
         elif h == "PLAY" and enc == "1-4":
             self.use("1-4", "the tempo")
         elif h in STAGES and self.face == "SOUND":
-            self.use(enc, "that stage's pages, both ways" if enc == "TYPE" else "the peek: that stage's page")
+            self.use(enc, "that stage's module (let go: load)" if enc == "SELECT" else "the peek: that stage's page")
         elif h in STAGES and enc == "1-4":
             self.use("1-4", "that track's sound (its VOICE's page 1)")
         else:
@@ -205,7 +205,7 @@ def test():
         v.down(b), v.up(b)
         t[0] += gap
     tap("FILTER"), tap("FILTER")                        # focus VOICE, its next page
-    v.turn("TYPE"), tap("OK")                           # a module chosen and loaded
+    v.turn("TYPE"), tap("OK")                           # SELECT (an empty stage: a module chosen, loaded)
     v.down("TRACKS"), v.down("ARPSEQ"), v.up("ARPSEQ"), v.up("TRACKS")   # button 5 + TRACKS: focus T5
     v.down("TRACKS"), v.key(5), v.up("TRACKS")          # black 1 (key 5) + TRACKS: T1's mute, on the grid
     v.down("KEEP"), v.key(6), v.up("KEEP")             # black 6 (controls.h 6): keep a state
@@ -225,7 +225,7 @@ def test():
     v.keys = 0
     v.notes([0, 5])
     v.down("REC"), v.turn("TYPE"), v.up("REC")          # a gesture the table doesn't have
-    want = {"focus the stage", "the focused one again: its next page", "choose the focused stage's module (OK confirms)",
+    want = {"focus the stage", "the focused one again: its next page", "the focused stage's pages (empty: its module, OK loads)",
             "yes; else all that waits, now; else let the latch go", "focus that track", "low five: that track's mute, on the grid",
             "middle five: keep a state there", "middle five: a state, on the grid", "middle five: the state now", "says to tap it twice",
             "latch the SET face", "focus that track (latched: as with TRACKS held)", "the grid, as with TRACKS held (low: mutes)",

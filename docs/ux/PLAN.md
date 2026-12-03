@@ -46,7 +46,7 @@ Added after phase 1, from what the code showed (the user, 2026-11-16 afternoon):
 | D22 | **NO wipes from its press; a tap wipes nothing.** While recording the wipe starts at NO's press, as heard; NO let go with nothing else used was a tap: what it wiped comes back and the tap calls off. The player feels no threshold (no long press, 2.3). 2026-11-19, the user: a wipe that has passed a step after its press's own was a hold, and stays when let go (each came back). | a tap that wiped a sliver |
 | D23 | **TRACKS and NO in either order.** Both held: a black key takes that waiting target off; let go with nothing used: BACK. NO first: its wipe is undone when TRACKS joins. | BACK at NO's press after TRACKS, and the opposite order meaning something else |
 | D24 | **A button that also holds acts on its release, as at its press.** The press is stamped; the act catches up, nothing is undone. PLAY from stop: the first step sounds at the release, the clock runs from the press. A launch pressed before a boundary and let go after it is that boundary's: it happens at the release, its clips moved on by the overshoot. (A KEEP + target acts on the target's press, so it keeps what sounded then.) | acting at the release's time |
-| D25 | **Pages both ways: a stage held + TYPE.** Tapping the focused stage again still goes on a page. A stage's module is chosen on the focused stage only (TYPE, OK). | stage held + TYPE as its module list; the page jump on the cut list |
+| D25 | *Superseded by D34.* **Pages both ways: a stage held + TYPE.** Tapping the focused stage again still goes on a page. A stage's module is chosen on the focused stage only (TYPE, OK). | stage held + TYPE as its module list; the page jump on the cut list |
 | D26 | **A control's count is table 2.7's cells** (alone, a thing held, each shift: at most 4); its outcomes are shown, not budgeted. UP + DOWN for octave 0 goes; UP/DOWN don't page. | "meanings of the busiest control" |
 | D27 | **An audio track's input is a knob: AUX, track 1-5, or the set's mix** (the master's output, resampled; the recording track left out of it). Several tracks together: mute the others and record the set. No gesture of its own. Journey A8. | AUX or one track only |
 
@@ -65,6 +65,7 @@ Added with the second deck and the lists (the user, 2026-11-26 and 2026-11-27):
 | D31 | **A second deck: a song is built behind the one playing, and TRACKS + OK cuts to it** on the grid, its sends' tails and notes carried through. OK on a song while playing builds it behind; an early cut waits until it is built (`MeQu cued, 60%`); stopping with a cut cued makes the cut. TRACKS + PLAY shows the song behind (its entry scene and mutes). BACK after a cut cues the cut back. Spec: `docs/design/2026-11-26-second-deck-design.md`. | a song load as the only change: a gap and a cold start |
 | D32 | **Song lists on the white keys, A to V.** KEEP + white adds the song heard, from any page (the user, 2026-11-27; a second press never takes it out); on SONG's list only, NO + white takes it out, TRACKS + white shows that list; a list played from its view runs in order (OK: the next, built behind) and ends after its last song; a load from all songs is a detour the list waits through. A `# title:` line names a list. Spec: `docs/design/2026-11-27-song-lists-design.md`. | the one set list (`SETLIST.CFG`) |
 | D33 | **The title names the song heard, always; the set's state on its right** (`C2/5~ >MeQu60%!`). **The status line is one line of 33 characters**: a hint (`NO: off`, `BACK: undo`) shows only where it fits, and the host tests fail on a wider text. TRACKS held alone names what BACK would take back. The review of 2026-11-27, C17 and C18. | the next song in the title with a `?`; texts cut off at 39 characters |
+| D34 | **SELECT pages; a held stage chooses its module** (2026-12-02, `docs/design/2026-12-02-select-design.md`). The first encoder is SELECT. Alone, on a stage with a module, it pages both ways and stops at the ends; on an empty stage it opens the module list (OK loads); a list page or a fifth parameter keeps it. A stage held + SELECT is that stage's module list: letting go loads the lit one, NO first cancels, OK loads and keeps the list, BACK undoes. MIDI FX pages onto its empty slot, where a held MFX + SELECT adds. Supersedes D25. | a module loaded by a bare turn; paging with two hands |
 
 Also taken from `RETHINK.md` as given: no songs or habits to protect; not only for the owner; the
 saturation rule; a memory cost in the measure; a test suite on the unit; `print > seq` dropped;
@@ -74,7 +75,7 @@ saturation rule; a memory cost in the measure; a test suite on the unit; `print 
 
 ### 2.1 The buttons, renamed
 
-The five stage buttons sit above the five encoders (TYPE, 1-4), a column each. The other eight:
+The five stage buttons sit above the five encoders (SELECT, printed TYPE on the bare panel; 1-4), a column each. The other eight:
 
 The block is four columns by two rows, right of the stage buttons; the lower row is nearer the
 keys. Three LEDs: one by the upper right button, one above each of the lower middle two. The user's
@@ -105,7 +106,7 @@ on a tap, the octave pair lit or flashing), so its "[guess]" and "[open]" marks 
 
 The face decides what the five buttons and five encoders are. It never changes the keys.
 
-- **SOUND** (the focused chain): the buttons are its five stages; TYPE chooses the stage's module
+- **SOUND** (the focused chain): the buttons are its five stages; SELECT pages a stage, and a stage held + SELECT chooses its module (D34)
   (OK confirms); encoders 1-4 are the page.
 - **SET** (all the tracks): the buttons are tracks 1-5, a tap is a mute; the five encoders are the
   five levels, **encoder n under button n is track n** (today encoder n is track n + 1).
@@ -129,8 +130,8 @@ The screen's top line says the face and the focus, large, always (CUJ rule 5).
 ### 2.3 Seven rules
 
 1. **Tap a thing: go to it, or toggle it.** A stage: focus it. A track: mute. A state or scene: launch.
-   **Tap a focused stage again: its next page** (wraps); hold a stage and turn TYPE for its pages
-   both ways (D25).
+   **Tap a focused stage again: its next page** (wraps); turn SELECT for its pages both ways
+   (D34; a stage held + SELECT is its module list, let go loads).
 2. **Hold a thing and turn: its knobs.** A stage: its page, from anywhere (the peek). A track button:
    its sound (the VOICE's page 1). A scene key: morph toward it. PLAY: the tempo (or tap REC with it held).
 3. **Hold a thing and press OK: switch it.** A stage: bypass. A track: solo. Keys: latch them.
@@ -191,16 +192,16 @@ TRACKS held + the focused track's own key focuses the sixth chain; the same key 
 (D18). The screen's chain row shows it as a sixth box, so the way there is drawn. It has the same
 five buttons:
 
-| Button | Stage | TYPE chooses | Page 1 |
+| Button | Stage | SELECT (held stage) chooses | Page 1 |
 |---|---|---|---|
 | 1 | SONG | the song (OK loads; the first entry is a new song) | tempo, key, scale, grid |
 | 2 | SEND A | an effect | its page |
 | 3 | SEND B | an effect | its page |
-| 4 | INSERT | nothing: TYPE is the EQ's low band (D28) | the EQ, then the dynamics: a pick page (encoder 1: comp, times with drive, limiter, wall, master level and return; the page budget, the user 2026-11-18) |
+| 4 | INSERT | nothing: SELECT is the EQ's low band (D28) | the EQ, then the dynamics: a pick page (encoder 1: comp, times with drive, limiter, wall, master level and return; the page budget, the user 2026-11-18) |
 | 5 | MIX | nothing | the unit's list (4.3); the master level moved to INSERT's dynamics (2026-11-18) |
 
 This is the home of the flow the user asked for (build, then tune the master, then perform): focus
-the set, tune, tap TRACKS for SET, play. Loading a song is "TYPE, then OK", as a module is. The
+the set, tune, tap TRACKS for SET, play. Loading a song is "SELECT, then OK" on SONG. The
 song's name is two words picked with encoders 1 and 2 (no keys as letters).
 
 ### 2.7 What each control means, complete
@@ -208,7 +209,7 @@ song's name is two words picked with encoders 1 and 2 (no keys as letters).
 | Control | Alone | A thing held | TRACKS held | KEEP held |
 |---|---|---|---|---|
 | stage buttons | SOUND: stage, again next page. SET: mute (double tap: now) | | a tap: focus that track (again: the set); hold one, tap others: a key group | |
-| TYPE | SOUND: module. SET: track 1's level | a stage: its pages, both ways | the other face | |
+| SELECT | SOUND: the pages (empty: module). SET: track 1's level | a stage: its module, let go loads (D34) | the other face | |
 | 1-4 | SOUND: the page. SET: levels 2-5 | stage: peek. track: its sound. scene key: morph. PLAY: tempo | the other face | |
 | black keys | notes | | mutes, states, scenes (double tap: now) | store a state or a scene; a track: bounce in place |
 | white keys | notes | | notes | |
@@ -264,7 +265,7 @@ list entry that re-aims one of the four, without a new gesture.
 ### 4.3 The list: hidden, but on the unit
 
 The user doesn't want parameters that only a host tool can reach. So every MIX stage (a track's, the
-set's) ends in one **list** page: TYPE scrolls it, encoder 1 sets the value, one line a value, with
+set's) ends in one **list** page: SELECT scrolls it, encoder 1 sets the value, one line a value, with
 its name in full. A track's list holds its wiring (LFO rate, shape and targets, wheel and pressure
 aims, MIDI channel and out mode, MPE, program). The set's list holds the rig and the unit (clock
 source and pulses, USB role, disk owner, seed). It is one new form, counted in the budget, and it
@@ -284,7 +285,7 @@ moves to a knob page and something else moves out.
 | MENU twice within 2 s; "press again: call off"; every double tap but "now" (the latch, the looper's keep); OK held for panic; SAVE held | one window, one meaning (2.3) |
 | the aim gesture, aimed controls as knobs, `~` marks, touch-then-turn | D11; 4.2 |
 | the peek page memory | at most 4 pages |
-| a stage's module list from anywhere (stage held + TYPE) | D25: that is paging now; tap the stage first |
+| a held stage's turn of SELECT as paging | D34: SELECT alone pages; a held stage + SELECT chooses its module |
 | UP + DOWN for octave 0; UP/DOWN paging; the white keys as targets | D26, D18 |
 | pin | D10 |
 | the 4 + 5 pair and its paging | D7: the sends are stages of the set |

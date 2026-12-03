@@ -5466,6 +5466,15 @@ int main(int argc, char **argv)
             printf("by name: %s", line), i++;
         pclose(g);
         CHECK(!i, "kinds: %u pictures still chosen by a module's name", i);
+        /* the first encoder is SELECT (D34): no "TYPE" left in what the player reads */
+        g = popen("grep -n '\"[^\"]*TYPE[^\"]*\"' app/*.h app/main.c msdk/ui.h"
+                  " | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*(\\*|/\\*)'", "r");
+        CHECK(g, "SELECT: grep");
+        i = 0;
+        while (fgets(line, sizeof line, g))
+            printf("TYPE still: %s", line), i++;
+        pclose(g);
+        CHECK(!i, "SELECT: %u strings still say TYPE", i);
     }
     {   /* the band leaves out what the strip, the chain and REC's circle say (screen v2): a record
          * state alone goes, a prompt (what a press does now) stays */

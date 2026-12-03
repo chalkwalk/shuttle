@@ -258,7 +258,7 @@ static void set_stage_go(unsigned st)
         ui.focus = set_ret, set_page = set_page_list[st][0];
     }
     if (st == 0 && patch_shown == patch)
-        snprintf(status, sizeof status, "%s  TYPE: songs", song_called(patch));
+        snprintf(status, sizeof status, "%s  SELECT: songs", song_called(patch));
     else
         snprintf(status, sizeof status, "set: %s", set_stage_name[st]);
 }
@@ -412,7 +412,7 @@ static void list_show(unsigned l)           /* TRACKS + white key l */
     int i;
     if (list_view == (int)l) {
         list_view = -1;
-        snprintf(status, sizeof status, "all songs  TYPE: songs");
+        snprintf(status, sizeof status, "all songs  SELECT: songs");
         return;
     }
     if (!list_len[l]) {
@@ -437,7 +437,7 @@ static void list_key_add(unsigned l)        /* KEEP + white key l */
     unsigned n = list_target();
     int r;
     if (!n) {
-        snprintf(status, sizeof status, ui.list_keys ? "KEEP+key: TYPE a saved song first" : "KEEP+key: KEEP the song first");
+        snprintf(status, sizeof status, ui.list_keys ? "KEEP+key: a saved song first" : "KEEP+key: KEEP the song first");
         return;
     }
     r = list_add(l, n);
@@ -468,7 +468,7 @@ static void list_key_move(int d)            /* KEEP + TYPE: the song a place on 
 {
     unsigned n = list_target();
     if (list_view < 0 || !n || list_slot(lists[list_view][list_cur]) != n) {
-        snprintf(status, sizeof status, "KEEP+TYPE: in a list (TRACKS+key)");
+        snprintf(status, sizeof status, "KEEP+SELECT: show a list first");
         return;
     }
     list_cur = list_move((unsigned)list_view, list_cur, d);
@@ -541,7 +541,7 @@ static void song_one(int d)
     }
     empty_asked = -1, patch_shown = n;
     if (patch_shown == patch)
-        snprintf(status, sizeof status, "%s  TYPE: songs", song_called(patch));
+        snprintf(status, sizeof status, "%s  SELECT: songs", song_called(patch));
     else
         snprintf(status, sizeof status, "%s: OK loads", song_called(patch_shown));
 }
@@ -563,7 +563,7 @@ static void song_unkeep(void)
     }
     n = patch_shown;
     if (trash_at == 0 || empty_asked >= 0 || !patch_exists(n)) {
-        snprintf(status, sizeof status, "TYPE to a song first");
+        snprintf(status, sizeof status, "SELECT a song first");
         return;
     }
     if (n == patch || n == song_due) {

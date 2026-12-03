@@ -143,9 +143,9 @@ static const struct ui_rule ui_grammar[] = {
     { "stage", "", "SOUND", "tap", "focus the stage", "", "", UI_STAGE },
     { "stage", "", "SOUND", "tap", "the focused one again: its next page", "", "", UI_STAGE },
     { "stage", "", "SET", "tap", "focus that track (latched: as with TRACKS held)", "", "", UI_FOCUS },
-    { "TYPE", "", "SOUND", "turn", "choose the focused stage's module (OK confirms)", "", "", UI_TYPE },
-    { "TYPE", "", "SET", "turn", "track 1's level", "", "", UI_LEVEL },
-    { "TYPE", "a stage", "SOUND", "hold + turn", "that stage's module (let go: load)", "", "", UI_HOLD_SELECT },
+    { "SELECT", "", "SOUND", "turn", "the focused stage's pages (empty: its module, OK loads)", "", "", UI_TYPE },
+    { "SELECT", "", "SET", "turn", "track 1's level", "", "", UI_LEVEL },
+    { "SELECT", "a stage", "SOUND", "hold + turn", "that stage's module (let go: load)", "", "", UI_HOLD_SELECT },
     { "stage", "SELECT", "SOUND", "hold + turn", "let go: load the module chosen (NO first: nothing)", "", "", UI_HOLD_UP },
     { "1-4", "", "SOUND", "turn", "the page", "", "", UI_PARAM },
     { "1-4", "", "SET", "turn", "levels of tracks 2-5", "", "", UI_LEVEL },
@@ -201,7 +201,7 @@ static const struct ui_rule ui_grammar[] = {
     { "white keys", "shift:KEEP", "any", "hold + press", "the song into that key's list (A-V)", "", "key", UI_LIST_ADD },
     { "white keys", "NO", "song list", "hold + press", "the song out of that key's list", "", "key", UI_LIST_DROP },
     { "white keys", "shift:TRACKS", "song list", "hold + press", "show only that key's list (again: all)", "", "key", UI_LIST_SHOW },
-    { "TYPE", "shift:KEEP", "song list", "hold + turn", "move the song within the list shown", "", "", UI_LIST_MOVE },
+    { "SELECT", "shift:KEEP", "song list", "hold + turn", "move the song within the list shown", "", "", UI_LIST_MOVE },
 };
 #define UI_NGRAMMAR     (sizeof ui_grammar / sizeof ui_grammar[0])
 

@@ -4022,7 +4022,7 @@ static void over_say(void)
     if (over_pick == 0)
         snprintf(status, sizeof status, "over: [limit %uv] OK / NO", over_room);
     else
-        snprintf(status, sizeof status, "over: [%s] OK, TYPE others", pick[over_pick]);
+        snprintf(status, sizeof status, "over: [%s] OK, SELECT others", pick[over_pick]);
 }
 
 /* Would the module chosen go over the budget, and cost more than what it replaces? Then ask:

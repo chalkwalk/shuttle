@@ -153,7 +153,7 @@ def build():
         s.text(mx(x), by + 7.2, "T%d · MUTE" % (i + 1), 2.3, CYAN)
         s.text(mx(x), by + 10.2, set_stages[i], 2.3, GREEN)
     for i, (x, y) in enumerate(ENC):
-        s.text(mx(x), my(y) + 10.2, ["TYPE", "1", "2", "3", "4"][i], 3.2 if i else 2.9)
+        s.text(mx(x), my(y) + 10.2, ["SELECT", "1", "2", "3", "4"][i], 3.2 if i else 2.9)
         s.text(mx(x), my(y) + 13.4, "T%d LEVEL" % (i + 1), 2.3, CYAN)
     # the top row of the block: UP, KEEP, NO, REC
     for x, top, low, low_c in zip(MEM_BTN + [TAP_X], ["UP", "KEEP", "NO", "REC"],
@@ -280,13 +280,13 @@ CARD = [  # the reference card: what the sheet has no room for (README "The gram
     ("7. OK is yes, NO is no", "NO held + a thing: not that one; TRACKS + NO: BACK, one step"),
     ("no long press", "one timing window: a double tap (0.4 s) means now"),
     ("Not on the sheet", None),
-    ("TYPE then OK", "the stage's module; on the set's SONG, the song (a new one, or one to load)"),
-    ("a stage held + TYPE", "that stage's pages, both ways"),
+    ("SELECT", "a loaded stage: its pages, both ways; empty: its module, OK loads; the set's SONG: the song"),
+    ("a stage held + SELECT", "that stage's module; let go: load it (NO first: nothing; OK: load, go on)"),
     ("TRACKS + the focused key", "the set, a sixth chain: SONG, SEND A, SEND B, INSERT, MIX"),
     ("the set's pages", "SONG: song, feel & name; INSERT (master): EQ, dynamics; MIX: the list"),
     ("a pick page", "encoder 1 picks the part, 2-4 set it: fm's matrix, ops, env; the set's dynamics"),
     ("TRACKS + a track + others", "a key group: the keys play them together"),
-    ("MIX, again", "the list: TYPE moves the line, 1 sets it, 2-4 the next three"),
+    ("MIX, again", "the list: SELECT moves the line, 1 sets it, 2-4 the next three"),
     ("REC", "stopped: armed, PLAY or a key starts; playing: on the grid; again: the end"),
     ("REC on a full track", "dub; REC again: replace; again: the end. NO held wipes"),
     ("seq's step page, REC lit", "keys write steps; encoder 1 forward: a rest"),

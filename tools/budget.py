@@ -60,7 +60,7 @@ HELD_MODULES = {"wavedrum": 6}               # its shape page: the user, 2026-11
 # flagged rows (it counted 0 of 3 while these were in the code: the review 2026-11-19). A new one
 # needs the user and a line here; one taken out, its line out.
 NAMED = [
-    ("TYPE on the set's INSERT", "the EQ's low band, its fifth knob, where TYPE chooses a module elsewhere (D28)"),
+    ("SELECT on the set's INSERT", "the EQ's low band, its fifth knob, where SELECT chooses a module elsewhere (D28)"),
     ("a track's level past 100", "a bigger share: the other tracks give way, BACK puts them back (PERFORM, from playing)"),
     ("the focus", "ends the keys' held notes, where held notes otherwise survive (CUJ T2, the user's call)"),
 ]

@@ -60,31 +60,31 @@ user's verdict with the unit in hand, is still to come for every journey: none i
 | # | Journey | Gesture | Held | LEDs | Back | Unit |
 |---|---|---|---|---|---|---|
 | W1 | Switch on and hear the keys | power; the last song loads, stopped; the keys play the focused track | 0 | all dark: SOUND face, nothing armed | - | q lab_tracks |
-| W2 | Start a new, blank song | TRACKS held + OK: the set (on SONG); SONG, TYPE to `a new song` (a flick lands on it), OK (unsaved changes: it asks, OK again) | 2 | OK blinks on the question | NO on the question; BACK (a load is one step) | f perform |
-| W3 | Choose a sound and shape it with its four knobs | VOICE, TYPE to a module, OK; encoders 1-4 are its first page, the most playable four | 1 | none: the screen shows the module | BACK (the swap) | f perform |
+| W2 | Start a new, blank song | TRACKS held + OK: the set (on SONG); SONG, SELECT to `a new song` (a flick lands on it), OK (unsaved changes: it asks, OK again) | 2 | OK blinks on the question | NO on the question; BACK (a load is one step) | f perform |
+| W3 | Choose a sound and shape it with its four knobs | VOICE, SELECT to a module, OK; encoders 1-4 are its first page, the most playable four | 1 | none: the screen shows the module | BACK (the swap) | f perform |
 | W4 | Play another track | TRACKS held + its button (a tap) | 2 | none: the top line names the focus | the same, with the old key | q lab_tracks |
 | W5 | Start and stop; the tempo, turned and tapped | PLAY; PLAY held + turn; PLAY held + REC tapped | 2 | REC blinks the beat | PLAY again (back to bar 1) | q lab_tracks |
 | W6 | **Record a phrase in time on an empty track** | REC (stopped: armed, PLAY or the first key starts it; playing: from the next grid line, OK: now), play, REC: it ends on the grid and plays on | 1 | REC quick blinks armed, lit recording | NO while armed; BACK after | q rec_gesture |
 | W7 | Add to a phrase; take the whole take back | REC on a track with material: overdub; TRACKS + NO | 2 | as W6 | TRACKS + NO again: forward | q rec_gesture |
 | W8 | Keep what I just played without having armed | KEEP + REC | 2 | - | BACK | q rec_gesture |
 | W9 | Mute and bring back a track, on the bar and now | TRACKS held (or latched: TRACKS twice), the track's black key (1-5): on the grid; double tap: now | 1 latched (2 from SOUND) | TRACKS lit; OK blinks while it waits | NO held + the track's key takes it off; NO calls off what waits (a slow second tap does nothing, D8) | q lab_tracks |
-| W10 | Set the five levels | the SET face: TYPE is T1's level, 1-4 are T2-T5's | 1 | TRACKS lit | turn back | q lab_tracks, f set_face |
-| W11 | Add reverb or delay to a track | the set, SEND A, TYPE to `reverb`, OK (for every track); the track's MIX page 1, encoder 2 its send A | 2 | - | BACK (the swap); the send down | f perform |
-| W12 | Save the song; load another; come back | KEEP held 0.4 s (a tap says to hold it; BACK right after: the file as it was; while playing too: the music goes on, the file is written at the next stop); the set's SONG, TYPE to the song, OK (stopped: now; playing: it is built behind, `ready: OK cuts`), OK again: the cut on the grid (OK, OK at once: the cut when it is ready) | 2 | OK blinks while a cut waits | TRACKS + NO after a cut: the cut back; stopped, it undoes the load | q undo_load, f keep_gap, f deck_cut |
+| W10 | Set the five levels | the SET face: SELECT is T1's level, 1-4 are T2-T5's | 1 | TRACKS lit | turn back | q lab_tracks, f set_face |
+| W11 | Add reverb or delay to a track | the set, SEND A, SELECT to `reverb`, OK (for every track); the track's MIX page 1, encoder 2 its send A | 2 | - | BACK (the swap); the send down | f perform |
+| W12 | Save the song; load another; come back | KEEP held 0.4 s (a tap says to hold it; BACK right after: the file as it was; while playing too: the music goes on, the file is written at the next stop); the set's SONG, SELECT to the song, OK (stopped: now; playing: it is built behind, `ready: OK cuts`), OK again: the cut on the grid (OK, OK at once: the cut when it is ready) | 2 | OK blinks while a cut waits | TRACKS + NO after a cut: the cut back; stopped, it undoes the load | q undo_load, f keep_gap, f deck_cut |
 | W13 | Get out of anything; silence everything | NO: all that waits or is asked, off; NO held + OK: panic | 2 | OK stops blinking | - | q lab_tracks |
-| W14 | **Make a beat** | VOICE, TYPE to `drums` or `wavedrum`, OK; SOURCE, TYPE to `lanes` (a kit's lanes, euclidean), OK; PLAY: it plays a beat at once; its first page: encoder 1 a lane (or all), 2-4 its steps, beats, offset | 1 | REC blinks the beat | BACK (each swap) | f lanes_beat |
+| W14 | **Make a beat** | VOICE, SELECT to `drums` or `wavedrum`, OK; SOURCE, SELECT to `lanes` (a kit's lanes, euclidean), OK; PLAY: it plays a beat at once; its first page: encoder 1 a lane (or all), 2-4 its steps, beats, offset | 1 | REC blinks the beat | BACK (each swap) | f lanes_beat |
 
 The test of performance at a full set (T1, `perf_check`) also runs in quick.
 
-Reaching `a new song` with many songs saved (the user, 2026-11-23: fast TYPE): the SONG list
-wraps, `a new song` between the last song and the first; turned fast, TYPE moves five songs a
+Reaching `a new song` with many songs saved (the user, 2026-11-23: fast SELECT): the SONG list
+wraps, `a new song` between the last song and the first; turned fast, SELECT moves five songs a
 detent and a fast turn stops on `a new song`, so a flick lands there.
 
 ## Building a piece (intermediate)
 
 | # | Journey | Gesture | Held | LEDs | Back | Unit |
 |---|---|---|---|---|---|---|
-| B1 | A generator as the source; as a processor of what I play | SOURCE, TYPE to `melody`, `turing`, `euclid`..., OK; MIDI FX, TYPE to `arp`, `chord`..., OK | 1 | - | BACK (the swap) | f perform |
+| B1 | A generator as the source; as a processor of what I play | SOURCE, SELECT to `melody`, `turing`, `euclid`..., OK; MIDI FX, SELECT to `arp`, `chord`..., OK | 1 | - | BACK (the swap) | f perform |
 | B2 | Store a state of a track; launch states | KEEP + a middle black key (6-10): the track kept there and switched to it (`S2*`, changed since kept, loses its `*`; `+` if it differs from the scene playing); TRACKS held + it launches, on the grid (double tap: now), as kept (tweaks not kept: BACK brings them) | 2 | OK blinks while it waits; the `T / st / sc` bar while TRACKS or KEEP is held | BACK (a store overwritten); NO calls off a launch | q lab_tracks, f scene_keep |
 | B3 | Store a scene; launch scenes; morph toward one | KEEP + a high black key (11-15): what is heard (changed or never-kept tracks get states of their own; the status names them, `scene 2 stored: T1 S2, T4 S3 new`); over another scene it asks (`again/OK: yes`); TRACKS held + it launches every track's state and mute; TRACKS and the scene key held + turn: morph | 2 (3 for a morph) | as B2 | one BACK: the scene and its states; NO on the question: nothing kept; the morph turned back | q lab_tracks, f scene_keep |
 | B4 | Queue several changes; take one off; fire the rest now | launches and mutes while playing, each waits; TRACKS + NO + one of them: that one off; OK: the rest now | 3 to take one off | OK blinks; the waiting targets blink | NO: all off | q lab_tracks |
@@ -92,7 +92,7 @@ detent and a fast turn stops on `a new song`, so a flick lands there.
 | B6 | Another track's sound without leaving mine | the SET face: a track held + 1-4 (its VOICE page 1); SOUND: a stage held + 1-4 (the peek) | 1 (2 from the other face) | - | turn back | q lab_tracks |
 | B7 | Solo a track; bypass a stage | SET: a track held + OK; SOUND: a stage held + OK | 2 | - | the same again | f set_face |
 | B8 | Wipe part of a phrase while it plays; one note out; clear the track | NO held while recording (or armed: from the start); + a key: that note only. NO held through a dub's loop: the track cleared. NO then REC: replace or dub for every take (the title's circle: red or blue); REC again ends a take, a double tap ends it now | 2 | REC lit | a tap of NO: nothing wiped; BACK (the clear too) | q rec_gesture |
-| B9 | Swap a module while notes sound; take it back | TYPE, OK (the held chord moves to the new engine); TRACKS + NO | 2 | - | BACK | q undo_load |
+| B9 | Swap a module while notes sound; take it back | hold the stage + SELECT, let go (the held chord moves to the new engine); TRACKS + NO | 2 | - | BACK | q undo_load |
 | B10 | Transpose the set | TRACKS held + UP / DOWN | 2 | - | the other way | f keys_lists |
 | B14 | **Play in the key and launch with one hand** (half select, 2026-12-01) | TRACKS held + the track's button tapped twice: white keys the song's scale (no key: C major, said), black keys the grid, any page; again: full | 2 once | the black keys' strip stays on screen | the same gesture | host shuttle_test half_test; no unit scenario yet |
 | B11 | Tweak live, then keep the result as a scene | while it plays, turn and play; KEEP + OK: the scene playing updated (its changed tracks' states in place); KEEP + a free scene key: a new one | 2 | - | BACK: the scene and its states | f scene_keep |
@@ -114,14 +114,14 @@ detent and a fast turn stops on `a new song`, so a flick lands there.
 |---|---|---|---|---|---|---|
 | M1 | Go to the set and back | TRACKS held + OK; the same again (B1, 2026-12-01) | 2 | - | the same | q lab_tracks |
 | M2 | Tune the master: EQ, compressor, limiters; against bypass | the set's INSERT, its two pages: the EQ (on all five knobs), the dynamics (encoder 1 picks comp, times with drive, limiter, wall, or the master level); INSERT held + OK: the master bypassed (the wall stays) | 2 | INSERT's LED blinks slowly while bypassed | the same again; a song load clears it | f set_face (the bypass only; the EQ and compressor by ear) |
-| M3 | Change a send's effect and shape it | the set's SEND A / B, TYPE, OK; 1-4 its page | 1 | - | BACK | f keys_lists (with BACK, from another track) |
+| M3 | Change a send's effect and shape it | the set's SEND A / B, SELECT, OK; 1-4 its page | 1 | - | BACK | f keys_lists (with BACK, from another track) |
 | M4 | Build, then tune, then perform, in one sitting | the three faces of the work; the face changes it costs are counted in perform.py's run | 2 | TRACKS | - | f perform |
 | M5 | Name a new song | KEEP: a song without a name gets the first free pair of its two words (`Amber Fox`), the title bar its short form (`AmFo`) | 1 | - | BACK is not needed: the name is the song's until changed (M7) | f set_face (the name; a name given stays: the round has no "none") |
-| M6 | Throw a song away; get it back; empty the trash | the set's SONG, TYPE to it, NO held + KEEP (the user, 2026-11-26: the opposite of keeping); the list's `trash: N` after `a new song`, OK on a song in it restores, NO + KEEP on one deletes it, OK on the entry then OK empties | 2 | - | BACK (a throw); the trash (until emptied) | host shuttle_test trash_test; **no unit scenario yet** (draft: throw, BACK, throw, restore from `trash: N`, empty, then a power cycle: the files in `PATCH/TRASH/` moved at the stop) |
+| M6 | Throw a song away; get it back; empty the trash | the set's SONG, SELECT to it, NO held + KEEP (the user, 2026-11-26: the opposite of keeping); the list's `trash: N` after `a new song`, OK on a song in it restores, NO + KEEP on one deletes it, OK on the entry then OK empties | 2 | - | BACK (a throw); the trash (until emptied) | host shuttle_test trash_test; **no unit scenario yet** (draft: throw, BACK, throw, restore from `trash: N`, empty, then a power cycle: the files in `PATCH/TRASH/` moved at the stop) |
 | M7 | Rename a song (draft 2026-11-26) | the set (M1), SONG, SONG again: "feel & name"; encoder 3 the first word, 4 the second (each offers ten: the song's own first, then nine for that song; a pair another song has is passed over); KEEP | 1 | - | turn back to the first offer (the song's own word); not kept until KEEP | none yet (draft: rename, KEEP, the list and the title show it; its lists' files follow the rename, host shuttle_test lists_test) |
-| M8 | Find a song among many (draft 2026-11-26) | the set's SONG, TYPE: a slow turn a song a detent, a fast one five, stopping on `a new song`; the order on the set's MIX list (last loaded, last saved, created, name) | 1 | - | `a new song` is one turn back from the song loaded: the way home | none yet (draft: 40+ songs, by name order, to a song and back; the time a find takes in perform.py's model) |
-| M9 | Play a set in order (redone 2026-11-27: the song lists) | the set's SONG, TRACKS + the list's white key: only that list, in order; TYPE to its first song, OK; when each comes in the status says `list C 1/3, next Amber Fox: OK` and that song is built behind: OK cues the cut, BACK goes back. A song loaded from all songs is a detour: the list waits (`paused`), OK goes on with its next | 2 | OK blinks while the cut waits | NO calls the cut off; BACK cuts back and ends a detour | host shuttle_test list_run_test; no unit scenario yet (draft: a three-song list walked with OK only; a detour and back; the last says `the last`) |
-| M10 | Make a set on the unit (draft 2026-11-27) | the set's SONG, TYPE to a song, KEEP held + a white key (that letter's list, at its end); TYPE on, the same key again for the next; TRACKS + the key shows the list; KEEP + TYPE moves a song in it; NO + the key takes one out | 1 a song | - | NO + the key takes a song out; a second press never does | host shuttle_test list_browse_test; no unit scenario yet |
+| M8 | Find a song among many (draft 2026-11-26) | the set's SONG, SELECT: a slow turn a song a detent, a fast one five, stopping on `a new song`; the order on the set's MIX list (last loaded, last saved, created, name) | 1 | - | `a new song` is one turn back from the song loaded: the way home | none yet (draft: 40+ songs, by name order, to a song and back; the time a find takes in perform.py's model) |
+| M9 | Play a set in order (redone 2026-11-27: the song lists) | the set's SONG, TRACKS + the list's white key: only that list, in order; SELECT to its first song, OK; when each comes in the status says `list C 1/3, next Amber Fox: OK` and that song is built behind: OK cues the cut, BACK goes back. A song loaded from all songs is a detour: the list waits (`paused`), OK goes on with its next | 2 | OK blinks while the cut waits | NO calls the cut off; BACK cuts back and ends a detour | host shuttle_test list_run_test; no unit scenario yet (draft: a three-song list walked with OK only; a detour and back; the last says `the last`) |
+| M10 | Make a set on the unit (draft 2026-11-27) | the set's SONG, SELECT to a song, KEEP held + a white key (that letter's list, at its end); SELECT on, the same key again for the next; TRACKS + the key shows the list; KEEP + SELECT moves a song in it; NO + the key takes one out | 1 a song | - | NO + the key takes a song out; a second press never does | host shuttle_test list_browse_test; no unit scenario yet |
 
 Found while drafting M7-M9 (2026-11-26, not yet the user's verdict):
 
@@ -138,7 +138,7 @@ Found while drafting M7-M9 (2026-11-26, not yet the user's verdict):
 
 ## Samples (intermediate; tier 2: an OTG adapter and a USB stick)
 
-The `sampler` engine's SOURCE page is its last: TYPE moves the line, encoder 1 chooses, OK does it
+The `sampler` engine's SOURCE page is its last: SELECT moves the line, encoder 1 chooses, OK does it
 (design: [design/2026-11-22-sampler-design.md](design/2026-11-22-sampler-design.md)). On the unit the stick and the computer
 can't both be on USB, so the scripts put a sample in the pool over SysEx (`tools/sendsample.py`):
 it is on the same list as a bounce, and S0 itself stays a hand test.
@@ -173,7 +173,7 @@ it is on the same list as a bounce, and S0 itself stays a hand test.
 | R1 | A track plays an external synth over MIDI | the track's MIX list: `midi out` | 1 | - | the line back to `off` | f midi_out |
 | R2 | Send the clock; follow a clock | the set's MIX list: the clock lines | 1 | - | - | f midi_out (sending over USB; never SYNC: the headphones' jack) |
 | R3 | A controller plays a track (velocity, pressure, MPE) | the track's MIX list: `midi in`, the wheel and pressure lines | 1 | - | - |  f controller (velocity, pressure aimed, MPE; heard) |
-| R4 | A set-and-forget value in the list | MIX, again: the list; TYPE moves the line, encoder 1 sets it, 2-4 the three below (a track's on its MIX, the unit's on the set's) | 1 | - | turn back | f keys_lists |
+| R4 | A set-and-forget value in the list | MIX, again: the list; SELECT moves the line, encoder 1 sets it, 2-4 the three below (a track's on its MIX, the unit's on the set's) | 1 | - | turn back | f keys_lists |
 | R5 | Aim the track's LFO at something | the track's MIX list: the LFO lines | 1 | - | - |  f keys_lists (the first offer, and a detent back: none) |
 
 ## Trust: what must never go wrong
@@ -196,7 +196,7 @@ probation. Played, not argued: the user decides.
 **The set's SEND A/B held + OK: that send bypassed** (2026-11-20; rule 4). The same bit as T1's or
 T2's FX B bypass, so:
 - *What a mistake does:* the send's effect drops out of every track at once (a dry mix: large).
-- *How likely:* a stage held + OK in the set. A send is held to page it (+ TYPE); an OK pressed
+- *How likely:* a stage held + OK in the set. A send is held to page it (+ SELECT); an OK pressed
   before letting go, meant as "now" for what waits, bypasses the send instead (and the waiting
   change doesn't fire).
 - *Seen:* the status line, the stage's slow blink, its knobs dim; heard at once.
@@ -209,7 +209,7 @@ T2's FX B bypass, so:
 ## What was learned before the rethink (2026-11-07 to 11-16)
 
 1. **Pages**: pressing a stage again and again with no sign of where you are is annoying. Hence
-   rule 6: the page names stay visible while paging, and a stage held + TYPE pages back.
+   rule 6: the page names stay visible while paging, and SELECT pages back (D34).
 2. **Envelope times** were far too fine at the short end. Since 2026-11-07 time knobs step evenly
    in log(t + 20 ms), by ratio a detent.
 3. **Three-button chords** for storing (MENU + SAVE + a key) went first; storing is KEEP + the key.

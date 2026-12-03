@@ -595,6 +595,24 @@ int main(int argc, char **argv)
         flush_all();
     }
 
+    {                                       /* MIDI FX's empty page after its effects says how to add one
+                                             * (a held MFX + SELECT, D34), not what an empty stage says */
+        static uint16_t plain[W * H];
+        struct shuttle_view ev = v;
+        unsigned k, n;
+        ev.view = VIEW_EMPTY, ev.pending = 0, ev.mod_name = "-";
+        screen_reset();
+        for (k = 0; k < 20 && sc_body(&ev); k++)
+            ;
+        memcpy(plain, fb, sizeof plain);
+        ev.mod_name = "+ add";
+        screen_reset();
+        for (k = 0; k < 20 && sc_body(&ev); k++)
+            ;
+        for (n = 0, k = SC_BODY_Y * W; k < SC_MSG_Y * W; k++)
+            n += plain[k] != fb[k];
+        CHECK(n > 50, "MFX's add page draws as an empty stage (%u px differ)", n);
+    }
     {                                       /* the host's lists and lanes stay between the side strips
                                              * (their marks at x 1 hid under the master's, stage 5) */
         static uint8_t pts[2][256], lst[6] = { 0, 1, 2, 3, 0, 1 };

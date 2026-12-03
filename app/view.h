@@ -1019,7 +1019,7 @@ static int show(void)
     } else {
         v.view = VIEW_EMPTY;
         if (st == ST_MFX && !strcmp(stage_page_name(), "+ add"))
-            v.mod_name = "+ add";           /* (TYPE: another MIDI FX, after the others) */
+            v.mod_name = "+ add";           /* (a held MFX + SELECT: another MIDI FX, after the others) */
     }
     if (bg_in)
         deck_view_patch(&v), deck_leave();

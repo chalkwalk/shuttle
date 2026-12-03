@@ -7,7 +7,8 @@ everything the performance doesn't use, a gesture an exercise.
 
 Words used (the button block is in the [README](../README.md#panel-names)):
 - **The SOUND face**: the five buttons over the encoders are the focused track's stages SOURCE,
-  MIDI FX, VOICE, INSERT, MIX. **TYPE** browses a stage's modules, **OK** loads the one shown.
+  MIDI FX, VOICE, INSERT, MIX. On an empty stage **SELECT** browses its modules and **OK** loads the one shown; on a stage
+  with a module SELECT pages it, and the stage held + SELECT changes its module (let go: loaded).
 - **TRACKS held** + a stage button: focus that track (the focused one's button again opens
   **the set**: SONG, SEND A, SEND B, INSERT, MIX on the same five buttons). TRACKS held + a black
   key: the low five mute tracks 1-5, the middle five are the focused track's states, the high five
@@ -17,7 +18,7 @@ Words used (the button block is in the [README](../README.md#panel-names)):
 ## A new song
 
 1. TRACKS held + button 1 (the focused track's own): the set. Press SONG (the first button), turn
-   TYPE to `a new song`, **OK**. Every track is empty.
+   SELECT to `a new song`, **OK**. Every track is empty.
 2. The set's INSERT (the fourth button) is the master: two pages, the EQ and the dynamics. Press
    INSERT until encoder 1's cell reads `part` (the dynamics, a pick page): encoder 1 to `master`,
    then encoder 2 (`master`, the level) to about 50.
@@ -27,7 +28,7 @@ Words used (the button block is in the [README](../README.md#panel-names)):
 
 ## Track 1: drums
 
-4. VOICE, TYPE to `drums`, OK. SOURCE, TYPE to `seq`, OK. A new seq is silent, and the screen is
+4. VOICE, SELECT to `drums`, OK. SOURCE, SELECT to `seq`, OK. A new seq is silent, and the screen is
    its grid.
 5. **REC**: armed (its LED lit). The clock is stopped, so PLAY or the first key starts
    the take.
@@ -120,12 +121,14 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 ## Sound: pages, the peek, bypass, pick pages
 
 27. Focus T3 (TRACKS held + button 3). Press VOICE, then VOICE again: its next page (a popover says
-    `2/5`). Hold VOICE and turn TYPE: the pages go both ways.
+    `2/5`). Turn SELECT: the pages go both ways, stopping at the ends.
+    Hold VOICE and turn SELECT: the module list; let go to load the lit one, or press NO first to keep
+    what you have (BACK takes a load back).
 28. **The peek**: press SOURCE, then hold VOICE and turn encoder 1: VOICE's page, turned from where
     you are. Let go: SOURCE is back.
 29. **Bypass**: T4 (TRACKS held + button 4), hold INSERT and press OK: the delay is out (its LED
     blinks); again, in. MIX held + OK mutes the track at its fader.
-30. **A pick page**: on T4, VOICE, TYPE to `fm`, OK. Press VOICE until `matrix`: encoder 1 picks
+30. **A pick page**: on T4, hold VOICE, turn SELECT to `fm`, let go. Press VOICE until `matrix`: encoder 1 picks
     the part, encoders 2-4 set that part's three values. `ops` and `env` work the same way, and so
     does the set's dynamics page. Then **TRACKS + NO** (BACK): the swap is taken back, the lead as
     it was.
@@ -139,7 +142,7 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 
 ## The SET face
 
-34. Tap TRACKS (its LED lights). TYPE and encoders 1-4 are the five tracks' levels.
+34. Tap TRACKS (its LED lights). SELECT and encoders 1-4 are the five tracks' levels.
 35. Hold button 3 and turn 1-4: T3's sound (its VOICE's page 1), without focusing it.
 36. **Solo**: hold button 2 and press OK: only the bass. Again (or any mute) ends it.
 37. **Relaunch**: hold button 1 and press PLAY: the drums start again from step 1, on the grid.
@@ -184,11 +187,11 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 49. Into the set: TRACKS held + the focused track's button. SONG, then SONG again: **feel &
     name**: `swing`, `glide` (how long a scene takes to move there), and the song's name, a word on
     encoder 3 and one on 4.
-50. **INSERT**: **the EQ** on all five knobs (TYPE `low`, 1 `low x`, 2 `mid`, 3 `high x`, 4
+50. **INSERT**: **the EQ** on all five knobs (SELECT `low`, 1 `low x`, 2 `mid`, 3 `high x`, 4
     `high`); INSERT again: **the dynamics**, encoder 1 picking `comp`, `times`, `limiter`, `wall` or
     `master`, 2-4 setting it. INSERT held + OK: the mix without the master (`master bypassed`);
     again, on.
-51. **MIX** is the set's list: TYPE moves the line, encoder 1 sets it, 2-4 the three below (`meter`, `unit`, the clock,
+51. **MIX** is the set's list: SELECT moves the line, encoder 1 sets it, 2-4 the three below (`meter`, `unit`, the clock,
     MIDI, the duck, the unit's own, `click`, `seed`). Leave `clk out` off or on MIDI: SYNC sends
     pulses out of the headphone jack.
 52. **A track's list**: leave the set, MIX, MIX again: `voices`, `bend`, `swing`, `fade`, the stage
@@ -198,7 +201,7 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 ## Songs and getting out
 
 53. **KEEP**: the song is saved (a new one gets a two-word name; loops go to the stick).
-54. **Load**: the set's SONG, TYPE to another song, OK: playing, it loads behind (the title bar
+54. **Load**: the set's SONG, SELECT to another song, OK: playing, it loads behind (the title bar
     `>MeQu40%`, then `MeQu ready: OK cuts`); OK again: it comes in on the grid. **TRACKS +
     NO**: the song you left is back as it was.
 55. **Panic**: NO held + OK: every note off, the drones quiet.

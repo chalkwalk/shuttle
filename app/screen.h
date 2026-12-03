@@ -1062,10 +1062,16 @@ static int sc_body(const struct shuttle_view *v)
         if (v->info)
             wrap_line = 1, wrap_at = 0;     /* (from the next call) */
         else
-            fb_text(6, 130 - SC_UP, "TYPE: choose a module", S_MUTED, FB_CLEAR, 1);
+            fb_text(6, 130 - SC_UP, "SELECT: choose a module", S_MUTED, FB_CLEAR, 1);
     } else switch (v->view) {
     case VIEW_EMPTY:
-        fb_text(6, 140 - SC_UP, "TYPE: choose a module", S_MUTED, FB_CLEAR, 1);
+        if (v->mod_name && !strcmp(v->mod_name, "+ add")) {    /* MIDI FX's page after its effects:
+                                             * SELECT pages here, a held MFX chooses (D34) */
+            fb_text(6, 140 - SC_UP, "hold MFX + SELECT: add an effect", S_MUTED, FB_CLEAR, 1);
+            fb_text(6, 158 - SC_UP, "let go: it goes last", S_MUTED, FB_CLEAR, 1);
+            break;
+        }
+        fb_text(6, 140 - SC_UP, "SELECT: choose a module", S_MUTED, FB_CLEAR, 1);
         fb_text(6, 158 - SC_UP, "OK: load it", S_MUTED, FB_CLEAR, 1);
         break;
     case VIEW_SETUP:                        /* the list; UP, DOWN or TYPE move in it */
@@ -1103,7 +1109,7 @@ static int sc_body(const struct shuttle_view *v)
             fb_text(16, y, v->params[v->list[i]].name, c, FB_CLEAR, 1);
             fb_text(150, y, s, c, FB_CLEAR, 1);
         }
-        fb_text(6, SC_FOOT_HINT, "TYPE: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_HINT, "SELECT: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
         break;
     }
     case VIEW_MOVES:                        /* the lanes line: each lane a curve (its playhead: the marks) */
@@ -1143,7 +1149,7 @@ static int sc_body(const struct shuttle_view *v)
             fb_text(10, y, v->src_rows[i][0], c, FB_CLEAR, 1);
             fb_text(100, y, v->src_rows[i][1], c, FB_CLEAR, 1);
         }
-        fb_text(6, SC_FOOT_HINT, "TYPE line  1 choose  OK do  VOICE: out", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_HINT, "SELECT line  1 choose  OK  VOICE: out", S_MUTED, FB_CLEAR, 1);
         break;
     }
     case VIEW_SONGS:                        /* the song list (SET's SONG): five lines, the one TYPE is on lit */
@@ -1154,7 +1160,7 @@ static int sc_body(const struct shuttle_view *v)
             fb_text(10, y, v->src_rows[i][0], c, FB_CLEAR, 1);
             fb_text(166, y, v->src_rows[i][1], c, FB_CLEAR, 1);
         }
-        fb_text(6, SC_FOOT_HINT, v->song_list < 0 ? "OK load  KEEP+white: into a list" : "TRACKS+key: all  KEEP+TYPE: move",
+        fb_text(6, SC_FOOT_HINT, v->song_list < 0 ? "OK load  KEEP+white: into a list" : "TRACKS+key: all  KEEP+SELECT: move",
                 S_MUTED, FB_CLEAR, 1);
         break;
     }
@@ -1663,14 +1669,13 @@ static int sc_cell(const struct shuttle_view *v, unsigned k)
         }
         if (part == 3 || part == 4) {
             if (five)                       /* TYPE: a knob like the others */
-                sc_knob(v, (unsigned)ti, 1, cw, "TYPE", 1, -1, part - 3);
+                sc_knob(v, (unsigned)ti, 1, cw, "SELECT", 1, -1, part - 3);
             else {                          /* TYPE: a cell like the others, off the edge */
                 int tx = x - step;
                 fb_rect(0, SC_KNOB_Y, tx + cw, SC_KNOB_H, S_CELL);
                 fb_arc(tx + cw / 2, SC_KNOB_CY, SC_KNOB_R, SC_KNOB_R - 4, -2.3561945f, 4.712389f, v->pending ? SR(R_CHOOSE) : S_LINE);
-                /* the stub's few pixels: TYPE in two lines inside its ring, as the others hold their value */
-                sc_small(3, SC_KNOB_VY - 4, "TY", v->pending ? S_TEXT : S_MUTED, S_CELL);
-                sc_small(3, SC_KNOB_VY + 6, "PE", v->pending ? S_TEXT : S_MUTED, S_CELL);
+                /* the stub's few pixels: SELECT's short name inside its ring, as the others hold their value */
+                sc_small(3, SC_KNOB_VY + 1, "SEL", v->pending ? S_TEXT : S_MUTED, S_CELL);
             }
             return 1;
         }

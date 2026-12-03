@@ -85,7 +85,7 @@ What that means when you plan a set:
      unit is a USB disk: copy the folder to its root and eject. `INSTALL.TXT` in the zip says how
      much room it takes.
    - **From a checkout:** `make install` (it uses `hako install`; see [Building](#building)).
-3. Pick **SHUTTLE** in the menu. It comes with six demo songs (the set's SONG, TYPE to one, OK).
+3. Pick **SHUTTLE** in the menu. It comes with six demo songs (the set's SONG, SELECT to one, OK).
 
 Shuttle keeps everything in its own folder: the app, `MODULES/`, `GM.FNT` (the General MIDI
 sounds) and `DATA/` (your songs and settings). Songs made with the app before it was called
@@ -108,7 +108,7 @@ the unit:
 
 Print at 100 % (actual size) and measure the 100 mm bar before cutting.
 
-The five stage buttons sit over the five encoders (TYPE, 1-4), a column each. Right of them, a
+The five stage buttons sit over the five encoders (SELECT, 1-4), a column each. Right of them, a
 block of eight, as the overlay prints them ([docs/ux/overlay.svg](docs/ux/overlay.svg)); Sonicware's
 names in brackets:
 
@@ -132,7 +132,7 @@ What each control means, complete (docs/ux/PLAN.md 2.7):
 | Control | Alone | A thing held | TRACKS held | KEEP held |
 |---|---|---|---|---|
 | stage buttons | SOUND: the stage, again its next page. SET: as with TRACKS held | | tap: focus that track; tapped twice: half select (again: full); hold one, tap others: a key group | |
-| TYPE | SOUND: the stage's module (OK loads it). SET: track 1's level | a stage: its pages, both ways | the SET face's | on the song list: move the song within the list shown |
+| SELECT | SOUND: the stage's pages, both ways (an empty stage: its module, OK loads it). SET: track 1's level | a stage: its module; let go: load it (NO first: nothing) | the SET face's | on the song list: move the song within the list shown |
 | 1-4 | SOUND: the page. SET: levels of tracks 2-5 | a stage: peek. A track: its sound (VOICE page 1). A scene key: morph. PLAY: tempo | the SET face's | |
 | black keys | notes (SET latched or half select: as with TRACKS held) | | low five: that track's mute, on the grid (double tap: now); middle: its states; high: scenes | store a state or a scene; a track: bounce it in place |
 | white keys | notes (half select: the song's scale) | NO, on the song list: the song out of that key's list | on the song list: show only that key's list (again: all) | the song into that key's list (A-V) |
@@ -195,10 +195,10 @@ for the grid. There is no long press.
 | | |
 |---|---|
 | a stage button (SOUND) | focus SOURCE, MIDI FX, VOICE, INSERT, MIX of the focused track; again: its next page |
-| TYPE, then OK | choose the stage's module (on the set's SONG: the song) |
+| SELECT | the stage's pages, both ways; on an empty stage choose its module, then OK (on the set's SONG: the song) |
 | encoders 1-4 | the page's parameters (slowly fine, fast coarse) |
-| a stage held + TYPE / + 1-4 | its pages both ways / its knobs from anywhere (the peek) |
-| MIX | page 1: level, send A, send B, pan; then the list: TYPE moves the line, encoder 1 sets it, 2-4 the three below (voices, bend, swing, fade, stage levels, the LFO, MIDI, wheel and pressure) |
+| a stage held + SELECT / + 1-4 | its module, loaded when you let go (NO first: nothing; OK: load and go on) / its knobs from anywhere (the peek) |
+| MIX | page 1: level, send A, send B, pan; then the list: SELECT moves the line, encoder 1 sets it, 2-4 the three below (voices, bend, swing, fade, stage levels, the LFO, MIDI, wheel and pressure) |
 | keys, UP/DOWN | play the focused track (or the key group); octave |
 | REC | record on the focused track: stopped, armed (PLAY or the first key starts it); playing, from the next grid line (OK: now); again: the end on the grid (a double tap: now). A first take goes on as a dub (a double tap: no dub); left running it stops at the most (seq 64 steps, seq2 128), its last bar counted down in amber. A track with material: a take over it, dub (at once) or replace (on the grid; a double tap: now), NO then REC flips which; the title's circle says which (blue dub, red replace; small idle, large recording). Knobs turned while seq records are kept as moves and played with the loop (four a track; NO held + turn clears one). On seq's step page with REC lit, the keys write steps |
 | NO held while recording | wipe what passes (a tap: nothing wiped) |
@@ -218,14 +218,14 @@ for the grid. There is no long press.
 
 **Samples** (with an OTG adapter and a USB stick): put WAVs in the stick's `SHUTTLE/DATA/SAMPLES/` (16 or 24
 bit, 44.1 or 48 kHz; RAM for a 5-bar loop is always kept free, so a WAV that would take it is
-refused as "no room in RAM"). VOICE `sampler`; its last page, SOURCE: TYPE moves the line, encoder 1
+refused as "no room in RAM"). VOICE `sampler`; its last page, SOURCE: SELECT moves the line, encoder 1
 chooses, OK does it. `src 1`-`16` take a WAV (or a bounce) each, a slice on the next key from C3 (the lowest key at
 octave 0; each line shows its keys: `KICK C3`, `BREAK100 C#3-G#3`; a key played says its slice,
 `C#3 SNARE 0.00-0.35 s` for two seconds, or `no slice` and where the slices are);
 `chop` plays a source and each key you tap cuts a slice there (OK keeps them, NO calls it off,
 BACK takes them back); `tempo` (PLAY held + REC taps it), `fit to song` and `follow` keep a
 source in time; `save instr` keeps it all on the stick as `SHUTTLE/DATA/INSTR/I001`..., `load instr` brings it
-back. VOICE leaves SOURCE for page 1, where TYPE chooses another module. The slice's own pages:
+back. VOICE leaves SOURCE for page 1; VOICE held + SELECT chooses another module. The slice's own pages:
 start and end (its waveform under the knobs), envelope, reverse, choke, loop, gate, root and fine
 (`mode` chromatic plays the chosen slice on every key). A key you press puts its slice on the knobs
 (notes from a generator don't); the `slice` knob turned below C3 is `all`: a value turned then is
