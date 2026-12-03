@@ -183,7 +183,7 @@ Bugs:
   the power button dead (on batteries: a battery pulled). Hako's (launcher), likely a peripheral
   left running.
 - Two songs named "Faded Wire" on the unit.
-- Auto power-off on AC too: make it about 8 hours (on AC at least).
+- Auto power-off on AC too: done (8 h; then 2026-12-02: never with a computer as USB host, the set's `auto off` off/1/2/4/8 h).
 - drone is very expensive (measure).
 Clear requests:
 - seq v1: a playhead marker through the steps as the song plays (a 1-step 4/1 lane in a polymeter
