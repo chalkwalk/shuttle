@@ -873,7 +873,7 @@ static int sc_hit(int pos, int steps, int pulses, int offset)
  * the rings (the outer ring's inside, the inner one's outside: nothing else is there) */
 /* The lanes view's rows (VIEW_MOVES): a name, then the curve from x 64 to the edge, 14 px high */
 #define MV_X0           64
-#define MV_W            172
+#define MV_W            170                 /* (to x 233: the CPU strip from 235) */
 #define MV_H            14
 #define MV_Y(i)         (130 - SC_UP + 17 * (int)(i))
 static int sc_move_marks(const struct shuttle_view *v)
@@ -1091,16 +1091,16 @@ static int sc_body(const struct shuttle_view *v)
                     snprintf(s, sizeof s, "%u", v->mv_n);
                 else
                     snprintf(s, sizeof s, "none");
-                fb_text(10, y, "lanes", S_DIM, FB_CLEAR, 1);
+                fb_text(16, y, "lanes", S_DIM, FB_CLEAR, 1);
                 fb_text(150, y, s, S_DIM, FB_CLEAR, 1);
                 continue;
             }
             sc_value_text(s, sizeof s, v, v->list[i], 0);
             if (c == S_TEXT) {
                 char e[2] = { (char)('1' + i - v->list_pos), 0 };
-                fb_text(1, y, e, i == v->list_pos ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+                fb_text(7, y, e, i == v->list_pos ? S_TEXT : S_MUTED, FB_CLEAR, 1);
             }
-            fb_text(10, y, v->params[v->list[i]].name, c, FB_CLEAR, 1);
+            fb_text(16, y, v->params[v->list[i]].name, c, FB_CLEAR, 1);
             fb_text(150, y, s, c, FB_CLEAR, 1);
         }
         fb_text(6, SC_FOOT_HINT, "TYPE: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
@@ -1120,8 +1120,8 @@ static int sc_body(const struct shuttle_view *v)
             char nm[8];
             snprintf(nm, sizeof nm, "%s", v->mv_names[i] ? v->mv_names[i] : "?");
             if (lit)
-                fb_text(1, y + 1, ">", S_TEXT, FB_CLEAR, 1);
-            fb_text(9, y + 1, nm, c, FB_CLEAR, 1);
+                fb_text(7, y + 1, ">", S_TEXT, FB_CLEAR, 1);
+            fb_text(15, y + 1, nm, c, FB_CLEAR, 1);
             fb_rect(MV_X0, y + MV_H + 1, MV_W, 1, S_DIM);    /* the floor, the playhead under it */
             for (x = 0; x < MV_W && v->mv_npts; x++) {
                 unsigned pt = (unsigned)x * v->mv_npts / MV_W, u = v->mv_v[i][pt];
@@ -1755,11 +1755,11 @@ static int sc_pick(const struct shuttle_view *v)
             continue;
         fb_rect(SC_SIDE_W, y - 2, W - 2 * SC_SIDE_W, rh, S_BG);
         if (cols > 1 && pk->row_names && pk->row_names[rr])
-            fb_text(4, y + 3, pk->row_names[rr], lit_row ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+            fb_text(6, y + 3, pk->row_names[rr], lit_row ? S_TEXT : S_MUTED, FB_CLEAR, 1);
         else if (cols == 1) {
             const char *w = v->label ? v->label(pk->param, (float)rr) : 0;
             snprintf(s, sizeof s, "%u", rr + 1);
-            fb_text(4, y + 3, w ? w : s, lit_row ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+            fb_text(6, y + 3, w ? w : s, lit_row ? S_TEXT : S_MUTED, FB_CLEAR, 1);
         }
         if (cols == 1 && lit_row)           /* the row chosen: a bar under its values */
             fb_rect(x0 + cw, y - 1, 3 * cw - 3, rh - 3, S_LINE);
@@ -1825,7 +1825,7 @@ static int sc_mgrid(const struct shuttle_view *v)
             continue;
         fb_rect(SC_SIDE_W, y - 2, W - 2 * SC_SIDE_W, rh, S_BG);
         if (v->page_names)
-            fb_text(4, y + 3, v->page_names[page], lit ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+            fb_text(6, y + 3, v->page_names[page], lit ? S_TEXT : S_MUTED, FB_CLEAR, 1);
         for (c = 0; c < 4; c++) {
             unsigned i = v->map[4 * page + c];
             int x = x0 + (int)c * cw;

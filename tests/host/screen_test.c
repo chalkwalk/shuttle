@@ -595,6 +595,31 @@ int main(int argc, char **argv)
         flush_all();
     }
 
+    {                                       /* the host's lists and lanes stay between the side strips
+                                             * (their marks at x 1 hid under the master's, stage 5) */
+        static uint8_t pts[2][256], lst[6] = { 0, 1, 2, 3, 0, 1 };
+        struct shuttle_view lv = v;
+        unsigned r, k, ink;
+        int x, y;
+        for (r = 0; r < 64; r++)
+            pts[0][r] = (uint8_t)(4 * r), pts[1][r] = (uint8_t)(254 - 4 * r);
+        for (r = 0; r < 2; r++) {
+            lv = v, lv.pending = 0, lv.map = 0, lv.params = saw_p, lv.values = saw_v, lv.nparams = 4;
+            if (r == 0)
+                lv.view = VIEW_LIST, lv.list = lst, lv.nlist = 6, lv.list_pos = 0;
+            else
+                lv.view = VIEW_MOVES, lv.mv_n = 2, lv.mv_sel = 0, lv.mv_npts = 64, lv.mv_x = 10,
+                lv.mv_v[0] = pts[0], lv.mv_v[1] = pts[1], lv.mv_names[0] = "cutoff", lv.mv_names[1] = "resonance";
+            screen_reset();
+            for (k = 0; k < 20 && sc_body(&lv); k++)
+                ;
+            for (ink = 0, y = SC_BODY_Y; y < SC_MSG_Y; y++)
+                for (x = 0; x < W; x++)
+                    ink += (x <= SC_SIDE_W || x >= W - SC_SIDE_W - 1) && fb[y * W + x] != S_BG;
+            CHECK(!ink, "%s: %u px under the side strips", r ? "the lanes view" : "MIX's list", ink);
+        }
+    }
+
     {                                       /* seq2's roll, its own canvas (2.3): C3 for a beat from the loop's
                                              * start sounds (its key green, its bar down to the keys), E3 on
                                              * beat 3 falls toward them (cyan, higher up); the loop's start line
