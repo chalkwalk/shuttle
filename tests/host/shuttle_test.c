@@ -5377,34 +5377,33 @@ int main(int argc, char **argv)
         CHECK(n <= 16 && m >= 24 && m <= 30, "attack 1-20 ms: %u detents; 300-1000 ms: %u", n, m);
         CHECK(fabsf(sc_norm(&att, 1)) < 1e-6f && fabsf(sc_norm(&att, 5000) - 1) < 1e-6f, "the ring's ends");
     }
-    {   /* the page popover: MIX again pages and shows it; MIX held + TYPE pages both ways, the
-         * ends stop it (D25); a second untouched and it goes; UP stays the octave throughout */
+    {   /* paging (the popover went, screen v2: the page row shows the pages always): MIX again
+         * pages; MIX held + TYPE pages both ways, the ends stop it (D25); UP stays the octave */
         int oct;
+        unsigned pn, *ppg;
+        const char *const *pnames;
+        const struct slot *psp;
         if (ui.focus != S_MIX)
             hr_press(stage_btn[4]), hr_run(5);
         mix_page = 0;
-        CHECK(!pop_until, "a popover before paging");
         hr_press(stage_btn[4]), hr_run(5);
-        CHECK(mix_page == 1 && pop_until, "MIX again: page %u, popover %u", mix_page, (unsigned)!!pop_until);
+        ppg = pager(&pn, &pnames, &psp);
+        CHECK(mix_page == 1 && ppg == &mix_page && pn == MIX_PAGES && pnames == mix_page_name,
+              "MIX again: page %u; the page row isn't MIX's pages", mix_page);
         hr_down(stage_btn[4]), hr_turn(ENC_TYPE, -1), hr_up(stage_btn[4]), hr_run(5);
-        CHECK(mix_page == 0 && pop_until && ui.focus == S_MIX, "MIX held + TYPE back: page %u", mix_page);
+        CHECK(mix_page == 0 && ui.focus == S_MIX, "MIX held + TYPE back: page %u", mix_page);
         hr_down(stage_btn[4]), hr_turn(ENC_TYPE, -1), hr_up(stage_btn[4]), hr_run(5);
         CHECK(mix_page == 0, "back past the first: page %u (the ends stop it)", mix_page);
         hr_down(stage_btn[4]), hr_turn(ENC_TYPE, 1), hr_up(stage_btn[4]), hr_run(5);
         CHECK(mix_page == 1, "on: page %u", mix_page);
-        hr_run(900);                        /* (ms: still there, the last turn kept it) */
-        CHECK(pop_until, "the popover went early");
-        hr_run(200);
-        CHECK(!pop_until, "the popover stayed past a second");
+        hr_run(1100);
         oct = ui.octave;
         hr_press(B_UP), hr_run(5);
         CHECK(mix_page == 1 && ui.octave == oct + 1, "UP after it: page %u, octave %d", mix_page, ui.octave);
         hr_press(B_DOWN), hr_run(5);
         mix_page = 0;
-        hr_press(stage_btn[4]), hr_run(5);  /* TYPE while it shows: choosing, so it goes */
-        CHECK(pop_until, "the popover for TYPE");
-        hr_turn(ENC_TYPE, 1), hr_run(5);
-        CHECK(!pop_until, "TYPE kept the popover: %u", (unsigned)!!pop_until);
+        hr_press(stage_btn[4]), hr_run(5);
+        hr_turn(ENC_TYPE, 1), hr_run(5);    /* TYPE: choosing */
         hr_press(B_NO), hr_run(600);    /* (calls the choice off; past the double tap) */
         mix_page = 0;
     }

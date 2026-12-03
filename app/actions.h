@@ -288,7 +288,6 @@ static void set_enter(void)
      * (the user, 2026-11-20: in by TRACKS latched, then TRACKS + the key; the tabs said SEND A, the
      * button muted T2) */
     ui.face = UI_SOUND_FACE;
-    pop_hide();
     set_stage_go(0);
 }
 
@@ -892,17 +891,14 @@ static void act(const struct ui_action *a)
         }
         if (a->stage == ui.focus && a->stage == ST_MFX) {
             mfx_page_step(1, 1);
-            pop_show();
         } else if (a->stage == ui.focus) {
             int sl = stage_slot(a->stage);
             unsigned n = sl < 0 ? MIX_PAGES : slot_is_seq(sl) ? SEQ_PAGES : slot_pages(&slots[sl]);
             unsigned *pg = sl < 0 ? &mix_page : &slots[sl].param_page;
             *pg = *pg + 1 < n ? *pg + 1 : 0;
-            pop_show();
         } else {
             ui.focus = a->stage;
             pending = -2;
-            pop_hide();
         }
         break;
     case UI_PAGE: {                         /* a stage held + TYPE: its pages, both ways (D25) */
@@ -924,7 +920,6 @@ static void act(const struct ui_action *a)
             *pg = p < 0 ? 0 : (unsigned)p > last ? last : (unsigned)p;
         }
         pending = -2;
-        pop_show();
         break;
     }
     case UI_MUTE: {                         /* low black k (TRACKS held, SET latched): a mute on the grid; twice: now */
@@ -973,11 +968,11 @@ static void act(const struct ui_action *a)
             break;
         }
         if (src_page()) {                   /* a sample module's SOURCE page: TYPE moves in it */
-            pop_hide(), src_scroll(a->delta);
+            src_scroll(a->delta);
             break;
         }
         if (list_page()) {                  /* a MIX's list: TYPE moves in it */
-            pop_hide(), list_scroll(a->delta);
+            list_scroll(a->delta);
             break;
         }
         if (set_focus) {
@@ -989,7 +984,7 @@ static void act(const struct ui_action *a)
                 master_turn(0, a->delta, a->step);  /* INSERT: the EQ's low */
             break;
         }
-        pop_hide(), browse(a->delta);       /* the focused stage's modules */
+        browse(a->delta);       /* the focused stage's modules */
         break;
     case UI_LEVEL:                          /* SET: track k's level, encoder n under button n */
         if (view_bg && deck_bg_song()) {    /* the background view: 1-3 the cut's setup */
@@ -1094,7 +1089,7 @@ static void act(const struct ui_action *a)
                                              * meant is the one the peek goes back to) */
             unsigned *fp = peek_st >= 0 ? &peek_focus : &ui.focus;
             if (*fp <= S_MIX && stage_has(t, *fp) && !stage_has(focus_track, *fp)) {
-                *fp = ST_VOICE, pending = -2, pop_hide();
+                *fp = ST_VOICE, pending = -2;
                 snprintf(status, sizeof status, "T%u VOICE", focus_track + 1);
             }
         }

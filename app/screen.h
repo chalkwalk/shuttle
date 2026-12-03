@@ -117,8 +117,8 @@ struct shuttle_view {
     const int8_t *wave_lo, *wave_hi;        /* VIEW_KEYS: a sampler's slice in place of the set's columns, */
     unsigned nwave;                         /* nwave columns (0: the columns), each low to high, +-SC_WAVE_H; */
     int wave_mark[2];                       /* its start and end at x, -1 not in sight */
-    unsigned pop, pop_page, pop_n;          /* the page popover: shown; the page, of how many */
-    const char *pop_names[3];               /* its page before, this one, the one after */
+    unsigned pg_n, pg_cur;                  /* the page row: the shown thing's pages, the one shown */
+    const char *pg_name[8];                 /* their names (0: numbers) */
     const char *const *short_names;         /* a knob's label where its name is longer than a cell
                                              * shows (7): the page's title gives the rest; or 0 */
     const char *page_title;                 /* a module's page's own name (abi 12), or 0 */
@@ -245,7 +245,7 @@ static char sc_sig[60][160];              /* 0 status, 1 chain, 2 stage, 3 keys,
                                              * 13-17 its columns, 18 its message, 19-22 seq's grid, 23-28 a module's grid,
                                              * 29 the master's TYPE cell, 30 its picture, 31-34 the cells' values,
                                              * 35 what the body shows (levels, voices, message),
-                                             * 36 the stage's status (seq's mode), 37 the status line's right, 41 the page popover,
+                                             * 36 the stage's status (seq's mode), 37 the status line's right, 41 the page row,
                                              * (44 was the naming screen, gone in phase 5), 45-49 the set strip's columns,
                                              * 58 the track strip, 59 the bottom bar (screen v2) */
 /* A budget for one call of screen_draw (cycles; 0: none): a piece whose last drawing took more
@@ -261,7 +261,7 @@ static uint32_t sc_from;
 #define SC_BODY_STRIP   38                  /* sc_cost only: the body's strips and wrapped lines, */
 #define SC_BODY_PAGE    39                  /* and the page drawn on it (no signature of their own), */
 #define SC_BODY_RING    40                  /* and euclid's second ring, after it */
-#define SC_POP          41                  /* the page popover */
+#define SC_PAGE         41                  /* the page row (was the page popover's) */
 #define SC_KEYS_ALL     42                  /* sc_cost only: the whole keyboard (60 keys, 0.46 ms), */
 #define SC_MPIC_EQ      43                  /* and the master's EQ curve (58 lines of filter maths): */
                                             /* each far dearer than the same piece's other drawing */
@@ -879,20 +879,6 @@ static void sc_meter(int x, int y, int w, int h, float f, uint16_t c)
     fb_rect(x + fill, y, w - fill, h, S_CELL);
 }
 
-/* The stage's status (macro's model, seq's mode), between the stage's name and the licence:
- * a piece of its own, so a new mode redraws only that (2026-11-04: at 75 % the whole header
- * never fitted, and seq showed "run" while recording). */
-static void sc_stage_status(const struct shuttle_view *v)
-{
-    char s[20];
-    int x0 = 6 + fb_text_width(v->stage_label ? v->stage_label : view_stage[v->focus], 1) + 4,
-        x1 = W - 6 - (v->licence ? fb_text_width(v->licence, 1) : 0) - 4;
-    fb_rect(x0, 62, x1 - x0, FONT15_H, S_BG);
-    if (v->status && !v->pending) {         /* between them, brighter: macro's model, seq's mode */
-        snprintf(s, sizeof s, "%.16s", v->status);
-        fb_text(W / 2 - fb_text_width(s, 1) / 2, 62, s, S_CYAN, FB_CLEAR, 1);
-    }
-}
 
 static void sc_keystrip(const struct shuttle_view *v);
 /* The stage's header: three parts, a call each (two clears, then the words), as it is about
@@ -960,14 +946,8 @@ static int sc_stage(const struct shuttle_view *v)
             sc_sig[5][0] = 0;
         }
     }
-    if (part == 0 && !strcmp(sc_sig[2], sig)) {
-        char st[24];
-        snprintf(st, sizeof st, "%.16s", v->status && !v->pending ? v->status : "");
-        if (!sc_changed(36, st))
-            return 0;
-        sc_stage_status(v);
-        return 1;
-    }
+    if (part == 0 && !strcmp(sc_sig[2], sig))
+        return 0;                           /* (the status word is the page row's now) */
     if (strcmp(sc_sig[2], sig)) {           /* (again from the start, should it change midway) */
         if (!sc_changed(2, sig))
             return 0;
@@ -985,11 +965,6 @@ static int sc_stage(const struct shuttle_view *v)
     fb_text(6, 62, v->stage_label ? v->stage_label : view_stage[v->focus], S_MUTED, FB_CLEAR, 1);
     if (v->licence)
         fb_text(W - 6 - fb_text_width(v->licence, 1), 62, v->licence, S_DIM, FB_CLEAR, 1);
-    snprintf(sc_sig[36], sizeof sc_sig[36], "%.16s", v->status && !v->pending ? v->status : "");
-    if (v->status && !v->pending) {
-        snprintf(s, sizeof s, "%.16s", v->status);
-        fb_text(W / 2 - fb_text_width(s, 1) / 2, 62, s, S_CYAN, FB_CLEAR, 1);
-    }
     snprintf(s, sizeof s, "%.16s", v->pending ? v->pending : v->mod_name ? v->mod_name : "-");
     if (v->view != VIEW_EUCLID || v->pending)
         fb_text(6, 78, s, v->pending ? (v->pending_shelf ? S_DIM : S_CYAN) : S_TEXT, FB_CLEAR, 2);
@@ -1029,19 +1004,6 @@ static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
     return t;
 }
 
-/* The page dots under the body. The popover draws them too: the body waits under it, and the
- * dots must follow UP and DOWN (the user, 2026-11-14). Each ring is drawn over in its colour.
- * The pages as paged (view_pages: a mapped view's, pick pages' too), not the parameters by four:
- * wavedrum's 92 made 23, centred off the screen's left, page 1's dot unseen (the user, 2026-11-19). */
-static void sc_dots(const struct shuttle_view *v)
-{
-    unsigned i, np = v->view == VIEW_MASTER ? v->npages : view_pages(v);
-    if (np > 8)
-        np = 8;
-    if (np > 1)
-        for (i = 0; i < np; i++)
-            fb_ring(W / 2 - 6 * ((int)np - 1) + 12 * i, 229, 2, 0, i == v->page ? S_TEXT : S_DIM);
-}
 
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
 /* seq2's page (VIEW_ROLL, docs/design/2026-12-01-seq2-design.md): from under the chain to the
@@ -1508,8 +1470,6 @@ static int sc_body(const struct shuttle_view *v)
     }
     if (v->keystrip)
         sc_keystrip(v);
-    else
-        sc_dots(v);
     return 1;
 }
 
@@ -1829,14 +1789,23 @@ static const char *sc_knob_word(const char *nm, int pick, int max)
 }
 
 /* half: 0 the cell, its number and name; 1 the ring, the value, the unit (about 0.15 ms each). */
+/* The knob cells (screen v2, stage 4): 50 px under the page row, the name at the top in 6x10,
+ * the ring (radius 18) under it, the value and its unit inside in 6x10 (round 3: cut to their
+ * content, the rest to the body). */
+#define SC_KNOB_Y       252
+#define SC_KNOB_H       50
+#define SC_KNOB_R       18
+#define SC_KNOB_CY      (SC_KNOB_Y + 13 + SC_KNOB_R)    /* the ring's bottom on the cell's last row */
+#define SC_KNOB_VY      (SC_KNOB_CY - 6)    /* the value's top; its unit's under it */
+#define SC_KNOB_ROOM    24                  /* the ring's inside at the value's top, less a pixel a side */
 static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, const char *num, int narrow, int k, int half)
 {
     char s[16];
-    int mid = x + cw / 2, cy = narrow ? 277 : 279, r = narrow ? 19 : 22;
+    int mid = x + cw / 2, cy = SC_KNOB_CY, r = SC_KNOB_R;
     const struct mod_param *p;
     float a, b;
     if (half == 0) {
-        fb_rect(x, 238, cw, 64, S_CELL);    /* (to 301: the bottom bar is under it; the numbers went) */
+        fb_rect(x, SC_KNOB_Y, cw, SC_KNOB_H, S_CELL);
         (void)num;
     }
     if (!v->params || i >= v->nparams)
@@ -1850,9 +1819,9 @@ static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, con
                                              * 2026-11-11: e.time, e.pitch said nothing) */
         nm = sc_knob_word(nm, v->pick != 0, (narrow ? 6 : 7) - m);
         snprintf(s, sizeof s, "%s%.*s", m ? "~" : "", (narrow ? 6 : 7) - m, nm);
-        fb_text_centre(mid, 239, s, m ? S_AMBER : S_MUTED, FB_CLEAR, 1);
+        sc_small(mid - sc_small_width(s) / 2, SC_KNOB_Y + 1, s, m ? S_AMBER : S_MUTED, S_CELL);
         if (sc_laned(v, i))
-            fb_rect(x + 1, 241, 3, 3, S_RED);
+            fb_rect(x + 1, SC_KNOB_Y + 2, 3, 3, S_RED);
         return;
     }
     if (half != 3) {                        /* (2: the ring alone, 3: the value alone, 1: both) */
@@ -1868,12 +1837,12 @@ static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, con
             return;
     }
     sc_value_text(s, sizeof s, v, i, narrow);
-    fb_text_centre(mid, cy - 9, s, S_TEXT, FB_CLEAR, 1);
+    sc_small(mid - sc_small_width(s) / 2, SC_KNOB_VY, s, S_TEXT, S_CELL);
     if (k >= 0)
-        sc_drawn[k].tw = fb_text_width(s, 1), sc_drawn[k].num = sc_numeric(s);
+        sc_drawn[k].tw = sc_small_width(s), sc_drawn[k].num = sc_numeric(s);
     if (p->unit[0] && sc_numeric(s)) {
         snprintf(s, sizeof s, "%.4s", p->unit);
-        fb_text_centre(mid, cy + 7, s, S_MUTED, FB_CLEAR, 1);
+        sc_small(mid - sc_small_width(s) / 2, SC_KNOB_VY + 10, s, S_MUTED, S_CELL);
     }
 }
 
@@ -1881,17 +1850,17 @@ static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, con
  * value's text is too wide to clear inside the ring without touching it: then the whole cell. */
 static int sc_value_fits(const struct shuttle_view *v, unsigned i, int narrow, int k, char *s, size_t n, int *tw)
 {
-    int room = narrow ? 20 : 28;            /* the widest row inside the ring at the text's top (9 above
-                                             * the middle), less a pixel a side */
+    int room = SC_KNOB_ROOM;
     const struct mod_param *p = &v->params[i];
+    (void)narrow;
     sc_value_text(s, n, v, i, narrow);
-    *tw = fb_text_width(s, 1);
+    *tw = sc_small_width(s);
     return !(*tw > room || sc_drawn[k].tw > room || (p->unit[0] && sc_numeric(s) != sc_drawn[k].num));
 }                                           /* (a word to a number or back: its unit too, the whole cell) */
 static int sc_knob_ring(const struct shuttle_view *v, unsigned i, int x, int cw, int narrow, int k)
 {
     char s[16];
-    int mid = x + cw / 2, cy = narrow ? 277 : 279, r = narrow ? 19 : 22, tw;
+    int mid = x + cw / 2, cy = SC_KNOB_CY, r = SC_KNOB_R, tw;
     const struct mod_param *p = &v->params[i];
     float a, b, a0 = sc_drawn[k].a, b0 = sc_drawn[k].b;
     if (!sc_value_fits(v, i, narrow, k, s, sizeof s, &tw))
@@ -1912,11 +1881,11 @@ static int sc_knob_ring(const struct shuttle_view *v, unsigned i, int x, int cw,
 static int sc_knob_text(const struct shuttle_view *v, unsigned i, int x, int cw, int narrow, int k)
 {
     char s[16];
-    int mid = x + cw / 2, cy = narrow ? 277 : 279, room = narrow ? 20 : 28, tw;
+    int mid = x + cw / 2, room = SC_KNOB_ROOM, tw;
     if (!sc_value_fits(v, i, narrow, k, s, sizeof s, &tw))
         return 0;
-    fb_rect(mid - room / 2, cy - 9, room + 1, FONT15_H, S_CELL);
-    fb_text_centre(mid, cy - 9, s, S_TEXT, FB_CLEAR, 1);
+    fb_rect(mid - room / 2, SC_KNOB_VY, room + 1, 10, S_CELL);
+    sc_small(mid - tw / 2, SC_KNOB_VY, s, S_TEXT, S_CELL);
     sc_drawn[k].tw = tw;
     return 1;
 }
@@ -1999,21 +1968,20 @@ static int sc_cell(const struct shuttle_view *v, unsigned k)
                 sc_knob(v, (unsigned)ti, 1, cw, "TYPE", 1, -1, part - 3);
             else {                          /* TYPE: a cell like the others, off the edge */
                 int tx = x - step;
-                fb_rect(0, 238, tx + cw, 64, S_CELL);
-                fb_arc(tx + cw / 2, 279, 22, 18, -2.3561945f, 4.712389f, v->pending ? S_CYAN : S_LINE);
-                /* 24 px show and TYPE is 32 wide: two lines inside the ring, as the others hold their value */
-                fb_text_centre(9, 263, "TY", v->pending ? S_TEXT : S_MUTED, FB_CLEAR, 1);
-                fb_text_centre(9, 278, "PE", v->pending ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+                fb_rect(0, SC_KNOB_Y, tx + cw, SC_KNOB_H, S_CELL);
+                fb_arc(tx + cw / 2, SC_KNOB_CY, SC_KNOB_R, SC_KNOB_R - 4, -2.3561945f, 4.712389f, v->pending ? S_CYAN : S_LINE);
+                /* the stub's few pixels: TYPE in two lines inside its ring, as the others hold their value */
+                sc_small(3, SC_KNOB_VY - 4, "TY", v->pending ? S_TEXT : S_MUTED, S_CELL);
+                sc_small(3, SC_KNOB_VY + 6, "PE", v->pending ? S_TEXT : S_MUTED, S_CELL);
             }
             return 1;
         }
     }
     {                                       /* around the cell: the gaps, the rows above and below */
         int left = k == 0 ? 0 : x - 1, right = k == 3 ? W : x + step - 1;
-        fb_rect(left, 236, right - left, 2, S_BG);
-        fb_rect(left, 302, right - left, 2, S_BG);
-        fb_rect(left, 238, x - left, 64, S_BG);
-        fb_rect(x + cw, 238, right - x - cw, 64, S_BG);
+        fb_rect(left, SC_KNOB_Y + SC_KNOB_H, right - left, 2, S_BG);
+        fb_rect(left, SC_KNOB_Y, x - left, SC_KNOB_H, S_BG);
+        fb_rect(x + cw, SC_KNOB_Y, right - x - cw, SC_KNOB_H, S_BG);
     }
     sc_knob(v, i, x, cw, k == 0 ? "1" : k == 1 ? "2" : k == 2 ? "3" : "4", five, (int)k, 0);
     return 1;
@@ -2359,47 +2327,84 @@ static int sc_tracks_off(void)
  * returns non-zero. */
 #define SCREEN_REGIONS  13
 /* One piece of the screen (k: its place in the round below): its region if it drew, else 0. */
-/* The page popover, over the body: the page before, this one (large), the one after, and which
- * of how many. In four strips and its words, as the body is: one piece of it all took too long. */
-static int sc_pop(const struct shuttle_view *v)
+/* The page row (screen v2): the pages of what is shown by name, the shown one lit on a chip,
+ * the others dim, in 6x10 above the knobs; numbers when the module names none; at the right its
+ * status word (macro's model, seq's mode), cyan. It replaces the header's page name, the page
+ * dots and the page popover (the picture is no longer hidden while paging; the owner, 2026-12-02).
+ * More pages than fit: the names around the shown one. */
+#define SC_PAGE_Y       241
+#define SC_PAGE_H       10
+static int sc_page_w(const struct shuttle_view *v, unsigned i)
 {
-    static int part;
-    char sig[96], s[16];
-    if (!v->pop) {
-        part = 0;
-        return 0;
+    char s[8];
+    if (v->pg_name[i] && v->pg_name[i][0])
+        snprintf(s, sizeof s, "%.6s", v->pg_name[i]);
+    else
+        snprintf(s, sizeof s, "%u", i + 1);
+    return sc_small_width(s) + 4;           /* (2 a side: the chip) */
+}
+static unsigned sc_page_first(const struct shuttle_view *v, int room)
+{
+    unsigned first = 0, i;
+    int w;
+    for (;;) {                              /* from the left, as long as the shown one fits */
+        for (w = 0, i = first; i <= v->pg_cur && i < v->pg_n; i++)
+            w += sc_page_w(v, i) + 2;
+        if (w <= room || first >= v->pg_cur)
+            return first;
+        first++;
     }
-    snprintf(sig, sizeof sig, "%s|%s|%s|%u/%u", v->pop_names[0], v->pop_names[1], v->pop_names[2],
-             v->pop_page, v->pop_n);
-    if (part == 0) {
-        if (!sc_changed(SC_POP, sig))
-            return 0;
-    } else if (strcmp(sc_sig[SC_POP], sig)) {   /* moved on midway: from the start */
-        part = 0, sc_sig[SC_POP][0] = 0;
+}
+static int sc_page_room(const struct shuttle_view *v)
+{
+    char s[20];
+    snprintf(s, sizeof s, "%.8s", v->status && !v->pending ? v->status : "");
+    return W - 4 - (s[0] ? sc_small_width(s) + 6 : 0);
+}
+static int sc_page_x(const struct shuttle_view *v, unsigned i)  /* page i's chip: its left (-1: not shown) */
+{
+    unsigned k, first = sc_page_first(v, sc_page_room(v));
+    int x = 2;
+    if (i < first)
+        return -1;
+    for (k = first; k < i; k++)
+        x += sc_page_w(v, k) + 2;
+    return x;
+}
+static int sc_pagerow(const struct shuttle_view *v)
+{
+    char sig[160], s[20];
+    unsigned i, n = v->pending || v->tscope ? 0 : v->pg_n > 8 ? 8 : v->pg_n;
+    int room;
+    snprintf(sig, sizeof sig, "%u|%u|%s", n, v->pg_cur, v->status && !v->pending && !v->tscope ? v->status : "");
+    for (i = 0; i < n; i++)
+        snprintf(sig + strlen(sig), sizeof sig - strlen(sig), "|%.6s", v->pg_name[i] ? v->pg_name[i] : "");
+    if (!sc_changed(SC_PAGE, sig))
         return 0;
-    } else if (!sc_more(SC_POP))
-        return 0;
-    if (part < 4) {
-        fb_rect(0, 110 + 24 * part, W, 24, S_BAR);   /* (to the message bar: none of the body shows) */
-        part++;
-        return 1;
+    fb_rect(0, SC_PAGE_Y, W, SC_PAGE_H + 1, S_BG);
+    room = sc_page_room(v);
+    if (n > 1 || (n == 1 && v->pg_name[0]))
+        for (i = sc_page_first(v, room); i < n; i++) {
+            int x = sc_page_x(v, i), w = sc_page_w(v, i), on = i == v->pg_cur;
+            if (x + w > room)
+                break;
+            if (v->pg_name[i] && v->pg_name[i][0])
+                snprintf(s, sizeof s, "%.6s", v->pg_name[i]);
+            else
+                snprintf(s, sizeof s, "%u", i + 1);
+            if (on)
+                fb_rect(x, SC_PAGE_Y, w, SC_PAGE_H, S_LINE);
+            sc_small(x + 2, SC_PAGE_Y, s, on ? S_TEXT : S_DIM, on ? S_LINE : S_BG);
+        }
+    if (v->status && !v->pending && !v->tscope) {
+        snprintf(s, sizeof s, "%.8s", v->status);
+        sc_small(W - 2 - sc_small_width(s), SC_PAGE_Y, s, S_CYAN, S_BG);
     }
-    part = 0;
-    fb_text(10, 118, v->pop_names[0], S_MUTED, FB_CLEAR, 1);
-    fb_text(W - 10 - fb_text_width("UP", 1), 118, "UP", S_MUTED, FB_CLEAR, 1);
-    fb_text(10, 142, v->pop_names[1], S_TEXT, FB_CLEAR, 2);
-    snprintf(s, sizeof s, "%u/%u", v->pop_page + 1, v->pop_n);
-    fb_text(W - 10 - fb_text_width(s, 1), 146, s, S_MUTED, FB_CLEAR, 1);
-    fb_text(10, 176, v->pop_names[2], S_MUTED, FB_CLEAR, 1);
-    fb_text(W - 10 - fb_text_width("DOWN", 1), 176, "DOWN", S_MUTED, FB_CLEAR, 1);
-    sc_dots(v);
     return 1;
 }
 
 static int sc_piece(const struct shuttle_view *v, unsigned k)
 {
-    if (v->pop && k >= 4 && k <= 10)        /* under the popover: they wait for it to go */
-        return 0;
     switch (k) {
     case 0: return sc_status(v) ? 1 : 0;
     case 1: return sc_chain(v) ? 2 : 0;
@@ -2412,7 +2417,7 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
     case 8: return !v->tscope && sc_mgrid(v) ? 11 : 0;
     case 9: return !v->tscope && sc_keyboard(v) ? 4 : 0;
     case 10: return !v->tscope && sc_out(v) ? 5 : 0;
-    case 15: return !v->tscope && sc_pop(v) ? 10 : 0;
+    case 15: return sc_pagerow(v) ? 10 : 0;
     case 16: return sc_strip(v) ? SC_STRIP_SIG : 0;
     case 17: return sc_bottom(v) ? SC_BOT_SIG : 0;
     default: return sc_cell(v, k - 11) ? 6 + (int)(k - 11) : 0;
@@ -2432,8 +2437,6 @@ static int screen_draw(const struct shuttle_view *v)
         sc_pal = v->bg;
         memset(sc_sig, 0, sizeof sc_sig);
     }
-    if (!v->pop && sc_sig[SC_POP][0])      /* the popover gone: the header and the body again */
-        sc_sig[SC_POP][0] = 0, sc_sig[2][0] = 0;
     if (sc_hurry) {                         /* a control waits: must-have feedback first (knobs,
                                              * then stage/body/status/keystrip or track columns) */
         static const uint8_t pri_sound[] = { 11, 12, 13, 14, 3, 4, 1, 15 };

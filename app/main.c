@@ -373,10 +373,9 @@ static const uint8_t *list_lines(unsigned *n, unsigned **pos)
     *n = set_paged ? sizeof set_list : sizeof track_list, *pos = &list_pos[set_paged ? 1 : 0];
     return set_paged ? set_list : track_list;
 }
-static uint32_t pop_until;                  /* the page popover: ui.now when it goes (0: not shown) */
 static void set_paged_show(int open)
 {
-    set_paged = open, pop_until = 0;       /* (another list: its popover goes) */
+    set_paged = open;
 }
 /* The set focused (PLAN 2.6: TRACKS + the focused track's key): its five stages on the buttons,
  * set_stage the one shown; set_ret the track's stage to come back to (actions.h). */
@@ -6305,13 +6304,6 @@ static void shuttle_block(void)
         if (ui.keep_down && !keep_was && !ui.keep_used)
             snprintf(status, sizeof status, "KEEP: bounce 1-5, st 6-10, sc 11+");
         keep_was = ui.keep_down;
-    }
-    if (pop_until) {                        /* the page popover: its second up, or nothing to page */
-        unsigned n;                         /* now (a send switched to an empty one, a module */
-        const char *const *names;           /* chosen): UP / DOWN must not be left paging nothing */
-        const struct slot *sp;
-        if ((int32_t)(ui.now - pop_until) >= 0 || pending > -2 || !pager(&n, &names, &sp) || n < 2)
-            pop_hide();
     }
     controls_scan();
     app_service();

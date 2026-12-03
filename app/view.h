@@ -565,7 +565,6 @@ static uint32_t show_t0;
  * and from the wait for a block when show() has had no room for 0.1 s (text_idle). At 75 % the
  * copy never came, and lab drivers acted on a screen seconds old (2026-11-05). */
 static unsigned shown_stage(void);
-static void pop_show(void);
 static void text_global(unsigned part)
 {
     char line[40];
@@ -733,7 +732,6 @@ static void peek_check(void)
     peek_st = -1;
     if (peek_paged && !peek_turned) {       /* the page jump: there, on that page */
         ui.focus = st;
-        pop_show();
         return;
     }
     if (pg)
@@ -767,46 +765,6 @@ static unsigned *pager(unsigned *n, const char *const **names, const struct slot
     *names = !slot_is_seq(ss) ? slot_names(&slots[ss]) : 0;
     return &slots[ss].param_page;
 }
-static void pop_show(void)
-{
-    unsigned n;
-    const char *const *names;
-    const struct slot *sp;
-    if (pager(&n, &names, &sp) && n > 1) {
-        pop_until = ui.now + UI_RATE + 1;
-        pop_until += !pop_until;            /* (0 is "not shown": a wrap must not land there) */
-    }
-}
-static void pop_hide(void)
-{
-    pop_until = 0;
-}
-/* UP: the page before (the list reads down), DOWN the one after; round the ends. */
-static void pop_step(int d)
-{
-    unsigned n, *pg;
-    const char *const *names;
-    const struct slot *sp;
-    if (!(pg = pager(&n, &names, &sp)) || n < 2)
-        return;
-    *pg = (*pg + n + (unsigned)(d % (int)n + (int)n)) % n;
-    pop_show();
-}
-static void pop_name(char *b, size_t z, unsigned i)
-{
-    unsigned n;
-    const char *const *names;
-    const struct slot *sp;
-    pager(&n, &names, &sp);
-    if (names && names[i])
-        snprintf(b, z, "%s", names[i]);
-    else if (sp && sp->desc) {              /* no names: the page's first parameter */
-        unsigned k = slot_mapped(sp) && i < sp->desc->npages ? sp->desc->page_map[4 * i] : 4 * i;
-        snprintf(b, z, "%u: %s", i + 1, k < sp->nvalues ? sp->desc->params[k].name : "");
-    } else
-        snprintf(b, z, "page %u", i + 1);
-}
-
 /* The cost line: every track's estimate, 0.2 ms, was most of each drawing pass's view (the
  * screen's room at 60 %: 0.3-0.6 ms). It moves only as tracks change: worked out twice a
  * second, with the input (shuttle_block), not in the screen's room (2026-11-08). */
@@ -960,16 +918,14 @@ static int show(void)
         if (v.tscope && v.message == status && (!status[0] || strstr(status, "/voice room ") || strstr(status, "% with no notes")))
             v.message = "";
     }
-    if (pop_until && !v.tscope && pending < -1) {   /* the page popover: before, this, after */
+    if (!v.tscope && pending < -1) {        /* the page row: the pages by name (screen v2) */
         unsigned n, *pg;
         const char *const *names;
         const struct slot *sp;
-        static char pn[3][24];
-        if ((pg = pager(&n, &names, &sp)) && n > 1) {
-            for (s = 0; s < 3; s++)
-                pop_name(pn[s], sizeof pn[s], (*pg + n - 1 + s) % n);
-            v.pop = 1, v.pop_page = *pg, v.pop_n = n;
-            v.pop_names[0] = pn[0], v.pop_names[1] = pn[1], v.pop_names[2] = pn[2];
+        if ((pg = pager(&n, &names, &sp)) && n > 0) {
+            v.pg_n = n > 8 ? 8 : n, v.pg_cur = *pg;
+            for (s = 0; s < v.pg_n; s++)
+                v.pg_name[s] = names ? names[s] : 0;
         }
     }
     if (v.tscope)

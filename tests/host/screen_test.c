@@ -189,19 +189,52 @@ int main(int argc, char **argv)
     before = writes;
     screen_draw_all(&v);
     CHECK(fb_flush(1000000) && writes == before, "a redraw with nothing changed wrote %u px", writes - before);
-    /* the knob cells end above the bottom bar (screen v2, stage 2): their numbers went */
+    /* the knob cells (screen v2, stage 4): 50 px, 252-301, the name on top in 6x10 and the ring
+     * under it, nothing of the ring in the name's rows or past the cell */
     CHECK(fb[301 * W + 40] == S_CELL && fb[302 * W + 40] == S_BG && fb[(SC_BOT_Y + 14) * W + 40] != S_CELL,
           "the knob cells run into the bottom bar (%04x %04x)", fb[301 * W + 40], fb[302 * W + 40]);
+    CHECK(fb[SC_KNOB_Y * W + 40] == S_CELL && fb[(SC_KNOB_Y - 1) * W + 40] != S_CELL && SC_KNOB_Y == 252,
+          "the knob cells aren't 50 px from 252 (%04x %04x)", fb[SC_KNOB_Y * W + 40], fb[(SC_KNOB_Y - 1) * W + 40]);
+    {
+    unsigned px;
+    for (px = 0, i = 0; i < W * 10; i++)    /* (rows 252-263: the names') */
+        px += fb[(SC_KNOB_Y + 2 + i / W) * W + i % W] == S_AMBER || fb[(SC_KNOB_Y + 2 + i / W) * W + i % W] == S_LINE;
+    CHECK(px == 0, "a ring in the knobs' name rows (%u px)", px);
+    for (px = 0, i = 0; i < W * 10; i++)
+        px += fb[(SC_KNOB_Y + 1 + i / W) * W + i % W] == S_MUTED;
+    CHECK(px > 20, "no knob names at the cells' top (%u px)", px);
+    }
 
-    {   /* the page popover: UP or DOWN pages while it shows, and the dots under it follow (the
-         * user, 2026-11-14: they stayed on the page the popover opened at) */
-        const int x0 = W / 2 - 6 * (3 - 1), y = 229;
-        v.pop = 1, v.pop_n = 3, v.pop_page = v.page = 2;
-        v.pop_names[0] = "pat", v.pop_names[1] = "rhythm", v.pop_names[2] = "clock";
+    {   /* the page row (241-250): the pages by name, the shown one lit on its chip, the others dim;
+         * numbers when the module names none; its status word at the right, cyan. No popover:
+         * paging leaves the body as it is (the owner, 2026-12-02) */
+        static const char *const nm[3] = { "pat", "rhythm", "clock" };
+        unsigned lit = 0, dim = 0, cy = 0, bar = 0;
+        v.pg_n = 3, v.pg_cur = 1, v.pg_name[0] = nm[0], v.pg_name[1] = nm[1], v.pg_name[2] = nm[2];
+        v.status = "run";
         screen_draw_all(&v);
-        CHECK(fb[y * W + x0 + 12 * 2] == S_TEXT && fb[y * W + x0 + 12 * 1] == S_DIM,
-              "popover on page 3: its dot not lit (%04x), page 2's still (%04x)", fb[y * W + x0 + 24], fb[y * W + x0 + 12]);
-        v.pop = 0, v.page = 1;
+        for (i = 0; i < 36 * 10; i++) {
+            uint16_t c1 = fb[(SC_PAGE_Y + i / 36) * W + sc_page_x(&v, 1) + i % 36];
+            uint16_t c0 = fb[(SC_PAGE_Y + i / 36) * W + sc_page_x(&v, 0) + i % 18];
+            lit += c1 == S_TEXT, dim += c0 == S_DIM, bar += c0 == S_TEXT;
+        }
+        CHECK(lit > 20 && fb[SC_PAGE_Y * W + sc_page_x(&v, 1)] == S_LINE, "the shown page isn't lit on its chip (%u)", lit);
+        CHECK(dim > 10 && bar == 0, "another page isn't dim (%u dim, %u lit)", dim, bar);
+        for (i = 0; i < 40 * 10; i++)
+            cy += fb[(SC_PAGE_Y + i / 40) * W + W - 40 + i % 40] == S_CYAN;
+        CHECK(cy > 10, "no status word at the page row's right (%u)", cy);
+        v.pg_name[0] = v.pg_name[1] = v.pg_name[2] = 0;
+        screen_draw_all(&v);
+        CHECK(sc_page_x(&v, 1) - sc_page_x(&v, 0) < 20, "no names: not numbers (%d apart)", sc_page_x(&v, 1) - sc_page_x(&v, 0));
+        for (lit = 0, i = 0; i < 12 * 10; i++)
+            lit += fb[(SC_PAGE_Y + i / 12) * W + sc_page_x(&v, 1) + i % 12] == S_TEXT;
+        CHECK(lit > 5, "no names: the shown number not lit (%u)", lit);
+        v.pg_cur = 2;                       /* paged: the row follows, no popover over the body */
+        screen_draw_all(&v);
+        for (bar = 0, i = 0; i < W; i++)
+            bar += fb[150 * W + i] == S_BAR;
+        CHECK(bar < W / 2, "paging covered the body (%u px of bar)", bar);
+        v.pg_n = 0, v.status = 0;
         screen_draw_all(&v);
         flush_all();
     }
@@ -907,8 +940,9 @@ int main(int argc, char **argv)
     ppm(dir, "mfx");
     {                                       /* with TYPE the cells end at the screen's edge, and its ring is theirs */
         int dx = 17, dy = 10;               /* a point of a ring 20 out, under the text */
-        CHECK(fb[239 + 240 * W] == S_CELL && fb[240 * W] == S_CELL, "TYPE: the row of cells");
-        CHECK(fb[-2 + dx + (281 + dy) * W] == S_CYAN, "TYPE: its ring isn't where the others' would be");
+        CHECK(fb[239 + 260 * W] == S_CELL && fb[260 * W] == S_CELL, "TYPE: the row of cells");
+        dx = 12;
+        CHECK(fb[-2 + dx + (SC_KNOB_CY + dy) * W] == S_CYAN, "TYPE: its ring isn't where the others' would be");
     }
     v.pending = 0, v.stage_label = 0, v.info = 0, v.message = 0;
     {                                       /* rings and arcs: the pixels of their definition (edges in 1/65536ths) */
