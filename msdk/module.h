@@ -28,6 +28,8 @@
  * (mod_desc.npicks, picks), read by a host only from a module of 2.1 or later. 2.2 (2026-11-22,
  * docs/design/2026-11-22-sampler-design.md): samples: mod_host.sample and show, the
  * module's mod_desc.source and chop, MOD_F_SAMPLES; the desc's read only from 2.2 or later.
+ * 2.3 (2026-12-02, docs/design/2026-12-02-screen-v2-design.md): pictures: mod_desc.page_view,
+ * view and draw (struct mod_view, struct mod_canvas, MOD_R_*), read only from 2.3 or later.
  *
  * Every argument and return value across this interface is 32 bits or a float: no char,
  * short, uint8_t or bool. TI's compiler and GCC (both build modules) disagree about who
@@ -39,7 +41,7 @@
 
 #include <stdint.h>
 
-#define MOD_ABI         0x202u              /* 2.2: samples (mod_host.sample, mod_desc.source, chop) */
+#define MOD_ABI         0x203u              /* 2.3: pictures (mod_desc.page_view, view, draw) */
 #define MOD_ABI_MIN     0x200u              /* the oldest a host of this one still runs: 2.0 */
 #define MOD_BLOCK       64                  /* frames per call, as the audio DMA block */
 #define MOD_RATE        48000
@@ -137,6 +139,8 @@ static inline int mod_round(float x)
 }
 
 struct mod_pick;                            /* (2.1, below) */
+struct mod_view;                            /* (2.3, below) */
+struct mod_canvas;
 struct mod_desc {
     uint32_t magic;                         /* MOD_MAGIC */
     uint32_t abi;                           /* MOD_ABI */
@@ -259,6 +263,17 @@ struct mod_desc {
      * now (snapped as it likes) for MIDI note key; END makes the slices; OFF drops the cuts.
      * Between audio blocks, so a cut is as exact as a block. */
     void (*chop)(void *mem, unsigned verb, unsigned src, unsigned key);
+    /* 2.3, optional (0: every page MOD_VIEW_NONE, the host's own picture): the picture each page
+     * wants, page_view[page] a MOD_VIEW_* (npages entries, or one more for a page past them). */
+    const uint8_t *page_view;
+    /* 2.3, with a kind on the shown page: fill out with the kind's data (struct mod_view) and
+     * return a number that changes when the picture does; the host skips a frame whose number
+     * it has drawn. Called at most once a frame, between audio blocks: keep it cheap. */
+    int (*view)(void *mem, unsigned page, struct mod_view *out);
+    /* 2.3, for a MOD_VIEW_CANVAS page: draw the picture through c (the body, its own origin;
+     * colours as MOD_R_* roles). Called only when view() returned a new number. Clipped to the
+     * body; past a budget of pixels a draw's calls do nothing and it is drawn a frame later. */
+    void (*draw)(void *mem, unsigned page, const struct mod_canvas *c);
 };
 enum { MOD_CHOP_START = 1, MOD_CHOP_CUT, MOD_CHOP_END, MOD_CHOP_OFF };
 
@@ -350,5 +365,110 @@ struct mod_file_header {
 };
 
 enum { MOD_REL_ABS32 = 0, MOD_REL_MVKH = 1 };
+
+/* 2.3: pictures. A page's picture is a kind the host draws from view()'s data, in the host's
+ * look for every module, or (the last resort) the module's own canvas. */
+enum { MOD_VIEW_NONE = 0,                   /* the host's default: the keys, or the output */
+       MOD_VIEW_STEPS,                      /* a step sequence, the playing step lit */
+       MOD_VIEW_RINGS,                      /* euclidean rings (up to 2) */
+       MOD_VIEW_LANES,                      /* rows of steps (up to 5), one lit */
+       MOD_VIEW_ENV,                        /* an envelope or a curve: points, where a note is */
+       MOD_VIEW_WAVE,                       /* a sample's columns, its marks */
+       MOD_VIEW_METER,                      /* up to 4 named meters */
+       MOD_VIEW_TEXT,                       /* up to 6 lines, one lit */
+       MOD_VIEW_CANVAS };                   /* the module's own: draw() */
+enum { MOD_STEP_REST = 0, MOD_STEP_NOTE, MOD_STEP_ACCENT, MOD_STEP_SLIDE, MOD_STEP_TIE };
+#define MOD_VIEW_STEPS_SHOWN 16             /* steps a picture shows: a window from `first` */
+struct mod_view {
+    uint8_t n;                              /* steps shown, rings, lanes, points, meters, lines */
+    uint8_t lit;                            /* the playing step (in the window), the lit lane or
+                                             * line; 255 none */
+    int16_t at;                             /* ENV: a held note, 0-255 along the points (-1 none);
+                                             * STEPS: the first step shown; WAVE: its columns */
+    uint16_t total;                         /* STEPS: steps in all; ENV: 0 */
+    uint16_t pad;
+    union {
+        struct { uint8_t kind, beats, beat, pad; char label[8]; } step[MOD_VIEW_STEPS_SHOWN];
+                                            /* STEPS: MOD_STEP_*, its beats (ratchets) and the one
+                                             * playing (0 none), what it plays ("C3") */
+        struct { uint8_t steps, pulses, offset, note; int16_t pos, pad; } ring[5];
+                                            /* RINGS (2: rhythm, pattern), LANES (5): pos the
+                                             * step playing, -1 stopped; note a lane's */
+        struct { uint8_t x, y; } pt[8];     /* ENV: 0-255 across, 0-255 up */
+        struct { const int8_t *lo, *hi; int16_t mark[2]; } wave;   /* WAVE: `at` columns of
+                                             * +-127, marks at a column (-1 none) */
+        struct { const char *name; uint8_t level, role, pad[2]; } meter[4];   /* METER: level
+                                             * 0-255, role a MOD_R_* */
+        const char *line[6];                /* TEXT */
+    } u;
+};
+/* The canvas (MOD_VIEW_CANVAS): the body's room and the host's calls. Coordinates from the
+ * body's top left; role a MOD_R_*; small 1 the 6x10 font, 0 font15 (7 px). text returns the
+ * width drawn. held: the keys down (128, velocity, 0 up); low, nkeys: the keyboard shown. */
+struct mod_canvas {
+    int w, h;
+    void (*rect)(const struct mod_canvas *c, int x, int y, int w, int h, unsigned role);
+    void (*line)(const struct mod_canvas *c, int x0, int y0, int x1, int y1, unsigned role);
+    int (*text)(const struct mod_canvas *c, int x, int y, const char *s, unsigned role, unsigned small);
+    const uint8_t *held;
+    unsigned low, nkeys;
+    void *host;                             /* the host's */
+};
+/* Colours by function (the host's enum sc_role, the same numbers): a module names what a colour
+ * means, and the theme gives it its colour. Appended only. */
+enum {
+    MOD_R_BG,
+    MOD_R_PANEL,
+    MOD_R_CELL,
+    MOD_R_LINE,
+    MOD_R_TEXT,
+    MOD_R_DIM,
+    MOD_R_MUTED,
+    MOD_R_EDIT,
+    MOD_R_FOCUS,
+    MOD_R_CHOOSE,
+    MOD_R_INFO,
+    MOD_R_ALERT,
+    MOD_R_WARN,
+    MOD_R_DANGER,
+    MOD_R_LEVEL,
+    MOD_R_LEVEL_HOT,
+    MOD_R_LEVEL_CLIP,
+    MOD_R_METER,
+    MOD_R_ROUTE,
+    MOD_R_MUTE,
+    MOD_R_LATCH,
+    MOD_R_GROUP,
+    MOD_R_STATE,
+    MOD_R_SCENE,
+    MOD_R_DUE,
+    MOD_R_DUB,
+    MOD_R_REPLACE,
+    MOD_R_RECORD,
+    MOD_R_PLAYHEAD,
+    MOD_R_ACCENT,
+    MOD_R_PULSE,
+    MOD_R_CURSOR,
+    MOD_R_BEAT,
+    MOD_R_POS,
+    MOD_R_NEG,
+    MOD_R_CURVE,
+    MOD_R_MARK,
+    MOD_R_NOTE,
+    MOD_R_SOUNDING,
+    MOD_R_FUTURE,
+    MOD_R_KEY_W,
+    MOD_R_KEY_B,
+    MOD_R_LANE_IN,
+    MOD_R_HALF,
+    MOD_R_HALF_DIM,
+    MOD_R_LOAD_OK,
+    MOD_R_LOAD_EST,
+    MOD_R_LOAD_NEAR,
+    MOD_R_LOAD_HIGH,
+    MOD_R_LOAD_OVER,
+    MOD_R_LOAD_FILL,
+    MOD_R_ROLES
+};
 
 #endif

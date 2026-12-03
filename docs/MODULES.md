@@ -255,10 +255,10 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
 ## The ABI: what stays
 
 A module says which version of `msdk/module.h` it was built for (`abi` in its descriptor):
-`MOD_ABI`, major.minor in one word (`0x200` is 2.0, `0x201` 2.1, `0x202` 2.2). The promise, for module authors:
+`MOD_ABI`, major.minor in one word (`0x200` is 2.0, `0x201` 2.1, `0x202` 2.2, `0x203` 2.3). The promise, for module authors:
 
 - **A module keeps working within its major.** Shuttle runs every module from `MOD_ABI_MIN`
-  to `MOD_ABI` (2.0 to 2.2 now) and refuses others with a reason on screen ("built for another
+  to `MOD_ABI` (2.0 to 2.3 now) and refuses others with a reason on screen ("built for another
   ABI"). A minor only **adds at the end** of `mod_desc`, `mod_host` and `mod_time`; nothing is
   moved, retyped or given a new meaning, so a module built for 2.0 keeps working on 2.1.
 - **The host reads nothing past where your descriptor ends.** Once `MOD_ABI` passes 2.0, every
@@ -276,6 +276,7 @@ A module says which version of `msdk/module.h` it was built for (`abi` in its de
 | 2.0 | ABI 16 as it was (below), with `mod_desc.button` replaced by `mod_desc.record` (the record seam) and `MOD_F_REC_NOTES`, `MOD_F_REC_AUDIO`; `MOD_BTN_*` and the record CCs (`MOD_CC_CLEAR`, `UNDO`, `EDIT`, `RUB`) gone |
 | 2.1 | `mod_desc.npicks`, `picks` (`struct mod_pick`, `MOD_PICK_ALL`): pick pages (2026-11-18) |
 | 2.2 | samples (2026-11-22, `docs/design/2026-11-22-sampler-design.md`): `mod_host.sample` (a source's audio, `struct mod_sample`, read-only, from Shuttle's pool) and `show` (the stretch being edited, for Shuttle to draw); `mod_desc.source` (a source changed: stop its voices) and `chop` (`MOD_CHOP_*`, the chop Shuttle runs); `MOD_F_SAMPLES` (Shuttle keeps the module's `MOD_SOURCES` sources and gives it a SOURCE page); the slice table's record in `sdk/slices.h` |
+| 2.3 | pictures (2026-12-02, `docs/design/2026-12-02-screen-v2-design.md`): `mod_desc.page_view` (a page's picture, `MOD_VIEW_*`: a kind Shuttle draws in its own look, or `MOD_VIEW_CANVAS`), `view` (the kind's data, `struct mod_view`, and a change number: unchanged, nothing redrawn) and `draw` (the canvas: `struct mod_canvas`'s rect, line and text on the body, clipped, a pixel budget a draw); colours only as `MOD_R_*` roles (what a colour means, never RGB), so a theme recolours every module |
 
 **A sample module** (2.2, `MOD_F_SAMPLES`; `modules/sampler` is the first): Shuttle owns the
 audio. It keeps the module's `MOD_SOURCES` sources (WAVs from the stick, its own bounces and

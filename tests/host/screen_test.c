@@ -251,6 +251,17 @@ int main(int argc, char **argv)
               "an S_ colour isn't its role's");
         sc_theme[1][R_TEXT] = was, sc_pal = pal;
     }
+    {   /* ABI 2.3 (screen v2 stage 5): view kinds and a canvas appended to the desc; modules draw in
+         * roles, MOD_R_* the same numbers as the screen's */
+        CHECK(MOD_ABI == 0x203u && MOD_ABI_MIN == 0x200u, "MOD_ABI %x", MOD_ABI);
+        CHECK(offsetof(struct mod_desc, page_view) > offsetof(struct mod_desc, chop)
+              && offsetof(struct mod_desc, view) > offsetof(struct mod_desc, page_view)
+              && offsetof(struct mod_desc, draw) > offsetof(struct mod_desc, view), "2.3's fields not appended");
+        CHECK(MOD_VIEW_NONE == 0 && MOD_VIEW_CANVAS == 8, "the kinds' numbers");
+        CHECK(MOD_R_BG == R_BG && MOD_R_TEXT == R_TEXT && MOD_R_EDIT == R_EDIT && MOD_R_SOUNDING == R_SOUNDING
+              && MOD_R_KEY_B == R_KEY_B && MOD_R_LANE_IN == R_LANE_IN && MOD_R_RECORD == R_RECORD && MOD_R_ROLES == R_ROLES,
+              "MOD_R_* aren't the screen's roles");
+    }
     {   /* every colour drawn is a role: no hue names and no RGB in the app outside the theme table
          * (the owner, 2026-12-02: the functional palette everywhere, so theming is one table) */
         FILE *g = popen("awk '/^static uint16_t sc_theme/,/^};/ {next} /define SC\\(r, g, b\\)/ {next} "

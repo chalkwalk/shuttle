@@ -29,7 +29,7 @@ int main(void)
     static char text[8192];
     unsigned i, n, mode = 9;
 
-    CHECK(MOD_ABI == 0x202u && MOD_ABI_MIN == 0x200u, "ABI %x, min %x", MOD_ABI, MOD_ABI_MIN);
+    CHECK(MOD_ABI >= 0x202u && MOD_ABI_MIN == 0x200u, "ABI %x, min %x", MOD_ABI, MOD_ABI_MIN);
     CHECK(offsetof(struct mod_desc, source) > offsetof(struct mod_desc, picks)
           && offsetof(struct mod_desc, chop) > offsetof(struct mod_desc, picks), "2.2's desc fields not at the end");
     CHECK(offsetof(struct mod_host, sample) > offsetof(struct mod_host, shared)
