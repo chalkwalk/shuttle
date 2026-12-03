@@ -5785,6 +5785,10 @@ int main(int argc, char **argv)
                   "picker: %u rows of %u (%u voices), lit '%s' '%s'", rv.lst.rows, rv.lst.n, fits, nm, d ? d : "");
             nm = rv.lst.row ? rv.lst.row(&rv, 0, &d) : "";
             CHECK(!strcmp(nm, "-"), "picker: its first row the empty stage ('%s')", nm);
+            for (k = 1, nm = ""; k < rv.lst.n && strcmp(nm, "aux"); k++)
+                nm = rv.lst.row(&rv, k, &d);
+            CHECK(!strcmp(nm, "aux") && d && !strcmp(d, "MIT"), "picker: a built-in's licence too ('%s' '%s')",
+                  nm, d ? d : "");
         }
         hr_up(stage_btn[ST_VOICE]), hr_run(5);
         CHECK(e->file == next && pending == -2, "letting go: %d loaded, %d wanted", e->file, next);

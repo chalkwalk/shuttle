@@ -295,7 +295,11 @@ static const char *pick_row(const struct shuttle_view *v, unsigned i, const char
         *d = 0;
         return "-";
     }
-    *d = files[f].desc ? files[f].desc->licence : 0;
+    if (!files[f].data) {                   /* a built-in: its desc is in the app, not in files */
+        const char *err;
+        *d = file_desc(f, &err)->licence;
+    } else
+        *d = files[f].desc ? files[f].desc->licence : 0;
     return files[f].title;
 }
 static void picker_list(struct shuttle_view *v)
