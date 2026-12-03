@@ -67,7 +67,7 @@ enum {
     UI_MUTE,        /* SET: track `stage` tapped (or TRACKS + its low black): a mute on the grid; delta 1:
                      * a double tap, now */
     UI_TYPE,        /* SOUND: TYPE turned: the focused stage's modules (OK confirms) */
-    UI_PAGE,        /* SOUND: a stage held + TYPE: its pages, delta either way (D25) */
+    UI_HOLD_SELECT, /* SOUND: a stage held + SELECT: its module list, delta either way (D34; was D25's pages) */
     UI_LEVEL,       /* SET: track k's level (TYPE track 1, 1-4 tracks 2-5) */
     UI_PARAM,       /* SOUND: encoder k on `stage`'s page (held: the peek, the focus stays) */
     UI_SOUND,       /* SET: track `stage` held + encoder k: its sound (its VOICE's page 1) */
@@ -119,6 +119,7 @@ enum {
     UI_LIST_DROP,   /* NO held + white key k: the song out of list k */
     UI_LIST_SHOW,   /* TRACKS held + white key k: the list filtered to list k (again: all) */
     UI_LIST_MOVE,   /* KEEP held + TYPE: the song moved within the list shown, delta */
+    UI_HOLD_UP,     /* SOUND: a stage let go after SELECT turned while it was held (D34: loads the choice) */
     UI_NACTIONS
 };
 
@@ -144,7 +145,8 @@ static const struct ui_rule ui_grammar[] = {
     { "stage", "", "SET", "tap", "focus that track (latched: as with TRACKS held)", "", "", UI_FOCUS },
     { "TYPE", "", "SOUND", "turn", "choose the focused stage's module (OK confirms)", "", "", UI_TYPE },
     { "TYPE", "", "SET", "turn", "track 1's level", "", "", UI_LEVEL },
-    { "TYPE", "a stage", "SOUND", "hold + turn", "that stage's pages, both ways", "", "", UI_PAGE },
+    { "TYPE", "a stage", "SOUND", "hold + turn", "that stage's module (let go: load)", "", "", UI_HOLD_SELECT },
+    { "stage", "SELECT", "SOUND", "hold + turn", "let go: load the module chosen (NO first: nothing)", "", "", UI_HOLD_UP },
     { "1-4", "", "SOUND", "turn", "the page", "", "", UI_PARAM },
     { "1-4", "", "SET", "turn", "levels of tracks 2-5", "", "", UI_LEVEL },
     { "1-4", "a stage", "SOUND", "hold + turn", "the peek: that stage's page", "", "", UI_PARAM },
@@ -214,6 +216,7 @@ static struct {
     unsigned play_down, play_used;
     uint32_t tracks_at, keep_at, no_at, play_at, stage_at, scene_at;   /* their presses (D24) */
     int held_stage, stage_used;             /* a stage button down (-1 none); used while down */
+    int stage_selected;                     /* SELECT turned while it was held (its release: UI_HOLD_UP) */
     unsigned stage_extra;                   /* stages pressed while another was held: each a tap */
     unsigned key_track;                     /* a button held as a track pick (+1), its group's taps */
     unsigned stage_picked;                  /* buttons pressed into a group: no tap on their release */
@@ -434,8 +437,9 @@ static int ui_enc(const struct event *e, struct ui_action *a)
         return 1;
     }
     a->stage = (uint8_t)(ui.held_stage >= 0 ? (unsigned)ui.held_stage : ui.focus);
-    if (k == 4) {                           /* a stage held: its pages; else the focused one's modules */
-        a->type = ui.held_stage >= 0 ? UI_PAGE : UI_TYPE;
+    if (k == 4) {                           /* a stage held: its module (D34); else SELECT on the focused one */
+        a->type = ui.held_stage >= 0 ? UI_HOLD_SELECT : UI_TYPE;
+        ui.stage_selected |= ui.held_stage >= 0;
         return 1;
     }
     a->type = UI_PARAM, a->k = (uint8_t)k;
@@ -464,14 +468,14 @@ static int ui_down(const struct event *e, struct ui_action *a)
             /* the focus comes at a clean tap's release, so a button held for something else
              * (its sound, a solo, a relaunch, a group) leaves the focus where it was */
             ui.key_track = (unsigned)st + 1, ui.group_taps = 0, ui.stage_pick = 1;
-            ui.held_stage = st, ui.stage_used = 0, ui.stage_at = ui.now;
+            ui.held_stage = st, ui.stage_used = 0, ui.stage_selected = 0, ui.stage_at = ui.now;
             return 0;
         }
         if (ui.held_stage >= 0) {           /* with another held: each its own tap */
             ui.stage_extra |= 1u << st;
             return 0;
         }
-        ui.held_stage = st, ui.stage_used = 0, ui.stage_at = ui.now;
+        ui.held_stage = st, ui.stage_used = 0, ui.stage_selected = 0, ui.stage_at = ui.now;
         return 0;
     }
     switch (e->id) {
@@ -606,6 +610,12 @@ static int ui_up(const struct event *e, struct ui_action *a)
             ui.stage_extra &= ~(1u << st), tap = 1;
         else if (st == ui.held_stage) {
             tap = !ui.stage_used, ui.held_stage = -1, a->at = ui.stage_at;
+            if (ui.stage_selected && !ui.stage_pick) {   /* chosen while held: letting go loads it */
+                ui.stage_selected = 0;
+                a->type = UI_HOLD_UP, a->stage = (uint8_t)st;
+                return 1;
+            }
+            ui.stage_selected = 0;
             if (ui.stage_pick) {            /* pressed with TRACKS held: a tap picks the track */
                 ui.stage_pick = 0;
                 if (!tap)

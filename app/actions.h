@@ -852,7 +852,7 @@ static void act(const struct ui_action *a)
         a = &yes;                           /* (a module chosen with a chord held, U1; a chop ended with
                                              * its last cut's key still down) */
     }
-    aimed = ui.focus == ST_SEND && (a->type == UI_TYPE || a->type == UI_PAGE
+    aimed = ui.focus == ST_SEND && (a->type == UI_TYPE || a->type == UI_HOLD_SELECT
                                         || (a->type == UI_PARAM && a->stage == ST_SEND)
                                         || (a->type == UI_OK && pending > -2));
     unsigned t;
@@ -901,7 +901,7 @@ static void act(const struct ui_action *a)
             pending = -2;
         }
         break;
-    case UI_PAGE: {                         /* a stage held + TYPE: its pages, both ways (D25) */
+    case UI_HOLD_SELECT: {                  /* a stage held + SELECT (Task 2: its module; D25 pages for now) */
         unsigned *pg, last;
         int p;
         if (set_focus) {

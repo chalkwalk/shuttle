@@ -66,9 +66,14 @@ int main(void)
     CHECK(turn(ENC_TYPE, -1) && a.type == UI_TYPE && a.stage == 1 && a.delta == -1, "TYPE: the focused stage's modules");
     press(S(3));
     CHECK(turn(ENC_1, 1) && a.type == UI_PARAM && a.stage == 3, "stage 4 held + 1: the peek");
-    CHECK(turn(ENC_TYPE, 1) && a.type == UI_PAGE && a.stage == 3 && a.delta == 1, "stage 4 held + TYPE: its next page");
-    CHECK(turn(ENC_TYPE, -1) && a.type == UI_PAGE && a.stage == 3 && a.delta == -1, "and back: its page before");
     CHECK(!release(S(3)), "a stage used while held: no tap on its release");
+    press(S(3));                            /* SELECT (2026-12-02): a held stage chooses its module, */
+    CHECK(turn(ENC_TYPE, 1) && a.type == UI_HOLD_SELECT && a.stage == 3 && a.delta == 1, "stage 4 held + SELECT: its module");
+    CHECK(turn(ENC_TYPE, -1) && a.type == UI_HOLD_SELECT && a.stage == 3 && a.delta == -1, "and back");
+    CHECK(release(S(3)) && a.type == UI_HOLD_UP && a.stage == 3, "let go after SELECT: UI_HOLD_UP (%u)", a.type);
+    press(S(3)), turn(ENC_1, 1);            /* letting go loads it; a peek's release stays nothing */
+    CHECK(!release(S(3)), "a peek's release: an action");
+    CHECK(!ui.stage_selected, "SELECT's mark left after the release");
     press(S(0));
     CHECK(press(OK) && a.type == UI_BYPASS && a.stage == 0, "stage 1 held + OK: bypass");
     release(OK);
