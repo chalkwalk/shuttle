@@ -246,6 +246,28 @@ int main(int argc, char **argv)
     screen_draw_all(&v);
     flush_all();
     CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "VOICE");
+    {   /* screen v2, stage 4: the chain in 24-44; no header (no licence while playing); the message
+         * a band over the body's foot (225-240), and gone, the body's own rows there again */
+        unsigned lic = 0, k;
+        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == S_AMBER && fb[(SC_CHAIN_Y + SC_CHAIN_H - 1) * W + 48 + 10] == S_AMBER
+              && fb[(SC_CHAIN_Y + SC_CHAIN_H) * W + 48 + 10] == S_BG && SC_CHAIN_Y + SC_CHAIN_H < SC_BODY_Y,
+              "the focused stage button isn't in 24-44");
+        v.licence = "MIT";
+        sc_sig[2][0] = 0;
+        screen_draw_all(&v);
+        for (k = 0; k < 40 * 20; k++)
+            lic += fb[(SC_BODY_Y + k / 40) * W + W - 40 + k % 40] == S_DIM;
+        CHECK(lic == 0, "a licence while playing (%u px)", lic);
+        CHECK(fb[SC_MSG_Y * W + 200] == S_BAR && fb[(SC_MSG_Y + 15) * W + 200] == S_BAR && fb[(SC_MSG_Y - 1) * W + 200] != S_BAR,
+              "the message isn't a band at 225-240");
+        CHECK(SC_MSG_Y + 16 == SC_BODY_END && SC_BODY_END == SC_PAGE_Y, "the band isn't the body's foot (%d)", SC_MSG_Y);
+        v.message = 0;
+        screen_draw_all(&v);
+        CHECK(fb[(SC_MSG_Y + 8) * W + 200] != S_BAR, "the message band stayed with no message");
+        v.licence = 0, v.message = "OK loads it, NO cancels";
+        screen_draw_all(&v);
+        flush_all();
+    }
     printf("screen: SOURCE -> VOICE: %u px written\n", writes - before);
     ppm(dir, "voice");
 
@@ -379,10 +401,10 @@ int main(int argc, char **argv)
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "wave");
         ppm(dir, "wave");
-        CHECK(fb[130 * W + 40] == S_AMBER && fb[150 * W + 200] == S_AMBER && fb[130 * W + 120] != S_AMBER,
+        CHECK(fb[(130 - SC_UP) * W + 40] == S_AMBER && fb[(150 - SC_UP) * W + 200] == S_AMBER && fb[(130 - SC_UP) * W + 120] != S_AMBER,
               "wave: the marks not at 40 and 200");
         for (c = 0, h0 = h1 = 0; c < 20; c++)   /* lit at the loud end more than the quiet */
-            for (k = 122; k < 162; k++)
+            for (k = 122 - SC_UP; k < 162 - SC_UP; k++)
                 h0 += fb[k * W + SC_WAVE_X + 5 + c] == S_TEXT, h1 += fb[k * W + SC_WAVE_X + SC_WAVE_N - 25 + c] == S_TEXT;
         CHECK(h1 > 4 * h0 + 20, "wave: %u px lit at the loud end, %u at the quiet", h1, h0);
         wv.wave_mark[0] = 60;               /* a mark moved: in pieces, as fresh */
@@ -436,7 +458,7 @@ int main(int argc, char **argv)
         screen_draw_all(&sv);
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "source");
-        for (i = 112 * W; i < 126 * W; i++)
+        for (i = (112 - SC_UP) * W; i < (126 - SC_UP) * W; i++)
             lit += fb[i] == S_TEXT;
         CHECK(lit > 20, "source: the first line not drawn lit (%u px)", lit);
         ppm(dir, "source");
@@ -479,9 +501,9 @@ int main(int argc, char **argv)
         screen_draw_all(&mv);
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "lanes view");
-        for (i = 130 * W; i < 146 * W; i++)
+        for (i = (130 - SC_UP) * W; i < (146 - SC_UP) * W; i++)
             amb += fb[i] == S_AMBER && i % W >= 64;
-        for (i = (130 + 14 + 2) * W; i < (130 + 14 + 4) * W; i++)
+        for (i = (130 - SC_UP + 14 + 2) * W; i < (130 - SC_UP + 14 + 4) * W; i++)
             mark += fb[i] == S_AMBER;
         CHECK(amb > 100 && mark >= 3, "lanes view: the picked curve %u px amber, the playhead %u", amb, mark);
         ppm(dir, "lanes");
@@ -540,7 +562,7 @@ int main(int argc, char **argv)
             static uint16_t d0[W * 16];
             av.message = "\2T1 LAST BAR: 3";
             screen_draw_all(&av), flush_all();
-            CHECK(fb[210 * W + W - 6] == S_AMBER, "alert: no amber bar (%04x)", fb[210 * W + W - 6]);
+            CHECK(fb[(SC_MSG_Y + 5) * W + W - 6] == S_AMBER, "alert: no amber bar (%04x)", fb[(SC_MSG_Y + 5) * W + W - 6]);
             av.message = "", av.track = 1, av.rec_mode = 0;
             screen_draw_all(&av), flush_all();
             memcpy(d0, fb, sizeof d0);
@@ -669,7 +691,7 @@ int main(int argc, char **argv)
         ppm(dir, "seq");
         n = 0;
         for (c = 0; c < 56; c++)
-            n += fb[112 * W + 2 + 59 * 3 + c] == S_CYAN;
+            n += fb[(112 - SC_UP) * W + 2 + 59 * 3 + c] == S_CYAN;
         CHECK(n == 56, "the edited step has no frame: %u", n);
         sv.seq_pos = 2;
         before = writes, calls = 0;
@@ -684,7 +706,7 @@ int main(int argc, char **argv)
             for (k = 0; k < 20 && screen_draw(&sv); k++) {}
             flush_all();
             for (k = 0; k < 56; k++)
-                lit += fb[(112 + 23 + 10) * W + 2 + k] == S_LINE;
+                lit += fb[(112 - SC_UP + 23 + 10) * W + 2 + k] == S_LINE;
             sc_rate_host = 0;
             CHECK(lit > 20, "the playhead left row 1 and is not in row 2 (%u px lit)", lit);
             sv.seq_pos = 2;
@@ -738,9 +760,9 @@ int main(int argc, char **argv)
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "pick page");
         ppm(dir, "pick-matrix");
         for (c = 0, lit = other = 0; c < 40; c++)  /* cell 6 (into 2, op 3) lit; cell 5 beside it not */
-            lit += fb[(112 + 16 + 20 + 8) * W + 52 + 2 * 46 + 1 + c] == S_LINE
-                   || fb[(112 + 16 + 20 - 2) * W + 52 + 2 * 46 + c] == S_AMBER,
-            other += fb[(112 + 16 + 20 + 8) * W + 52 + 46 + 1 + c] == S_LINE;
+            lit += fb[(112 - SC_UP + 16 + 20 + 8) * W + 52 + 2 * 46 + 1 + c] == S_LINE
+                   || fb[(112 - SC_UP + 16 + 20 - 2) * W + 52 + 2 * 46 + c] == S_AMBER,
+            other += fb[(112 - SC_UP + 16 + 20 + 8) * W + 52 + 46 + 1 + c] == S_LINE;
         CHECK(lit > 20 && !other, "the cell chosen lit: %u, its neighbour %u", lit, other);
         pv_.pick_c = 7, pmap[1] = 7;        /* the next cell: its row again, and the cells */
         before = writes, calls = 0;
@@ -753,7 +775,7 @@ int main(int argc, char **argv)
         flush_all();
         ppm(dir, "pick-ops");
         for (c = 0, n = 0; c < 40; c++)     /* op 3's row: a bar under its values */
-            n += fb[(112 + 16 + 40 + 1) * W + 52 + 46 + c] == S_LINE, n += 1000 * (fb[(112 + 16 + 20 + 1) * W + 52 + 46 + c] == S_LINE);
+            n += fb[(112 - SC_UP + 16 + 40 + 1) * W + 52 + 46 + c] == S_LINE, n += 1000 * (fb[(112 - SC_UP + 16 + 20 + 1) * W + 52 + 46 + c] == S_LINE);
         CHECK(n > 20 && n < 1000, "the operator chosen: %u", n);
         screen_draw_all(&v);
         flush_all();
@@ -782,7 +804,7 @@ int main(int argc, char **argv)
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "module grid");
         ppm(dir, "mgrid");
         for (c = 0, n = 0; c < 40; c++)     /* row 2 (into 2) lit, row 1 not */
-            n += fb[(112 + 16 + 20 + 8) * W + 54 + c] == S_LINE, n += 1000 * (fb[(112 + 16 + 8) * W + 54 + c] == S_LINE);
+            n += fb[(112 - SC_UP + 16 + 20 + 8) * W + 54 + c] == S_LINE, n += 1000 * (fb[(112 - SC_UP + 16 + 8) * W + 54 + c] == S_LINE);
         CHECK(n > 0 && n < 1000, "the lit row: %u", n);
         gv[5] = 100;                        /* a value turned: only its row again */
         before = writes, calls = 0;
@@ -833,16 +855,16 @@ int main(int argc, char **argv)
         /* the columns under the strip's (screen v2, stage 3): the same 48 px pitch and 47 px cells,
          * the same marks: focus framed white on the lighter cell, mute a red line where the level
          * is, the level green then amber at the strip's split, latch a cyan top edge */
-        CHECK(fb[60 * W + 1 * 48 + 40] == S_LINE, "the focused head isn't the strip's lit cell (%04x)", fb[60 * W + 1 * 48 + 40]);
-        CHECK(fb[100 * W + 1 * 48] == S_TEXT && fb[100 * W + 1 * 48 + 46] == S_TEXT && fb[201 * W + 1 * 48 + 30] == S_TEXT,
+        CHECK(fb[48 * W + 1 * 48 + 40] == S_LINE, "the focused head isn't the strip's lit cell (%04x)", fb[48 * W + 1 * 48 + 40]);
+        CHECK(fb[88 * W + 1 * 48] == S_TEXT && fb[88 * W + 1 * 48 + 46] == S_TEXT && fb[189 * W + 1 * 48 + 30] == S_TEXT,
               "the focused column isn't framed white");
-        CHECK(fb[58 * W + 1 * 48 + 30] == S_TEXT, "the focused column's frame has no top");
-        CHECK(fb[100 * W + 2 * 48] != S_TEXT, "an unfocused column framed");
-        CHECK(fb[60 * W + 2 * 48 + 46] == S_CELL && fb[60 * W + 2 * 48 + 47] == S_BG,
-              "a head isn't the strip's 47 px cell (%04x %04x)", fb[60 * W + 2 * 48 + 46], fb[60 * W + 2 * 48 + 47]);
-        CHECK(fb[60 * W + 0 * 48 + 40] == S_CELL, "a grouped head filled (cyan is the latch's edge now)");
+        CHECK(fb[46 * W + 1 * 48 + 30] == S_TEXT, "the focused column's frame has no top");
+        CHECK(fb[88 * W + 2 * 48] != S_TEXT, "an unfocused column framed");
+        CHECK(fb[48 * W + 2 * 48 + 46] == S_CELL && fb[48 * W + 2 * 48 + 47] == S_BG,
+              "a head isn't the strip's 47 px cell (%04x %04x)", fb[48 * W + 2 * 48 + 46], fb[48 * W + 2 * 48 + 47]);
+        CHECK(fb[48 * W + 0 * 48 + 40] == S_CELL, "a grouped head filled (cyan is the latch's edge now)");
         for (px = 0, i = 0; i < W * 10; i++)  /* no level bar in the columns: the strip has it */
-            px += fb[(105 + i / W) * W + i % W] == S_AMBER && i % W < 3 * 48;
+            px += fb[(93 + i / W) * W + i % W] == S_AMBER && i % W < 3 * 48;
         CHECK(px == 0, "a level bar in the columns (%u)", px);
         {                                   /* the bottom bar in track scope (screen v2: always shown), the
                                              * status line above it still */
@@ -858,8 +880,8 @@ int main(int argc, char **argv)
             for (px = 0, i = 0; i < 40 * 12; i++)
                 px += fb[(SC_BOT_Y + 2 + i / 40) * W + 3 + i % 40] == S_MUTED;
             CHECK(px > 20, "track scope: no key name (%u)", px);
-            for (px = 0, i = 0; i < 60 * 10; i++)   /* status line at y=204..219 stays visible */
-                px += fb[(206 + i / 60) * W + 4 + i % 60] == S_CYAN;
+            for (px = 0, i = 0; i < 60 * 10; i++)   /* the message band at y=225..240 stays visible */
+                px += fb[(SC_MSG_Y + 2 + i / 60) * W + 4 + i % 60] == S_CYAN;
             CHECK(px > 20, "the scope status line not shown (%u)", px);
             tv.keyline = 0, tv.scene_no = 0, tv.mute_mask = 0;
             while (screen_draw(&tv))
@@ -870,7 +892,7 @@ int main(int argc, char **argv)
         CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "the latch: one column");
         flush_all();
         for (px = 0, i = 0; i < 48 * 14; i++)
-            px += fb[(135 + i / 48) * W + i % 48] == S_CYAN;
+            px += fb[(123 + i / 48) * W + i % 48] == S_CYAN;
         CHECK(px > 10, "no LAT on the column: %u", px);
         tv.col[1].wait = 2;
         before = writes;
@@ -883,8 +905,8 @@ int main(int argc, char **argv)
             tv.half = 1;
             for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
                 ;
-            CHECK(fb[62 * W + 2 * SC_COL + 2] == S_HALF_DIM && fb[62 * W + SC_COL + 2] == S_HALF,
-                  "half: the heads not violet (%04x %04x)", fb[62 * W + 2 * SC_COL + 2], fb[62 * W + SC_COL + 2]);
+            CHECK(fb[50 * W + 2 * SC_COL + 2] == S_HALF_DIM && fb[50 * W + SC_COL + 2] == S_HALF,
+                  "half: the heads not violet (%04x %04x)", fb[50 * W + 2 * SC_COL + 2], fb[50 * W + SC_COL + 2]);
             CHECK(fb[(SC_BOT_Y + 14) * W + 2] == S_HALF, "half: the bottom bar not violet (%04x)", fb[(SC_BOT_Y + 14) * W + 2]);
             for (y = 0; y < 16; y++)
                 for (x = 0; x < W; x++)
@@ -893,7 +915,7 @@ int main(int argc, char **argv)
             tv.half = 0;
             for (calls = 0; screen_draw(&tv) && calls < 40; calls++)
                 ;
-            CHECK(fb[62 * W + 2 * SC_COL + 2] == S_CELL && fb[(SC_BOT_Y + 14) * W + 2] != S_HALF, "half off: still violet");
+            CHECK(fb[50 * W + 2 * SC_COL + 2] == S_CELL && fb[(SC_BOT_Y + 14) * W + 2] != S_HALF, "half off: still violet");
         }
         screen_draw_all(&v);
         flush_all();
@@ -938,6 +960,16 @@ int main(int argc, char **argv)
     flush_all();
     CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "MIDI FX");
     ppm(dir, "mfx");
+    {                                       /* the picker's row: the module, its licence at the right */
+        unsigned lic = 0, k;
+        v.licence = "MIT";
+        sc_sig[2][0] = 0;
+        screen_draw_all(&v);
+        for (k = 0; k < 40 * 15; k++)
+            lic += fb[(112 - SC_UP + k / 40) * W + W - 40 + k % 40] == S_DIM;
+        CHECK(lic > 5, "the picker shows no licence at its row's right (%u)", lic);
+        v.licence = 0;
+    }
     {                                       /* with TYPE the cells end at the screen's edge, and its ring is theirs */
         int dx = 17, dy = 10;               /* a point of a ring 20 out, under the text */
         CHECK(fb[239 + 260 * W] == S_CELL && fb[260 * W] == S_CELL, "TYPE: the row of cells");

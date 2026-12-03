@@ -376,6 +376,17 @@ static void sc_learn(void)
 
 /* The status line's message. One that runs off the screen is kept for the host tests to name
  * (the review 2026-11-27 C17: every text fits, a test says so). */
+/* The body (screen v2, stage 4): 46-240, the header and the status row gone. The pictures keep
+ * their size for now, moved up by SC_UP (old row 110 is 52); stage 5 draws them at the body's
+ * size. Their readouts sit at its foot: the voices, OUT, a line of hints, and the message band
+ * over its last rows while there is something to say. */
+#define SC_BODY_Y       46
+#define SC_BODY_END     241                 /* (the page row's) */
+#define SC_UP           58
+#define SC_FOOT_VOICES  172                 /* voices / muted */
+#define SC_FOOT_OUT     190                 /* OUT and its meter (2 rows lower) */
+#define SC_FOOT_HINT    209                 /* the page's hint line */
+#define SC_MSG_Y        225                 /* the message band, 16 rows */
 static unsigned sc_msg_over;
 static char sc_msg_long[48];
 static void sc_message(const char *m)
@@ -390,20 +401,20 @@ static void sc_message(const char *m)
         for (l = 0; l < n; l++) {
             int x = 6 + 10 * l, used = m[1 + l] < 'a';
             c[0] = (char)('A' + l);
-            fb_text(x, 206, c, l == run ? S_CYAN : used ? S_TEXT : S_DIM, FB_CLEAR, 1);
+            fb_text(x, SC_MSG_Y + 1, c, l == run ? S_CYAN : used ? S_TEXT : S_DIM, FB_CLEAR, 1);
             if (l == shown)
-                fb_rect(x, 218, 7, 1, S_TEXT);
+                fb_rect(x, SC_MSG_Y + 14, 7, 1, S_TEXT);
         }
         return;
     }
     if (m[0] == 2) {                        /* an alert (a take's last bar before its most): amber across */
-        fb_rect(0, 204, W, 12, S_AMBER);
-        fb_text(4, 206, m + 1, S_BG, S_AMBER, 1);
+        fb_rect(0, SC_MSG_Y, W, 16, S_AMBER);
+        fb_text(4, SC_MSG_Y + 1, m + 1, S_BG, S_AMBER, 1);
         return;
     }
     if (fb_text_width(m, 1) > W - 8 && !sc_msg_over++)
         snprintf(sc_msg_long, sizeof sc_msg_long, "%s", m);
-    fb_text(4, 206, m, S_CYAN, FB_CLEAR, 1);
+    fb_text(4, SC_MSG_Y + 1, m, S_CYAN, FB_CLEAR, 1);
 }
 
 /* Screen v2's small text (6x10, 6 px a letter, no gap of its own: the glyphs keep one): for
@@ -558,8 +569,8 @@ static int sc_status(const struct shuttle_view *v)
  * all tracks to the focused track to its page (2026-12-02: tried under the buttons, where it
  * joined TRACKS' columns, but it cut the buttons from the page they pick; the owner kept it here). */
 #define SC_STRIP_Y      SC_TOP_H
-#define SC_CHAIN_Y      26                  /* the stage buttons' boxes, SC_CHAIN_H tall */
-#define SC_CHAIN_H      28
+#define SC_CHAIN_Y      24                  /* the stage buttons' boxes, SC_CHAIN_H tall (24-44, a gap) */
+#define SC_CHAIN_H      21
 #define SC_STRIP_H      7
 #define SC_STRIP_COL    48
 #define SC_STRIP_SIG    58                  /* (44-57 are taken: SC_WAVE, the cells' costs) */
@@ -662,7 +673,7 @@ static int sc_chain(const struct shuttle_view *v)
              v->stage_mod[0], v->stage_mod[1], v->stage_mod[2], v->stage_mod[3], v->stage_mod[4], v->mfx_byp);
     if (!sc_changed(1, sig))
         return 0;
-    fb_rect(0, SC_STRIP_Y + SC_STRIP_H + 1, W, 58 - (SC_STRIP_Y + SC_STRIP_H + 1), S_BG);   /* (stage 4 makes it 22 px) */
+    fb_rect(0, SC_STRIP_Y + SC_STRIP_H + 1, W, SC_BODY_Y - (SC_STRIP_Y + SC_STRIP_H + 1), S_BG);
     /* five boxes over the track scope's five columns (SC_COL), each button's tab over its track:
      * the sends' A and B at the end went (the user, 2026-11-21: the set names them now) */
     for (i = 0; i < 5; i++) {
@@ -681,18 +692,18 @@ static int sc_chain(const struct shuttle_view *v)
                 char seg[8], *e = strchr(c, '>');
                 int n = e ? (int)(e - c) : (int)strlen(c), w, off = v->mfx_byp >> part & 1;
                 snprintf(seg, sizeof seg, "%.*s", n, c);
-                w = fb_text(tx, SC_CHAIN_Y + 6, seg, off ? (f ? S_LINE : S_DIM) : f ? S_BG : S_TEXT, FB_CLEAR, 1);
+                w = fb_text(tx, SC_CHAIN_Y + 3, seg, off ? (f ? S_LINE : S_DIM) : f ? S_BG : S_TEXT, FB_CLEAR, 1);
                 if (off)
-                    fb_rect(tx, SC_CHAIN_Y + 13, w - 1, 2, f ? S_LINE : S_DIM);
+                    fb_rect(tx, SC_CHAIN_Y + 10, w - 1, 2, f ? S_LINE : S_DIM);
                 tx += w, c += n;
                 if (*c == '>')
-                    tx += fb_text(tx, SC_CHAIN_Y + 6, ">", f ? S_BG : S_TEXT, FB_CLEAR, 1), c++, part++;
+                    tx += fb_text(tx, SC_CHAIN_Y + 3, ">", f ? S_BG : S_TEXT, FB_CLEAR, 1), c++, part++;
             }
             continue;
         }
-        fb_text_centre(x + 23, SC_CHAIN_Y + 6, name, f ? S_BG : by ? S_DIM : S_TEXT, FB_CLEAR, 1);
+        fb_text_centre(x + 23, SC_CHAIN_Y + 3, name, f ? S_BG : by ? S_DIM : S_TEXT, FB_CLEAR, 1);
         if (by)
-            fb_rect(x + 4, SC_CHAIN_Y + 13, 38, 2, f ? S_BG : S_DIM);
+            fb_rect(x + 4, SC_CHAIN_Y + 10, 38, 2, f ? S_BG : S_DIM);
     }
     return 1;
 }
@@ -718,14 +729,14 @@ static void sc_ring_at(const struct shuttle_view *v, int ring, int i, int *x, in
     int n = (int)(v->euclid[1 + 3 * ring] + 0.5f), r = ring ? 30 : 54;
     int dot = n > 16 ? (ring ? 3 : 4) : (ring ? 5 : 7), m = ring ? r + dot + 3 : r - dot - 3;
     float a = 6.2831853f * i / (n > 0 ? n : 1);
-    *x = 120 + (int)(r * sinf(a) + (a < 3.1416f ? 0.5f : -0.5f)), *y = 160 - (int)(r * cosf(a) + 0.5f);
-    *mx = 120 + (int)(m * sinf(a) + (a < 3.1416f ? 0.5f : -0.5f)), *my = 160 - (int)(m * cosf(a) + 0.5f);
+    *x = 120 + (int)(r * sinf(a) + (a < 3.1416f ? 0.5f : -0.5f)), *y = 160 - SC_UP - (int)(r * cosf(a) + 0.5f);
+    *mx = 120 + (int)(m * sinf(a) + (a < 3.1416f ? 0.5f : -0.5f)), *my = 160 - SC_UP - (int)(m * cosf(a) + 0.5f);
 }
 
 /* The step each ring is on, as a small mark beside its dot (only the marks change) */
 /* A lane's step as the screen has it (VIEW_LANES): rows of dots, 6 px apart, from x 46 */
 #define LANE_X(i)       (46 + 6 * (i))
-#define LANE_Y(l)       (118 + 19 * (l))
+#define LANE_Y(l)       (118 - SC_UP + 19 * (l))
 static int sc_lane_marks(const struct shuttle_view *v)
 {
     static int shown[5] = { -1, -1, -1, -1, -1 };
@@ -770,7 +781,7 @@ static void sc_lane_row(const struct shuttle_view *v, int l)
 #define MV_X0           64
 #define MV_W            172
 #define MV_H            14
-#define MV_Y(i)         (130 + 17 * (int)(i))
+#define MV_Y(i)         (130 - SC_UP + 17 * (int)(i))
 static int sc_move_marks(const struct shuttle_view *v)
 {
     static int shown = -1;
@@ -845,7 +856,7 @@ static void sc_rings(const struct shuttle_view *v, int ring)
 {
     static const char *const modes[] = { "OFF", "UP", "DOWN", "UP-DOWN", "UP-DOWN+", "CONVERGE",
                                          "DIVERGE", "PLAYED", "RANDOM", "CHORD" };
-    int cx = 120, cy = 160, i;
+    int cx = 120, cy = 160 - SC_UP, i;
     char s[24];
     {
         int n = (int)(v->euclid[1 + 3 * ring] + 0.5f), k = (int)(v->euclid[2 + 3 * ring] + 0.5f);
@@ -861,12 +872,12 @@ static void sc_rings(const struct shuttle_view *v, int ring)
         snprintf(s, sizeof s, "E(%d,%d)%s", k, n, off ? "+" : "");
         if (off)
             snprintf(s + strlen(s), sizeof s - strlen(s), "%d", off);
-        fb_text(ring ? W - 6 - fb_text_width(s, 1) : 6, 104, s, on, FB_CLEAR, 1);
+        fb_text(ring ? W - 6 - fb_text_width(s, 1) : 6, 104 - SC_UP, s, on, FB_CLEAR, 1);
     }
     if (!ring)
         return;
-    fb_text(6, 120, "RHYTHM", S_MUTED, FB_CLEAR, 1);
-    fb_text(W - 6 - fb_text_width("PATTERN", 1), 120, "PATTERN", S_MUTED, FB_CLEAR, 1);
+    fb_text(6, 120 - SC_UP, "RHYTHM", S_MUTED, FB_CLEAR, 1);
+    fb_text(W - 6 - fb_text_width("PATTERN", 1), 120 - SC_UP, "PATTERN", S_MUTED, FB_CLEAR, 1);
     i = (int)(v->euclid[0] + 0.5f);
     fb_text_centre(cx, cy - 7, i >= 0 && i < 10 ? modes[i] : "?", S_MUTED, FB_CLEAR, 1);
 }
@@ -881,8 +892,7 @@ static void sc_meter(int x, int y, int w, int h, float f, uint16_t c)
 
 
 static void sc_keystrip(const struct shuttle_view *v);
-/* The stage's header: three parts, a call each (two clears, then the words), as it is about
- * 0.4 ms in all. */
+/* What the old header showed (the stage, its module, page, seq's steps): its signature only. */
 static int sc_stage(const struct shuttle_view *v)
 {
     static int part;                        /* the next part, 0 when it is drawn */
@@ -946,37 +956,14 @@ static int sc_stage(const struct shuttle_view *v)
             sc_sig[5][0] = 0;
         }
     }
-    if (part == 0 && !strcmp(sc_sig[2], sig))
-        return 0;                           /* (the status word is the page row's now) */
-    if (strcmp(sc_sig[2], sig)) {           /* (again from the start, should it change midway) */
-        if (!sc_changed(2, sig))
-            return 0;
-        part = 0;
-    } else if (!sc_more(2))
+    /* no header now (screen v2, stage 4: the chain names the module, the page row its pages and
+     * status, the picker its licence): what it showed changing redraws the body */
+    if (!strcmp(sc_sig[2], sig))
         return 0;
-    if (part < 2) {
-        if (part == 0)
-            sc_sig[5][0] = 0;               /* the body next (it clears below 110) */
-        fb_rect(0, 58 + 26 * part, W, 26, S_BG);
-        part++;
-        return 1;
-    }
-    part = 0;
-    fb_text(6, 62, v->stage_label ? v->stage_label : view_stage[v->focus], S_MUTED, FB_CLEAR, 1);
-    if (v->licence)
-        fb_text(W - 6 - fb_text_width(v->licence, 1), 62, v->licence, S_DIM, FB_CLEAR, 1);
-    snprintf(s, sizeof s, "%.16s", v->pending ? v->pending : v->mod_name ? v->mod_name : "-");
-    if (v->view != VIEW_EUCLID || v->pending)
-        fb_text(6, 78, s, v->pending ? (v->pending_shelf ? S_DIM : S_CYAN) : S_TEXT, FB_CLEAR, 2);
-    if (v->page_title && v->view != VIEW_SEQ && !v->pending)  /* the module's name for this page */
-        fb_text(W - 6 - fb_text_width(v->page_title, 1), 86, v->page_title, S_MUTED, FB_CLEAR, 1);
-    if (v->view == VIEW_SEQ && !v->pending) {
-        unsigned from = v->seq_cur / 16 * 16 + 1;
-        snprintf(s, sizeof s, "%u-%u of %u", from, from + 15 < v->seq_len ? from + 15 : v->seq_len, v->seq_len);
-        fb_text(W - 6 - fb_text_width(s, 1), 86, s, S_MUTED, FB_CLEAR, 1);
-    }
-    sc_sig[3][0] = sc_sig[4][0] = 0;        /* cleared under them: the keys and OUT again */
-    return 1;
+    snprintf(sc_sig[2], sizeof sc_sig[2], "%s", sig);
+    sc_sig[5][0] = 0, sc_sig[3][0] = sc_sig[4][0] = 0;
+    (void)s, (void)part;
+    return 0;
 }
 
 /* The stage's body, under the header sc_stage drew (split so neither takes a block). */
@@ -1010,9 +997,9 @@ static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsig
  * status line, a roll with time downward and the playhead at its foot, then the keys. The notes
  * fall onto the keys and light them as they sound; the loop's start is an amber line, bars dim,
  * beats dotted. Drawn a band of 16 rows a call, all from the position the first band had. */
-#define ROLL_T          58                  /* the roll's top (the header's) */
-#define ROLL_K          182                 /* the keys' top: the playhead */
-#define ROLL_B          199                 /* under the keys */
+#define ROLL_T          SC_BODY_Y           /* the roll's top: the body's */
+#define ROLL_K          (SC_MSG_Y - 17)     /* the keys' top: the playhead */
+#define ROLL_B          SC_MSG_Y            /* under the keys: the message band's row */
 #define S_ROLL_IN       SC(26, 30, 40)      /* a lane in the scale (lighter: included; the owner, 2026-12-01) */
 #define S_KEY_W         SC(206, 210, 218)
 #define S_KEY_B         SC(78, 86, 104)
@@ -1215,8 +1202,6 @@ static int sc_roll(const struct shuttle_view *v)
             strcpy(ks, k);
             if (v->keystrip)
                 sc_keystrip(v);
-            else
-                fb_rect(0, 220, W, 16, S_BG);
             return 1;
         }
     }
@@ -1238,7 +1223,7 @@ static int sc_roll(const struct shuttle_view *v)
     y0 = ROLL_T + 16 * band, y1 = y0 + 16 > ROLL_B ? ROLL_B : y0 + 16;
     roll_band(v, fpos, y0, y1);
     if (y1 >= ROLL_B && whole) {
-        fb_rect(0, ROLL_B, W, (v->keystrip ? 220 : 236) - ROLL_B, S_BG);    /* (the strip's row kept) */
+        fb_rect(0, ROLL_B, W, SC_BODY_END - ROLL_B, S_BG);
         sc_sig[3][0] = sc_sig[4][0] = 0, whole = 0;
         if (v->keystrip)
             sc_keystrip(v);
@@ -1292,7 +1277,7 @@ static int sc_body(const struct shuttle_view *v)
         }
         if (!sc_more(SC_BODY_STRIP))
             return 0;
-        wrap_at = (unsigned)(sc_wrap_line(6, 112 + 18 * (int)(wrap_line - 1), W - 12, v->info + wrap_at, S_TEXT)
+        wrap_at = (unsigned)(sc_wrap_line(6, 112 - SC_UP + 18 * (int)wrap_line, W - 12, v->info + wrap_at, S_TEXT)
                              - v->info);
         wrap_line++;
         return 1;
@@ -1300,26 +1285,31 @@ static int sc_body(const struct shuttle_view *v)
     wrap_line = 0, ring2 = 0, lane_next = 0;
     /* Under the budget like every piece: drawn whatever the room, the page on it took 0.46 ms
      * on MIX and up to 0.9 on a busy song, and each page change made a late block (P8-3). */
-    if (!sc_more(part < 5 ? SC_BODY_STRIP : SC_BODY_PAGE))
+    if (!sc_more(part < 8 ? SC_BODY_STRIP : SC_BODY_PAGE))
         return 0;
-    if (part < 5) {                         /* under the header (sc_stage cleared that) */
-        fb_rect(0, 110 + 21 * part, W, 21, S_BG);
+    if (part < 8) {                         /* the body, 46-240, in eight strips */
+        int y = SC_BODY_Y + 25 * part;
+        fb_rect(0, y, W, y + 25 > SC_BODY_END ? SC_BODY_END - y : 25, S_BG);
         part++;
         return 1;
     }
     part = 0;
     strcpy(sc_sig[5], "drawn");
-    fb_rect(0, 215, W, 21, S_BG);
     sc_sig[3][0] = sc_sig[4][0] = 0;        /* the keys and OUT may have drawn between the strips */
-    if (v->pending) {                       /* choosing: what it does, instead of the picture */
+    if (v->pending) {                       /* choosing: the module, its licence at the right, then
+                                             * what it does (the licence is the picker's, screen v2) */
+        snprintf(s, sizeof s, "%.20s", v->pending);
+        fb_text(6, 112 - SC_UP, s, v->pending_shelf ? S_DIM : S_CYAN, FB_CLEAR, 1);
+        if (v->licence)
+            fb_text(W - 6 - fb_text_width(v->licence, 1), 112 - SC_UP, v->licence, S_DIM, FB_CLEAR, 1);
         if (v->info)
             wrap_line = 1, wrap_at = 0;     /* (from the next call) */
         else
-            fb_text(6, 112, "TYPE: choose a module", S_MUTED, FB_CLEAR, 1);
+            fb_text(6, 130 - SC_UP, "TYPE: choose a module", S_MUTED, FB_CLEAR, 1);
     } else switch (v->view) {
     case VIEW_EMPTY:
-        fb_text(6, 140, "TYPE: choose a module", S_MUTED, FB_CLEAR, 1);
-        fb_text(6, 158, "OK: load it", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, 140 - SC_UP, "TYPE: choose a module", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, 158 - SC_UP, "OK: load it", S_MUTED, FB_CLEAR, 1);
         break;
     case VIEW_SETUP:                        /* the list; UP, DOWN or TYPE move in it */
     {   /* five rows of the list, the page among them (the names are long: the full width) */
@@ -1327,8 +1317,8 @@ static int sc_body(const struct shuttle_view *v)
         if (v->npages > 5 && first > v->npages - 5)
             first = v->npages - 5;
         for (i = first; i < v->npages && i < first + 5; i++)
-            fb_text(16, 112 + 15 * (int)(i - first), v->page_names[i], i == v->page ? S_TEXT : S_DIM, FB_CLEAR, 1);
-        fb_text(6, 190, "again: page  TRACKS + key: out", S_MUTED, FB_CLEAR, 1);
+            fb_text(16, 112 - SC_UP + 15 * (int)(i - first), v->page_names[i], i == v->page ? S_TEXT : S_DIM, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_HINT, "again: page  TRACKS + key: out", S_MUTED, FB_CLEAR, 1);
         break;
     }
     case VIEW_LIST:                         /* a MIX's list: six lines, the one encoder 1 sets lit */
@@ -1337,7 +1327,7 @@ static int sc_body(const struct shuttle_view *v)
         if (v->nlist > 6 && first > v->nlist - 6)
             first = v->nlist - 6;
         for (i = first; i < v->nlist && i < first + 6; i++) {
-            int y = 112 + 14 * (int)(i - first);
+            int y = 112 - SC_UP + 14 * (int)(i - first);
             unsigned c = i >= v->list_pos && i < v->list_pos + 4 ? S_TEXT : S_DIM;   /* encoders 1-4's */
             if (v->list[i] == SC_XM) {      /* the lanes line: how many, no knob of its own */
                 if (v->mv_n)
@@ -1356,17 +1346,17 @@ static int sc_body(const struct shuttle_view *v)
             fb_text(10, y, v->params[v->list[i]].name, c, FB_CLEAR, 1);
             fb_text(150, y, s, c, FB_CLEAR, 1);
         }
-        fb_text(6, 198, "TYPE: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_HINT, "TYPE: line  1-4: set them", S_MUTED, FB_CLEAR, 1);
         break;
     }
     case VIEW_MOVES:                        /* the lanes line: each lane a curve (its playhead: the marks) */
         if (!v->mv_n) {
-            fb_text(6, 116, "lanes: none on this track", S_TEXT, FB_CLEAR, 1);
-            fb_text(6, 140, "on a seq track, turn a knob", S_MUTED, FB_CLEAR, 1);
-            fb_text(6, 156, "while REC records: a lane", S_MUTED, FB_CLEAR, 1);
+            fb_text(6, 116 - SC_UP, "lanes: none on this track", S_TEXT, FB_CLEAR, 1);
+            fb_text(6, 140 - SC_UP, "on a seq track, turn a knob", S_MUTED, FB_CLEAR, 1);
+            fb_text(6, 156 - SC_UP, "while REC records: a lane", S_MUTED, FB_CLEAR, 1);
             break;
         }
-        fb_text(6, 112, "lanes", S_TEXT, FB_CLEAR, 1);
+        fb_text(6, 112 - SC_UP, "lanes", S_TEXT, FB_CLEAR, 1);
         for (i = 0; i < v->mv_n && i < 4; i++) {
             int y = MV_Y(i), x;
             unsigned lit = i == v->mv_sel, c = lit ? S_TEXT : S_MUTED;
@@ -1382,7 +1372,7 @@ static int sc_body(const struct shuttle_view *v)
                     fb_rect(MV_X0 + x, y + MV_H - (int)(u * (MV_H - 2) / 254) - 1, 1, 2, lit ? S_AMBER : S_MUTED);
             }
         }
-        fb_text(6, 198, "1: pick  NO: delete  BACK: undo", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_HINT, "1: pick  NO: delete  BACK: undo", S_MUTED, FB_CLEAR, 1);
         sc_sig[10][0] = 0;                  /* the playhead again, on the rows drawn afresh */
         break;
     case VIEW_SOURCE:                       /* a sample module's SOURCE page: six lines, as the list */
@@ -1391,23 +1381,23 @@ static int sc_body(const struct shuttle_view *v)
         if (v->nlist > 6 && first > v->nlist - 6)
             first = v->nlist - 6;
         for (i = first; i < v->nlist && i < first + 6; i++) {
-            int y = 112 + 14 * (int)(i - first);
+            int y = 112 - SC_UP + 14 * (int)(i - first);
             unsigned c = i == v->list_pos ? S_TEXT : S_DIM;
             fb_text(10, y, v->src_rows[i][0], c, FB_CLEAR, 1);
             fb_text(100, y, v->src_rows[i][1], c, FB_CLEAR, 1);
         }
-        fb_text(6, 198, "TYPE line  1 choose  OK do  VOICE: out", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_HINT, "TYPE line  1 choose  OK do  VOICE: out", S_MUTED, FB_CLEAR, 1);
         break;
     }
     case VIEW_SONGS:                        /* the song list (SET's SONG): five lines, the one TYPE is on lit */
     {                                       /* (as VIEW_SETUP's: six ran under the status line) */
         for (i = 0; i < v->nlist && i < SONG_ROWS; i++) {
-            int y = 112 + 15 * (int)i;
+            int y = 112 - SC_UP + 15 * (int)i;
             unsigned c = i == v->list_pos ? S_TEXT : S_DIM;
             fb_text(10, y, v->src_rows[i][0], c, FB_CLEAR, 1);
             fb_text(166, y, v->src_rows[i][1], c, FB_CLEAR, 1);
         }
-        fb_text(6, 190, v->song_list < 0 ? "OK load  KEEP+white: into a list" : "TRACKS+key: all  KEEP+TYPE: move",
+        fb_text(6, SC_FOOT_HINT, v->song_list < 0 ? "OK load  KEEP+white: into a list" : "TRACKS+key: all  KEEP+TYPE: move",
                 S_MUTED, FB_CLEAR, 1);
         break;
     }
@@ -1424,9 +1414,9 @@ static int sc_body(const struct shuttle_view *v)
     case VIEW_KEYS:                         /* the keys and OUT: their own regions */
         if (v->voices > 1) {
             snprintf(s, sizeof s, "%u voices", v->voices);
-            fb_text(6, 168, s, S_MUTED, FB_CLEAR, 1);
+            fb_text(6, SC_FOOT_VOICES, s, S_MUTED, FB_CLEAR, 1);
         }
-        fb_text(6, 190, "OUT", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_OUT, "OUT", S_MUTED, FB_CLEAR, 1);
         break;
     case VIEW_SEQ:
         sc_sig[19][0] = sc_sig[20][0] = sc_sig[21][0] = sc_sig[22][0] = 0;
@@ -1440,16 +1430,16 @@ static int sc_body(const struct shuttle_view *v)
         break;
     case VIEW_FX: {
         float wet = v->wet;
-        fb_text(6, 130, v->stage_label ? "RET" : "WET", S_MUTED, FB_CLEAR, 1);
-        sc_meter(40, 132, 194, 10, wet / 100.0f, S_CYAN);
-        fb_text(6, 154, "OUT", S_MUTED, FB_CLEAR, 1);
+        fb_text(6, 130 - SC_UP, v->stage_label ? "RET" : "WET", S_MUTED, FB_CLEAR, 1);
+        sc_meter(40, 132 - SC_UP, 194, 10, wet / 100.0f, S_CYAN);
+        fb_text(6, SC_FOOT_OUT, "OUT", S_MUTED, FB_CLEAR, 1);
         break;
     }
     case VIEW_MIX: {
         static const char *const names[4] = { "LEVEL", "SEND A", "SEND B", "PAN" };   /* the track's own */
         int muted = v->levels[4] > 0.5f;
         for (i = 0; i < 4; i++) {
-            int y = 112 + 20 * i, send = i == 1 || i == 2;
+            int y = 112 - SC_UP + 20 * i, send = i == 1 || i == 2;
             const char *fx = send ? v->send_fx[i - 1] : 0;
             fb_text(6, y - 2, names[i], muted ? S_DIM : S_MUTED, FB_CLEAR, 1);
             sc_meter(48, y, 186, 9, v->levels[i] / 100.0f, muted || (send && !fx) ? S_DIM : S_AMBER);
@@ -1459,13 +1449,18 @@ static int sc_body(const struct shuttle_view *v)
             }
         }
         if (muted)
-            fb_text(48, 190, "muted", S_DIM, FB_CLEAR, 1);
-        fb_text(6, 210, "OUT", S_MUTED, FB_CLEAR, 1);
+            fb_text(48, SC_FOOT_VOICES, "muted", S_DIM, FB_CLEAR, 1);
+        fb_text(6, SC_FOOT_OUT, "OUT", S_MUTED, FB_CLEAR, 1);
         break;
     }
     }
+    if (v->view == VIEW_SEQ && !v->pending) {  /* the steps shown, of how many (the header's once) */
+        unsigned from = v->seq_cur / 16 * 16 + 1;
+        snprintf(s, sizeof s, "%u-%u of %u", from, from + 15 < v->seq_len ? from + 15 : v->seq_len, v->seq_len);
+        fb_text(W - 6 - fb_text_width(s, 1), SC_FOOT_HINT, s, S_MUTED, FB_CLEAR, 1);
+    }
     if (v->message && *v->message) {
-        fb_rect(0, 204, W, 16, S_BAR);
+        fb_rect(0, SC_MSG_Y, W, 16, S_BAR);
         sc_message(v->message);
     }
     if (v->keystrip)
@@ -1525,31 +1520,31 @@ static int sc_mpic(const struct shuttle_view *v)
     if (!sc_changed_as(30, SC_MPIC_EQ, sig))
         return 0;
 draw_mpic:
-    fb_rect(0, 110, W, 95, S_BG);
+    fb_rect(0, 110 - SC_UP, W, 95, S_BG);
     if (v->page == 0) {
         int px = -1, py = 0, x;
-        fb_hspan(6, W - 6, 157, S_LINE);    /* 0 dB */
+        fb_hspan(6, W - 6, 157 - SC_UP, S_LINE);    /* 0 dB */
         for (i = 0; i < 2; i++) {           /* the crossovers */
             int cx = 6 + (int)(228 * log10f(v->values[1 + 2 * i] / 20) / 3);
-            fb_line(cx, 113, cx, 201, S_DIM);
+            fb_line(cx, 113 - SC_UP, cx, 201 - SC_UP, S_DIM);
         }
         for (x = 6; x <= W - 6; x += 4) {
             float db = sc_eq_db(v, 20 * powf(1000, (float)(x - 6) / 228));
-            int y = 157 - (int)(db * 3.5f + (db < 0 ? -0.5f : 0.5f));
-            y = y < 113 ? 113 : y > 201 ? 201 : y;
+            int y = 157 - SC_UP - (int)(db * 3.5f + (db < 0 ? -0.5f : 0.5f));
+            y = y < 113 - SC_UP ? 113 - SC_UP : y > 201 - SC_UP ? 201 - SC_UP : y;
             if (px >= 0)
                 fb_line(px, py, x, y, S_AMBER);
             px = x, py = y;
         }
-        fb_text(6, 113, "+12", S_DIM, FB_CLEAR, 1);
-        fb_text(6, 192, "-12", S_DIM, FB_CLEAR, 1);
+        fb_text(6, 113 - SC_UP, "+12", S_DIM, FB_CLEAR, 1);
+        fb_text(6, 192 - SC_UP, "-12", S_DIM, FB_CLEAR, 1);
     } else {
-        fb_text(6, 128, "GR", S_MUTED, FB_CLEAR, 1);
-        sc_meter(48, 130, 186, 10, v->gr_db / 12, S_AMBER);
-        fb_text(6, 150, "WALL", S_MUTED, FB_CLEAR, 1);
-        sc_meter(48, 152, 186, 10, v->wall_db / 12, S_RED);
+        fb_text(6, 128 - SC_UP, "GR", S_MUTED, FB_CLEAR, 1);
+        sc_meter(48, 130 - SC_UP, 186, 10, v->gr_db / 12, S_AMBER);
+        fb_text(6, 150 - SC_UP, "WALL", S_MUTED, FB_CLEAR, 1);
+        sc_meter(48, 152 - SC_UP, 186, 10, v->wall_db / 12, S_RED);
         snprintf(s, sizeof s, "%s %.1f dB  wall %.1f dB", "comp+soft", v->gr_db, v->wall_db);
-        fb_text(6, 176, s, S_MUTED, FB_CLEAR, 1);
+        fb_text(6, 176 - SC_UP, s, S_MUTED, FB_CLEAR, 1);
     }
     return 1;
 }
@@ -1561,7 +1556,7 @@ draw_mpic:
 #define SC_WAVE_N       236
 #define SC_WAVE_X       2
 #define SC_WAVE_H       19
-#define SC_WAVE_MID     141
+#define SC_WAVE_MID     (141 - SC_UP)
 static void sc_wave_cols(const int16_t *const *chunk, unsigned per, uint32_t first, unsigned ch, float scale,
                          uint32_t a, uint32_t b, int8_t *lo, int8_t *hi, unsigned n)
 {
@@ -1604,14 +1599,14 @@ static int sc_wave(const struct shuttle_view *v)
     if (!sc_changed(SC_WAVE, sig))
         return 0;
     at = FB_CYCLES();
-    fb_rect(0, 122, W, 40, S_BG);
+    fb_rect(0, 122 - SC_UP, W, 40, S_BG);
     fb_rect(SC_WAVE_X, SC_WAVE_MID, (int)v->nwave, 1, S_DIM);
     for (c = 0; c < v->nwave; c++)
         if (v->wave_hi[c] > v->wave_lo[c])
             fb_rect(SC_WAVE_X + (int)c, SC_WAVE_MID - v->wave_hi[c], 1, v->wave_hi[c] - v->wave_lo[c] + 1, S_TEXT);
     for (c = 0; c < 2; c++)
         if (v->wave_mark[c] >= 0 && v->wave_mark[c] < W)
-            fb_rect(v->wave_mark[c], 122, 1, 40, S_AMBER);
+            fb_rect(v->wave_mark[c], 122 - SC_UP, 1, 40, S_AMBER);
     return 1;
 }
 
@@ -1642,7 +1637,7 @@ static int sc_keyboard(const struct shuttle_view *v)
     }
     if (sc_sig[SC_WAVE][0]) {               /* it went: the columns over it */
         sc_sig[SC_WAVE][0] = 0;
-        fb_rect(0, 122, W, 40, S_BG);
+        fb_rect(0, 122 - SC_UP, W, 40, S_BG);
     }
     for (t = 0; t < 5; t++) {
         const struct track_col *c = &v->col[t];
@@ -1653,9 +1648,9 @@ static int sc_keyboard(const struct shuttle_view *v)
         if (!sc_changed_as(45 + t, SC_KEYS_ALL, sig))
             continue;
         drew = 1;
-        fb_rect(t ? x : 0, 122, t < 4 ? 47 + (t ? 0 : x) : W - x, 40, S_BG);
+        fb_rect(t ? x : 0, 122 - SC_UP, t < 4 ? 47 + (t ? 0 : x) : W - x, 40, S_BG);
         snprintf(s, sizeof s, "%.6s", empty ? "-" : c->name);
-        fb_text_centre(x + 22, 124, s, ink, FB_CLEAR, 1);
+        fb_text_centre(x + 22, 124 - SC_UP, s, ink, FB_CLEAR, 1);
         if (c->due)
             snprintf(s, sizeof s, "%.5s", c->due);
         else if (c->muted && !empty)
@@ -1664,11 +1659,11 @@ static int sc_keyboard(const struct shuttle_view *v)
             sc_state_text(s, sizeof s, "S", c);
         else
             s[0] = 0;
-        fb_text_centre(x + 22, 141, s, c->due ? S_CYAN : S_MUTED, FB_CLEAR, 1);
+        fb_text_centre(x + 22, 141 - SC_UP, s, c->due ? S_CYAN : S_MUTED, FB_CLEAR, 1);
         if (!empty) {
             int w = (int)(c->level > 100 ? 100 : c->level) * 43 / 100;
-            fb_rect(x, 158, 43, 2, S_DIM);
-            fb_rect(x, 158, w, 2, c->muted ? S_MUTED : c->focus ? S_AMBER : S_TEXT);
+            fb_rect(x, 158 - SC_UP, 43, 2, S_DIM);
+            fb_rect(x, 158 - SC_UP, w, 2, c->muted ? S_MUTED : c->focus ? S_AMBER : S_TEXT);
         }
     }
     return drew;
@@ -1681,7 +1676,7 @@ static int sc_out(const struct shuttle_view *v)
     int pk = (int)(v->peak * 40), red = v->peak > 0.98f;
     if (v->pending)
         return 0;
-    if (v->view == VIEW_KEYS || v->view == VIEW_FX || (v->view == VIEW_MIX && !(v->message && *v->message)))
+    if (v->view == VIEW_KEYS || v->view == VIEW_FX || v->view == VIEW_MIX)
         snprintf(sig, sizeof sig, "%d|%d|%d", v->view, pk, red);
     else
         return 0;
@@ -1695,11 +1690,11 @@ static int sc_out(const struct shuttle_view *v)
         at = FB_CYCLES();
     }
     if (v->view == VIEW_KEYS)
-        sc_meter(36, 192, 198, 10, v->peak, red ? S_RED : S_AMBER);
+        sc_meter(36, SC_FOOT_OUT + 2, 198, 10, v->peak, red ? S_RED : S_AMBER);
     else if (v->view == VIEW_FX)
-        sc_meter(40, 156, 194, 10, v->peak, red ? S_RED : S_AMBER);
+        sc_meter(40, SC_FOOT_OUT + 2, 194, 10, v->peak, red ? S_RED : S_AMBER);
     else
-        sc_meter(48, 212, 186, 9, v->peak, red ? S_RED : S_CYAN);
+        sc_meter(48, SC_FOOT_OUT + 2, 186, 10, v->peak, red ? S_RED : S_CYAN);
     return 1;
 }
 
@@ -2028,7 +2023,7 @@ static int sc_grid(const struct shuttle_view *v)
             unsigned i = at + c, b = (unsigned)mod_round(v->seq[i]);
             if (only && (int)c != pos && (int)c != was)
                 continue;
-            int x = 2 + 59 * (int)c, y = 112 + 23 * (int)r, kind = b >> 7 & 3, in = i < v->seq_len;
+            int x = 2 + 59 * (int)c, y = 112 - SC_UP + 23 * (int)r, kind = b >> 7 & 3, in = i < v->seq_len;
             fb_rect(x, y, 56, 21, !in ? S_BG : (int)i == v->seq_pos ? S_LINE : S_CELL);
             if (!in)
                 continue;
@@ -2081,7 +2076,7 @@ static int sc_pick(const struct shuttle_view *v)
     const struct mod_pick *pk = v->pick;
     char sig[96], s[16];
     unsigned r, rr, c, cols = pk->cols ? pk->cols : 1, rows = (pk->n + cols - 1) / cols, lit, first;
-    const int x0 = 52, cw = 46, y0 = 112, rh = 20;
+    const int x0 = 52, cw = 46, y0 = 112 - SC_UP, rh = 20;
     if (rows > SC_GRID_ROWS)
         rows = SC_GRID_ROWS;
     lit = v->pick_c / cols;                 /* more rows than fit: scrolled so the chosen one shows */
@@ -2159,7 +2154,7 @@ static int sc_mgrid(const struct shuttle_view *v)
 {
     char sig[96], s[16];
     unsigned r, c, n = v->grid_rows < SC_GRID_ROWS ? v->grid_rows : SC_GRID_ROWS;
-    const int x0 = 52, cw = 46, y0 = 112, rh = 20;
+    const int x0 = 52, cw = 46, y0 = 112 - SC_UP, rh = 20;
     if (v->view != VIEW_GRID || v->pending)
         return 0;
     if (v->pick)
@@ -2220,43 +2215,43 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
     int x = (int)t * SC_COL, mid = x + SC_COL / 2, w = SC_COL - 1, on = c->name[1] != 0;
     uint16_t head = c->focus ? (half ? S_HALF : S_LINE) : half ? S_HALF_DIM : S_CELL;   /* (half: violet) */
     char s[16];
-    fb_rect(x, 58, SC_COL, 146, S_BG);
-    fb_rect(x, 58, w, 14, head);
+    fb_rect(x, SC_BODY_Y, SC_COL, 146, S_BG);
+    fb_rect(x, SC_BODY_Y, w, 14, head);
     snprintf(s, sizeof s, "T%u", t + 1);
     /* the tag set as the black keys that pick the track lie: a pair, then three (the user,
      * 2026-11-20); only the tag moves, the column stays under its button and knob */
     static const int8_t key_ofs[5] = { 8, -8, 8, 0, -8 };
-    fb_text_centre(mid - 1 + key_ofs[t], 58, s, c->group ? S_CYAN : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+    fb_text_centre(mid - 1 + key_ofs[t], SC_BODY_Y, s, c->group ? S_CYAN : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     snprintf(s, sizeof s, "%.6s", c->name);   /* (eight pixels a letter, the column is 48) */
-    fb_text_centre(mid - 1, 75, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
+    fb_text_centre(mid - 1, 75 - 12, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
     if (c->focus)
-        fb_frame(x, 58, w, 144, S_TEXT);
+        fb_frame(x, SC_BODY_Y, w, 144, S_TEXT);
     if (!on)
         return;
     if (c->midi) {                          /* no voice: where its notes go instead */
         snprintf(s, sizeof s, c->out_ch ? "ch %u" : "no out", c->out_ch);
-        fb_text_centre(mid - 1, 90, s, c->out_ch ? S_CYAN : S_DIM, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 90 - 12, s, c->out_ch ? S_CYAN : S_DIM, FB_CLEAR, 1);
     } else {
         snprintf(s, sizeof s, "%u/%u", c->voices, c->limit);
-        fb_text_centre(mid - 1, 90, s, c->voices ? S_GREEN : S_MUTED, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 90 - 12, s, c->voices ? S_GREEN : S_MUTED, FB_CLEAR, 1);
     }
     /* (no level here: the strip above is its live level, the knobs its setting) */
     sc_state_text(s, sizeof s, "St", c);
-    fb_text_centre(mid - 1, 105, s, S_TEXT, FB_CLEAR, 1);
-    fb_text_centre(mid - 1, 120, c->muted ? (c->mute_dev ? "MUTE+" : "MUTE") : (c->mute_dev ? "on+" : "on"),
+    fb_text_centre(mid - 1, 105 - 12, s, S_TEXT, FB_CLEAR, 1);
+    fb_text_centre(mid - 1, 120 - 12, c->muted ? (c->mute_dev ? "MUTE+" : "MUTE") : (c->mute_dev ? "on+" : "on"),
                    c->muted ? S_RED : S_GREEN, FB_CLEAR, 1);
     if (c->due) {
-        fb_text_centre(mid - 1, 135, c->due, S_AMBER, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 135 - 12, c->due, S_AMBER, FB_CLEAR, 1);
         if (c->wait) {
             snprintf(s, sizeof s, "%u", c->wait);
-            fb_text_centre(mid - 1, 149, s, S_AMBER, FB_CLEAR, 1);
+            fb_text_centre(mid - 1, 149 - 12, s, S_AMBER, FB_CLEAR, 1);
         }
     } else if (c->held) {                /* held by the latch, muted or not: how many shows a loss */
         snprintf(s, sizeof s, "LAT%u", c->held);
-        fb_text_centre(mid - 1, 135, s, S_CYAN, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 135 - 12, s, S_CYAN, FB_CLEAR, 1);
     }
     snprintf(s, sizeof s, "%u.%u%%", c->cost / 10, c->cost % 10);
-    fb_text_centre(mid - 1, 186, s, S_MUTED, FB_CLEAR, 1);   /* (inside the focus frame, 58..201) */
+    fb_text_centre(mid - 1, 186 - 12, s, S_MUTED, FB_CLEAR, 1);   /* (inside the focus frame, 46..189) */
 }
 
 /* The black-key strip (y=220..235): left label (song key or "KEEP") and three groups of five
@@ -2267,13 +2262,12 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
  * black keys always now (screen v2, stage 2). Track scope leaves the row empty. */
 static void sc_keystrip(const struct shuttle_view *v)
 {
-    (void)v;
-    fb_rect(0, 220, W, 16, S_BG);
+    (void)v;                                /* (its row is the body's now, stage 4) */
 }
 
 static int sc_tracks(const struct shuttle_view *v)
 {
-    static const int y[4] = { 58, 111, 164, 236 };
+    static const int y[4] = { SC_BODY_Y, 111, 176, SC_BODY_END };
     char sig[96];
     unsigned t;
     int stage = sc_sig[12][0] ? sc_sig[12][0] - '0' : 0;
@@ -2301,10 +2295,10 @@ static int sc_tracks(const struct shuttle_view *v)
              v->scene_no * 16 + v->set_no + 256 * v->set_dev);
     if (sc_changed(18, sig)) {
         if (v->message && *v->message && strncmp(v->message, "key ", 4)) {
-            fb_rect(0, 204, W, 16, S_BAR);
+            fb_rect(0, SC_MSG_Y, W, 16, S_BAR);
             sc_message(v->message);
         } else
-            fb_rect(0, 204, W, 16, S_BG);
+            fb_rect(0, SC_MSG_Y, W, 16, S_BG);
         sc_keystrip(v);
         return 1;
     }
