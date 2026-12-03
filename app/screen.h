@@ -554,7 +554,13 @@ static int sc_status(const struct shuttle_view *v)
 /* The track strip (screen v2): under the top bar, a column a track over its button, its level
  * now (green, amber near the top), muted a red line in its place, the focused track framed
  * white, a latch a cyan edge along its top. A live readout: rate limited as the master's meters. */
-#define SC_STRIP_Y      SC_TOP_H
+/* The strip sits under the stage buttons, over the body (the owner's try, 2026-12-02): over
+ * TRACKS it is the columns' head, the focus frame one shape from its cell down the column; a
+ * divider keeps it from reading as the buttons' own. */
+#define SC_CHAIN_Y      (SC_TOP_H + 2)      /* the stage buttons' boxes, SC_CHAIN_H tall */
+#define SC_CHAIN_H      26
+#define SC_DIV_Y        47                  /* the divider's row */
+#define SC_STRIP_Y      50
 #define SC_STRIP_H      7
 #define SC_STRIP_COL    48
 #define SC_STRIP_SIG    58                  /* (44-57 are taken: SC_WAVE, the cells' costs) */
@@ -569,7 +575,7 @@ static int sc_strip(const struct shuttle_view *v)
         float p = v->tpeak[t] > 1 ? 1 : v->tpeak[t] < 0 ? 0 : v->tpeak[t];
         lv[t] = v->mute_mask >> t & 1 ? -1 : (int)(p * 41 + 0.5f);
     }
-    snprintf(head, sizeof head, "%u|%x|%x|%x", v->track, v->mute_mask, v->latch_mask, v->trk_used);
+    snprintf(head, sizeof head, "%u|%x|%x|%x|%u", v->track, v->mute_mask, v->latch_mask, v->trk_used, v->tscope);
     snprintf(sig, sizeof sig, "%s|%d %d %d %d %d", head, lv[0], lv[1], lv[2], lv[3], lv[4]);
     n = strlen(head);                       /* only a level changed: it can wait its turn */
     if (sc_sig[SC_STRIP_SIG][0] && !strncmp(sc_sig[SC_STRIP_SIG], head, n) && sc_sig[SC_STRIP_SIG][n] == '|'
@@ -591,7 +597,11 @@ static int sc_strip(const struct shuttle_view *v)
             if (lv[t] > 31)
                 fb_rect(mx + 31, my, lv[t] - 31, 3, S_AMBER);
         }
-        if (foc)
+        if (foc && v->tscope) {             /* open below: the column's frame goes on from it */
+            fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, S_TEXT);
+            fb_rect(x, SC_STRIP_Y, 1, SC_STRIP_H + 1, S_TEXT);
+            fb_rect(x + SC_STRIP_COL - 2, SC_STRIP_Y, 1, SC_STRIP_H + 1, S_TEXT);
+        } else if (foc)
             fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, S_TEXT);
         if (v->latch_mask >> t & 1)
             fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, S_CYAN);
@@ -657,7 +667,8 @@ static int sc_chain(const struct shuttle_view *v)
              v->stage_mod[0], v->stage_mod[1], v->stage_mod[2], v->stage_mod[3], v->stage_mod[4], v->mfx_byp);
     if (!sc_changed(1, sig))
         return 0;
-    fb_rect(0, 24, W, 34, S_BG);            /* (from under the track strip; stage 4 makes it 22 px) */
+    fb_rect(0, SC_TOP_H, W, SC_STRIP_Y - SC_TOP_H, S_BG);
+    fb_rect(0, SC_DIV_Y, W, 1, S_CELL);     /* the divider: buttons above, tracks below */
     /* five boxes over the track scope's five columns (SC_COL), each button's tab over its track:
      * the sends' A and B at the end went (the user, 2026-11-21: the set names them now) */
     for (i = 0; i < 5; i++) {
@@ -666,9 +677,9 @@ static int sc_chain(const struct shuttle_view *v)
         uint16_t edge = f ? (v->pending ? S_CYAN : S_AMBER) : S_DIM;
         snprintf(name, sizeof name, "%.6s", n);
         if (f)
-            fb_rect(x, 26, 46, 28, edge);
+            fb_rect(x, SC_CHAIN_Y, 46, SC_CHAIN_H, edge);
         else
-            fb_frame(x, 26, 46, 28, edge);
+            fb_frame(x, SC_CHAIN_Y, 46, SC_CHAIN_H, edge);
         if (i == 1 && v->mfx_byp && !(f && v->pending)) {  /* a chain: each part bypassed dimmed, struck */
             int tx = x + 23 - fb_text_width(name, 1) / 2, part = 0;
             char *c = name;
@@ -676,18 +687,18 @@ static int sc_chain(const struct shuttle_view *v)
                 char seg[8], *e = strchr(c, '>');
                 int n = e ? (int)(e - c) : (int)strlen(c), w, off = v->mfx_byp >> part & 1;
                 snprintf(seg, sizeof seg, "%.*s", n, c);
-                w = fb_text(tx, 33, seg, off ? (f ? S_LINE : S_DIM) : f ? S_BG : S_TEXT, FB_CLEAR, 1);
+                w = fb_text(tx, SC_CHAIN_Y + 6, seg, off ? (f ? S_LINE : S_DIM) : f ? S_BG : S_TEXT, FB_CLEAR, 1);
                 if (off)
-                    fb_rect(tx, 40, w - 1, 2, f ? S_LINE : S_DIM);
+                    fb_rect(tx, SC_CHAIN_Y + 13, w - 1, 2, f ? S_LINE : S_DIM);
                 tx += w, c += n;
                 if (*c == '>')
-                    tx += fb_text(tx, 33, ">", f ? S_BG : S_TEXT, FB_CLEAR, 1), c++, part++;
+                    tx += fb_text(tx, SC_CHAIN_Y + 6, ">", f ? S_BG : S_TEXT, FB_CLEAR, 1), c++, part++;
             }
             continue;
         }
-        fb_text_centre(x + 23, 33, name, f ? S_BG : by ? S_DIM : S_TEXT, FB_CLEAR, 1);
+        fb_text_centre(x + 23, SC_CHAIN_Y + 6, name, f ? S_BG : by ? S_DIM : S_TEXT, FB_CLEAR, 1);
         if (by)
-            fb_rect(x + 4, 40, 38, 2, f ? S_BG : S_DIM);
+            fb_rect(x + 4, SC_CHAIN_Y + 13, 38, 2, f ? S_BG : S_DIM);
     }
     return 1;
 }
@@ -2249,8 +2260,6 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
     char s[16];
     fb_rect(x, 58, SC_COL, 146, S_BG);
     fb_rect(x, 58, w, 14, head);
-    if (c->held)
-        fb_rect(x, 58, w, 1, S_CYAN);
     snprintf(s, sizeof s, "T%u", t + 1);
     /* the tag set as the black keys that pick the track lie: a pair, then three (the user,
      * 2026-11-20); only the tag moves, the column stays under its button and knob */
@@ -2258,8 +2267,10 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
     fb_text_centre(mid - 1 + key_ofs[t], 58, s, c->group ? S_CYAN : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     snprintf(s, sizeof s, "%.6s", c->name);   /* (eight pixels a letter, the column is 48) */
     fb_text_centre(mid - 1, 75, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
-    if (c->focus)
-        fb_frame(x, 58, w, 144, S_TEXT);
+    if (c->focus) {                         /* (its top is the strip's cell) */
+        fb_rect(x, 58, 1, 144, S_TEXT), fb_rect(x + w - 1, 58, 1, 144, S_TEXT);
+        fb_rect(x, 201, w, 1, S_TEXT);
+    }
     if (!on)
         return;
     if (c->midi) {                          /* no voice: where its notes go instead */
@@ -2269,32 +2280,20 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
         snprintf(s, sizeof s, "%u/%u", c->voices, c->limit);
         fb_text_centre(mid - 1, 90, s, c->voices ? S_GREEN : S_MUTED, FB_CLEAR, 1);
     }
-    {                                       /* the strip's meter: 41 px, green to 31, amber past */
-        int mw = SC_COL - 7, lv = (int)(c->level * (unsigned)mw / 100), g = lv < 31 ? lv : 31;
-        fb_rect(x + 3, 105, mw, 6, S_CELL);
-        if (c->muted)
-            fb_rect(x + 3, 108, mw, 1, S_RED);
-        else {
-            fb_rect(x + 3, 105, g, 6, S_GREEN);
-            if (lv > 31)
-                fb_rect(x + 34, 105, lv - 31, 6, S_AMBER);
-        }
-    }
-    snprintf(s, sizeof s, "%u", c->level);
-    fb_text_centre(mid - 1, 114, s, S_MUTED, FB_CLEAR, 1);
+    /* (no level here: the strip above is its live level, the knobs its setting) */
     sc_state_text(s, sizeof s, "St", c);
-    fb_text_centre(mid - 1, 129, s, S_TEXT, FB_CLEAR, 1);
-    fb_text_centre(mid - 1, 144, c->muted ? (c->mute_dev ? "MUTE+" : "MUTE") : (c->mute_dev ? "on+" : "on"),
+    fb_text_centre(mid - 1, 105, s, S_TEXT, FB_CLEAR, 1);
+    fb_text_centre(mid - 1, 120, c->muted ? (c->mute_dev ? "MUTE+" : "MUTE") : (c->mute_dev ? "on+" : "on"),
                    c->muted ? S_RED : S_GREEN, FB_CLEAR, 1);
     if (c->due) {
-        fb_text_centre(mid - 1, 159, c->due, S_AMBER, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 135, c->due, S_AMBER, FB_CLEAR, 1);
         if (c->wait) {
             snprintf(s, sizeof s, "%u", c->wait);
-            fb_text_centre(mid - 1, 173, s, S_AMBER, FB_CLEAR, 1);
+            fb_text_centre(mid - 1, 149, s, S_AMBER, FB_CLEAR, 1);
         }
     } else if (c->held) {                /* held by the latch, muted or not: how many shows a loss */
         snprintf(s, sizeof s, "LAT%u", c->held);
-        fb_text_centre(mid - 1, 159, s, S_CYAN, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 135, s, S_CYAN, FB_CLEAR, 1);
     }
     snprintf(s, sizeof s, "%u.%u%%", c->cost / 10, c->cost % 10);
     fb_text_centre(mid - 1, 186, s, S_MUTED, FB_CLEAR, 1);   /* (inside the focus frame, 58..201) */

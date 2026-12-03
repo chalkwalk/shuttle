@@ -101,13 +101,15 @@ def capture_host(out):
             os.remove(ppm)
 
 
-def make_round(prev, out, name):
+def make_round(prev, out, name, only=None):
     spec = dict(title="Shuttle screen v2: " + name,
                 brief="The panel as it is now (" + os.path.basename(out) + ") against before (" +
                       os.path.basename(prev) + "), captured on the unit. Say which you would rather "
                       "have, and note anything that reads badly.",
                 columns=["rather have", "note"], pairs=[])
     for st, what in STATES:
+        if only and st not in only:
+            continue
         a, b = os.path.join(prev, st + ".png"), os.path.join(out, st + ".png")
         if os.path.exists(a) and os.path.exists(b):
             if open(a, "rb").read() == open(b, "rb").read():
@@ -125,6 +127,7 @@ def main():
     ap.add_argument("--against")
     ap.add_argument("--round")
     ap.add_argument("--no-capture", action="store_true", help="only build the round")
+    ap.add_argument("--only", help="the states to put in the round, comma separated")
     ap.add_argument("--host", action="store_true", help="draw on the computer, not the unit")
     a = ap.parse_args()
     out = folder(a.out)
@@ -133,7 +136,7 @@ def main():
     elif not a.no_capture:
         capture(out)
     if a.against and a.round:
-        make_round(folder(a.against), out, a.round)
+        make_round(folder(a.against), out, a.round, a.only.split(",") if a.only else None)
 
 
 if __name__ == "__main__":

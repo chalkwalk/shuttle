@@ -801,16 +801,18 @@ int main(int argc, char **argv)
          * the same marks: focus framed white on the lighter cell, mute a red line where the level
          * is, the level green then amber at the strip's split, latch a cyan top edge */
         CHECK(fb[60 * W + 1 * 48 + 40] == S_LINE, "the focused head isn't the strip's lit cell (%04x)", fb[60 * W + 1 * 48 + 40]);
-        CHECK(fb[100 * W + 1 * 48] == S_TEXT && fb[100 * W + 1 * 48 + 46] == S_TEXT && fb[58 * W + 1 * 48 + 30] == S_TEXT,
+        CHECK(fb[100 * W + 1 * 48] == S_TEXT && fb[100 * W + 1 * 48 + 46] == S_TEXT && fb[201 * W + 1 * 48 + 30] == S_TEXT,
               "the focused column isn't framed white");
+        CHECK(fb[SC_STRIP_Y * W + 1 * 48 + 30] == S_TEXT && fb[(SC_STRIP_Y + SC_STRIP_H) * W + 1 * 48] == S_TEXT
+              && fb[(SC_STRIP_Y + SC_STRIP_H) * W + 1 * 48 + 46] == S_TEXT && fb[(SC_STRIP_Y + SC_STRIP_H - 1) * W + 1 * 48 + 30] != S_TEXT,
+              "the focus isn't one frame from the strip's cell down the column");
         CHECK(fb[100 * W + 2 * 48] != S_TEXT, "an unfocused column framed");
         CHECK(fb[60 * W + 2 * 48 + 46] == S_CELL && fb[60 * W + 2 * 48 + 47] == S_BG,
               "a head isn't the strip's 47 px cell (%04x %04x)", fb[60 * W + 2 * 48 + 46], fb[60 * W + 2 * 48 + 47]);
         CHECK(fb[60 * W + 0 * 48 + 40] == S_CELL, "a grouped head filled (cyan is the latch's edge now)");
-        CHECK(fb[108 * W + 1 * 48 + 20] == S_RED && fb[106 * W + 1 * 48 + 20] != S_RED, "T2 muted: no red line on its level");
-        CHECK(fb[107 * W + 0 * 48 + 3 + 5] == S_GREEN, "T1's level isn't green");
-        CHECK(fb[107 * W + 3 * 48 + 3 + 38] == S_AMBER, "T4's full level isn't amber near its top");
-        CHECK(fb[107 * W + 3 * 48 + 3 + 41] != S_AMBER, "a level wider than the strip's");
+        for (px = 0, i = 0; i < W * 10; i++)  /* no level bar in the columns: the strip has it */
+            px += fb[(105 + i / W) * W + i % W] == S_AMBER && i % W < 3 * 48;
+        CHECK(px == 0, "a level bar in the columns (%u)", px);
         {                                   /* the bottom bar in track scope (screen v2: always shown), the
                                              * status line above it still */
             tv.message = "T2 cutoff 40", tv.keyline = "C Maj +0/0", tv.scene_no = 3;
@@ -837,9 +839,8 @@ int main(int argc, char **argv)
         CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "the latch: one column");
         flush_all();
         for (px = 0, i = 0; i < 48 * 14; i++)
-            px += fb[(159 + i / 48) * W + i % 48] == S_CYAN;
+            px += fb[(135 + i / 48) * W + i % 48] == S_CYAN;
         CHECK(px > 10, "no LAT on the column: %u", px);
-        CHECK(fb[58 * W + 20] == S_CYAN && fb[58 * W + 46] == S_CYAN, "the latch: no cyan top edge on the column");
         tv.col[1].wait = 2;
         before = writes;
         CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "a countdown: one column");
@@ -1192,6 +1193,13 @@ int main(int argc, char **argv)
         CHECK(fb[0 * SC_STRIP_COL + 6 + (SC_STRIP_Y + 3) * W] == S_GREEN, "T1 at 0.5: not green");
         CHECK(fb[1 * SC_STRIP_COL + 3 + 34 + (SC_STRIP_Y + 3) * W] == S_AMBER, "T2 at 0.9: not amber near its top");
         CHECK(fb[4 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] != S_GREEN, "T5 silent: a level");
+        s.focus = 1;                        /* under the stage buttons, a divider between (the owner's try) */
+        sc_sig[1][0] = 0, sc_chain(&s);
+        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == S_AMBER && fb[(SC_CHAIN_Y + SC_CHAIN_H) * W + 48 + 10] == S_BG,
+              "the focused stage button isn't at SC_CHAIN_Y, %u tall", SC_CHAIN_H);
+        CHECK(SC_CHAIN_Y + SC_CHAIN_H < SC_DIV_Y && SC_DIV_Y < SC_STRIP_Y && fb[SC_DIV_Y * W + 120] == S_CELL,
+              "no divider between the buttons and the strip");
+        CHECK(fb[(SC_STRIP_Y + 3) * W + 6] == S_GREEN, "the chain cleared the strip");
         CHECK(!sc_strip(&s), "the strip unchanged: drawn again");
         s.tpeak[0] = 0.2f;
         CHECK(sc_strip(&s), "a level changed: not drawn");
