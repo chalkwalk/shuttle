@@ -10,7 +10,7 @@
 #define SPLASH_BAR_X    48
 #define SPLASH_BAR_Y    206
 #define SPLASH_BAR_W    144
-#define SPLASH_ACCENT   BGR565(243, 195, 74)    /* amber, as the focus (S_AMBER) */
+#define SPLASH_ACCENT   BGR565(243, 195, 74)    /* amber, as the focus (R_FOCUS) */
 #define SPLASH_DIM      BGR565(42, 50, 68)
 
 static void splash_glyph(int x, int y, const uint8_t *g, uint16_t c)

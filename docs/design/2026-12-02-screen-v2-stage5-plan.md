@@ -49,6 +49,14 @@ pushed, `hako/` untouched), and:
 
 ---
 
+### Task 5.0: The functional palette everywhere (the owner, 2026-12-02)
+
+Every colour the app draws is a role named by its meaning (`R_FOCUS`, `R_MUTE`, `R_LATCH`,
+`R_DUE`, `R_ROUTE`...), never a hue: the hue names (`S_AMBER`, `S_CYAN`, `S_RED`, `S_GREEN`,
+`S_BLUE`) and stray RGB (`S_KEY_W`, `S_ROLL_IN`) go; the two themes give every role its colour.
+A screen test fails on any hue name or RGB outside the theme table. Roles are appended from
+here on (5.1 mirrors them as `MOD_R_*`).
+
 ### Task 5.1: ABI 2.3 in the SDK
 
 **Files:** `msdk/module.h` (the enum, structs, fields, `MOD_ABI`), `docs/MODULES.md` (the new

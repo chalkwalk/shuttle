@@ -198,7 +198,7 @@ int main(int argc, char **argv)
     {
     unsigned px;
     for (px = 0, i = 0; i < W * 10; i++)    /* (rows 252-263: the names') */
-        px += fb[(SC_KNOB_Y + 2 + i / W) * W + i % W] == S_AMBER || fb[(SC_KNOB_Y + 2 + i / W) * W + i % W] == S_LINE;
+        px += fb[(SC_KNOB_Y + 2 + i / W) * W + i % W] == SR(R_EDIT) || fb[(SC_KNOB_Y + 2 + i / W) * W + i % W] == S_LINE;
     CHECK(px == 0, "a ring in the knobs' name rows (%u px)", px);
     for (px = 0, i = 0; i < W * 10; i++)
         px += fb[(SC_KNOB_Y + 1 + i / W) * W + i % W] == S_MUTED;
@@ -221,7 +221,7 @@ int main(int argc, char **argv)
         CHECK(lit > 20 && fb[SC_PAGE_Y * W + sc_page_x(&v, 1)] == S_LINE, "the shown page isn't lit on its chip (%u)", lit);
         CHECK(dim > 10 && bar == 0, "another page isn't dim (%u dim, %u lit)", dim, bar);
         for (i = 0; i < 40 * 10; i++)
-            cy += fb[(SC_PAGE_Y + i / 40) * W + W - 40 + i % 40] == S_CYAN;
+            cy += fb[(SC_PAGE_Y + i / 40) * W + W - 40 + i % 40] == SR(R_INFO);
         CHECK(cy > 10, "no status word at the page row's right (%u)", cy);
         v.pg_name[0] = v.pg_name[1] = v.pg_name[2] = 0;
         screen_draw_all(&v);
@@ -247,9 +247,20 @@ int main(int argc, char **argv)
         sc_theme[1][R_TEXT] = 0x1234, sc_pal = 1;
         CHECK(SR(R_TEXT) == 0x1234 && S_TEXT == 0x1234, "theme 1 doesn't set the text's colour");
         sc_pal = 0;
-        CHECK(S_TEXT == sc_theme[0][R_TEXT] && S_AMBER == SR(R_EDIT) && S_HALF == SR(R_HALF) && S_BAR_NEAR == SR(R_LOAD_NEAR),
+        CHECK(S_TEXT == sc_theme[0][R_TEXT] && SR(R_EDIT) == sc_theme[0][R_EDIT] && S_HALF == SR(R_HALF) && S_BAR_NEAR == SR(R_LOAD_NEAR),
               "an S_ colour isn't its role's");
         sc_theme[1][R_TEXT] = was, sc_pal = pal;
+    }
+    {   /* every colour drawn is a role: no hue names and no RGB in the app outside the theme table
+         * (the owner, 2026-12-02: the functional palette everywhere, so theming is one table) */
+        FILE *g = popen("awk '/^static uint16_t sc_theme/,/^};/ {next} /define SC\\(r, g, b\\)/ {next} "
+                        "/S_(AMBER|CYAN|RED|GREEN|BLUE)([^A-Z_]|$)|[^A-Z_]SC\\(|BGR565\\(/ {print FILENAME \":\" FNR}' "
+                        "app/*.h app/*.c | grep -v '^app/splash.h:'", "r");
+        char line[160];
+        unsigned bad = 0;
+        while (g && fgets(line, sizeof line, g))
+            printf("screen: a colour not a role at %s", line), bad++;
+        CHECK(g && pclose(g) >= 0 && bad == 0, "%u colours named by hue or RGB outside the theme table", bad);
     }
 
     /* VOICE: polysaw, notes sounding */
@@ -262,7 +273,7 @@ int main(int argc, char **argv)
     {   /* screen v2, stage 4: the chain in 24-44; no header (no licence while playing); the message
          * a band over the body's foot (225-240), and gone, the body's own rows there again */
         unsigned lic = 0, k;
-        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == S_AMBER && fb[(SC_CHAIN_Y + SC_CHAIN_H - 1) * W + 48 + 10] == S_AMBER
+        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == SR(R_FOCUS) && fb[(SC_CHAIN_Y + SC_CHAIN_H - 1) * W + 48 + 10] == SR(R_FOCUS)
               && fb[(SC_CHAIN_Y + SC_CHAIN_H) * W + 48 + 10] == S_BG && SC_CHAIN_Y + SC_CHAIN_H < SC_BODY_Y,
               "the focused stage button isn't in 24-44");
         v.licence = "MIT";
@@ -303,7 +314,7 @@ int main(int argc, char **argv)
             flush_all();
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "lanes");
-        CHECK(fb[LANE_Y(0) * W + LANE_X(0)] == S_AMBER && fb[LANE_Y(0) * W + LANE_X(4)] == S_CYAN
+        CHECK(fb[LANE_Y(0) * W + LANE_X(0)] == SR(R_ACCENT) && fb[LANE_Y(0) * W + LANE_X(4)] == SR(R_PULSE)
               && fb[LANE_Y(0) * W + LANE_X(5)] == S_DIM, "lane 1: its first beat amber, a beat, a rest");
         CHECK(fb[LANE_Y(2) * W + LANE_X(1)] != S_BG && fb[LANE_Y(2) * W + LANE_X(12)] == S_BG,
               "lane 3: 12 steps drawn, none past them");
@@ -314,14 +325,14 @@ int main(int argc, char **argv)
         while (screen_draw(&lv) && guard++ < 800)
             flush_all();
         flush_all();
-        CHECK(fb[(LANE_Y(1) + 4) * W + LANE_X(3)] == S_AMBER, "the step playing marked");
+        CHECK(fb[(LANE_Y(1) + 4) * W + LANE_X(3)] == SR(R_PLAYHEAD), "the step playing marked");
         CHECK(writes - before < 400, "a step on: only the marks (%u px)", writes - before);
         ppm(dir, "lanes");
         lv.lanes_pos[1] = 4;
         while (screen_draw(&lv) && guard++ < 1200)
             flush_all();
         flush_all();
-        CHECK(fb[(LANE_Y(1) + 4) * W + LANE_X(3)] == S_BG && fb[(LANE_Y(1) + 4) * W + LANE_X(4)] == S_AMBER,
+        CHECK(fb[(LANE_Y(1) + 4) * W + LANE_X(3)] == S_BG && fb[(LANE_Y(1) + 4) * W + LANE_X(4)] == SR(R_PLAYHEAD),
               "the mark moved on");
         printf("screen: lanes drawn and played\n");
     }
@@ -414,7 +425,7 @@ int main(int argc, char **argv)
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "wave");
         ppm(dir, "wave");
-        CHECK(fb[(130 - SC_UP) * W + 40] == S_AMBER && fb[(150 - SC_UP) * W + 200] == S_AMBER && fb[(130 - SC_UP) * W + 120] != S_AMBER,
+        CHECK(fb[(130 - SC_UP) * W + 40] == SR(R_MARK) && fb[(150 - SC_UP) * W + 200] == SR(R_MARK) && fb[(130 - SC_UP) * W + 120] != SR(R_MARK),
               "wave: the marks not at 40 and 200");
         for (c = 0, h0 = h1 = 0; c < 20; c++)   /* lit at the loud end more than the quiet */
             for (k = 122 - SC_UP; k < 162 - SC_UP; k++)
@@ -515,9 +526,9 @@ int main(int argc, char **argv)
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "lanes view");
         for (i = (130 - SC_UP) * W; i < (146 - SC_UP) * W; i++)
-            amb += fb[i] == S_AMBER && i % W >= 64;
+            amb += fb[i] == SR(R_EDIT) && i % W >= 64;
         for (i = (130 - SC_UP + 14 + 2) * W; i < (130 - SC_UP + 14 + 4) * W; i++)
-            mark += fb[i] == S_AMBER;
+            mark += fb[i] == SR(R_PLAYHEAD);
         CHECK(amb > 100 && mark >= 3, "lanes view: the picked curve %u px amber, the playhead %u", amb, mark);
         ppm(dir, "lanes");
         mv.mv_x = 40, mv.mv_sel = 1;
@@ -548,14 +559,14 @@ int main(int argc, char **argv)
         screen_draw_all(&rv);
         flush_all();
         CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "roll");
-        CHECK(fb[(ROLL_K + 6) * W + cx] == S_GREEN, "roll: C3's key not lit green (%04x)", fb[(ROLL_K + 6) * W + cx]);
-        CHECK(fb[(ROLL_K - 2) * W + cx] == S_GREEN, "roll: C3's bar not down to the keys, green as it sounds");
-        CHECK(fb[(ROLL_K + 6) * W + ex] == S_KEY_W, "roll: E3's key lit before it sounds (%04x)", fb[(ROLL_K + 6) * W + ex]);
+        CHECK(fb[(ROLL_K + 6) * W + cx] == SR(R_SOUNDING), "roll: C3's key not lit green (%04x)", fb[(ROLL_K + 6) * W + cx]);
+        CHECK(fb[(ROLL_K - 2) * W + cx] == SR(R_SOUNDING), "roll: C3's bar not down to the keys, green as it sounds");
+        CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_KEY_W), "roll: E3's key lit before it sounds (%04x)", fb[(ROLL_K + 6) * W + ex]);
         for (y = ROLL_T; y < ROLL_K; y++)
-            cyan += fb[y * W + ex] == S_CYAN;
+            cyan += fb[y * W + ex] == SR(R_FUTURE);
         CHECK(cyan > 10, "roll: E3 not falling (%u px)", cyan);
         y = ROLL_K - 1 - (int)((384 - 24) * (float)(ROLL_K - 1 - ROLL_T) / 384.0f);
-        CHECK(fb[y * W + 2] == S_AMBER || fb[(y + 1) * W + 2] == S_AMBER, "roll: no loop line at y %d", y);
+        CHECK(fb[y * W + 2] == SR(R_PLAYHEAD) || fb[(y + 1) * W + 2] == SR(R_PLAYHEAD), "roll: no loop line at y %d", y);
         ppm(dir, "roll");
         {   /* the edit page, stopped: a box on D3's column round the 16th at beat 2 (its bottom edge on
              * the 96th it starts at), the window from the loop's start */
@@ -575,7 +586,7 @@ int main(int argc, char **argv)
             static uint16_t d0[W * 16];
             av.message = "\2T1 LAST BAR: 3";
             screen_draw_all(&av), flush_all();
-            CHECK(fb[(SC_MSG_Y + 5) * W + W - 6] == S_AMBER, "alert: no amber bar (%04x)", fb[(SC_MSG_Y + 5) * W + W - 6]);
+            CHECK(fb[(SC_MSG_Y + 5) * W + W - 6] == SR(R_ALERT), "alert: no amber bar (%04x)", fb[(SC_MSG_Y + 5) * W + W - 6]);
             av.message = "", av.track = 1, av.rec_mode = 0;
             screen_draw_all(&av), flush_all();
             memcpy(d0, fb, sizeof d0);
@@ -591,14 +602,14 @@ int main(int argc, char **argv)
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
             flush_all();
-            CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == S_ROLL_IN, "roll: D major's lanes (in the scale lighter): F %04x, F# %04x",
+            CHECK(fb[yl * W + fx] == S_BG && fb[yl * W + fsx] == SR(R_LANE_IN), "roll: D major's lanes (in the scale lighter): F %04x, F# %04x",
                   fb[yl * W + fx], fb[yl * W + fsx]);
             ppm(dir, "roll_scale");
             rv.roll_scale = 0;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
             flush_all();
-            CHECK(fb[yl * W + fx] == S_ROLL_IN && fb[yl * W + fsx] == S_BG, "roll: no scale: the piano's lanes (white lighter)");
+            CHECK(fb[yl * W + fx] == SR(R_LANE_IN) && fb[yl * W + fsx] == S_BG, "roll: no scale: the piano's lanes (white lighter)");
         }
         {   /* recording (the owner, 2026-12-01: know it's happening, see the bars go by, the keys flash
              * as you play): a key held lights at once (the keys alone, not the roll's full redraw); the
@@ -614,22 +625,22 @@ int main(int argc, char **argv)
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
             held[52] = 100, rv.roll_held = held;
-            for (k = 0; k < 3 && fb[(ROLL_K + 6) * W + ex] != S_GREEN; k++)
+            for (k = 0; k < 3 && fb[(ROLL_K + 6) * W + ex] != SR(R_SOUNDING); k++)
                 screen_draw(&rv);
-            CHECK(fb[(ROLL_K + 6) * W + ex] == S_GREEN, "roll: E3 held not lit green at once (%04x after %u)", fb[(ROLL_K + 6) * W + ex], k);
+            CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_SOUNDING), "roll: E3 held not lit green at once (%04x after %u)", fb[(ROLL_K + 6) * W + ex], k);
             rv.rec = 3;                     /* the owner (2026-12-01): your keys blue dubbing, red replacing */
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            CHECK(fb[(ROLL_K + 6) * W + ex] == S_BLUE, "roll: E3 held dubbing not blue (%04x)", fb[(ROLL_K + 6) * W + ex]);
+            CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_DUB), "roll: E3 held dubbing not blue (%04x)", fb[(ROLL_K + 6) * W + ex]);
             rv.rec = 2;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            CHECK(fb[(ROLL_K + 6) * W + ex] == S_RED, "roll: E3 held replacing not red (%04x)", fb[(ROLL_K + 6) * W + ex]);
+            CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_RECORD), "roll: E3 held replacing not red (%04x)", fb[(ROLL_K + 6) * W + ex]);
             held[52] = 0;
             rv.rec = 3, rv.roll_pos = 24;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            CHECK(fb[(ROLL_K - 1) * W + 2] == S_BLUE, "roll: the playhead not blue dubbing (%04x)", fb[(ROLL_K - 1) * W + 2]);
+            CHECK(fb[(ROLL_K - 1) * W + 2] == SR(R_DUB), "roll: the playhead not blue dubbing (%04x)", fb[(ROLL_K - 1) * W + 2]);
             for (k = 0; k < 128; k++)
                 down[k] = -1;
             held[64] = 90, down[64] = 250;
@@ -638,15 +649,15 @@ int main(int argc, char **argv)
                 ;
             flush_all();
             ppm(dir, "roll_first_take");
-            CHECK(fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx] == S_AMBER, "first take: the note played not risen (%04x)",
+            CHECK(fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx] == SR(R_NOTE), "first take: the note played not risen (%04x)",
                   fb[(ROLL_K - 1 - (int)(175 * pp)) * W + gx]);
-            CHECK(fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx] == S_RED, "first take: the held note not growing red (%04x)",
+            CHECK(fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx] == SR(R_RECORD), "first take: the held note not growing red (%04x)",
                   fb[(ROLL_K - 1 - (int)(25 * pp)) * W + hx]);
             CHECK(fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1] == S_DIM, "first take: no bar line (%04x)",
                   fb[(ROLL_K - 1 - (int)(108 * pp)) * W + 1]);
             for (y = ROLL_T; y < ROLL_T + 12; y++)
                 for (x = 4; x < 100; x++)
-                    red += fb[y * W + x] == S_RED;
+                    red += fb[y * W + x] == SR(R_RECORD);
             CHECK(red > 10, "first take: no REC bar label (%u px)", red);
             held[64] = 0, rv.roll = nts, rv.roll_n = 2, rv.roll_len = 384, rv.rec = 0, rv.roll_down = 0, rv.roll_bar = 384;
             rv.roll_held = 0;
@@ -660,7 +671,7 @@ int main(int argc, char **argv)
             rv.mute_mask = 2;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
                 ;
-            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1] == S_RED, "roll, half: the bar didn't follow T2's mute (%04x)",
+            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1] == SR(R_MUTE), "roll, half: the bar didn't follow T2's mute (%04x)",
                   fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1]);
             rv.half = 0, rv.keyline = 0, rv.mute_mask = 0, rv.trk_used = 0;
             for (k = 0; screen_draw(&rv) && k < 80; k++)
@@ -671,7 +682,7 @@ int main(int argc, char **argv)
         for (k = 0; screen_draw(&rv) && k < 80; k++)
             ;
         flush_all();
-        CHECK(fb[(ROLL_K + 6) * W + ex] == S_GREEN, "roll: E3's key not lit as it sounds");
+        CHECK(fb[(ROLL_K + 6) * W + ex] == SR(R_SOUNDING), "roll: E3's key not lit as it sounds");
         memcpy(inc, fb, sizeof fb);
         screen_reset();
         screen_draw_all(&rv);
@@ -704,7 +715,7 @@ int main(int argc, char **argv)
         ppm(dir, "seq");
         n = 0;
         for (c = 0; c < 56; c++)
-            n += fb[(112 - SC_UP) * W + 2 + 59 * 3 + c] == S_CYAN;
+            n += fb[(112 - SC_UP) * W + 2 + 59 * 3 + c] == SR(R_CURSOR);
         CHECK(n == 56, "the edited step has no frame: %u", n);
         sv.seq_pos = 2;
         before = writes, calls = 0;
@@ -774,7 +785,7 @@ int main(int argc, char **argv)
         ppm(dir, "pick-matrix");
         for (c = 0, lit = other = 0; c < 40; c++)  /* cell 6 (into 2, op 3) lit; cell 5 beside it not */
             lit += fb[(112 - SC_UP + 16 + 20 + 8) * W + 52 + 2 * 46 + 1 + c] == S_LINE
-                   || fb[(112 - SC_UP + 16 + 20 - 2) * W + 52 + 2 * 46 + c] == S_AMBER,
+                   || fb[(112 - SC_UP + 16 + 20 - 2) * W + 52 + 2 * 46 + c] == SR(R_EDIT),
             other += fb[(112 - SC_UP + 16 + 20 + 8) * W + 52 + 46 + 1 + c] == S_LINE;
         CHECK(lit > 20 && !other, "the cell chosen lit: %u, its neighbour %u", lit, other);
         pv_.pick_c = 7, pmap[1] = 7;        /* the next cell: its row again, and the cells */
@@ -877,7 +888,7 @@ int main(int argc, char **argv)
               "a head isn't the strip's 47 px cell (%04x %04x)", fb[48 * W + 2 * 48 + 46], fb[48 * W + 2 * 48 + 47]);
         CHECK(fb[48 * W + 0 * 48 + 40] == S_CELL, "a grouped head filled (cyan is the latch's edge now)");
         for (px = 0, i = 0; i < W * 10; i++)  /* no level bar in the columns: the strip has it */
-            px += fb[(93 + i / W) * W + i % W] == S_AMBER && i % W < 3 * 48;
+            px += fb[(93 + i / W) * W + i % W] == SR(R_LEVEL_HOT) && i % W < 3 * 48;
         CHECK(px == 0, "a level bar in the columns (%u)", px);
         {                                   /* the bottom bar in track scope (screen v2: always shown), the
                                              * status line above it still */
@@ -887,14 +898,14 @@ int main(int argc, char **argv)
                 ;
             flush_all();
             ppm(dir, "keystrip");
-            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1] == S_RED && fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 0) + 1] != S_RED,
+            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 1) + 1] == SR(R_MUTE) && fb[(SC_BOT_Y + 1) * W + sc_bot_x(0, 0) + 1] != SR(R_MUTE),
                   "track scope: T2 muted not red, or T1 red");
-            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(1, 2) + 1] == S_GREEN, "track scope: state 3 not lit");
+            CHECK(fb[(SC_BOT_Y + 1) * W + sc_bot_x(1, 2) + 1] == SR(R_STATE), "track scope: state 3 not lit");
             for (px = 0, i = 0; i < 40 * 12; i++)
                 px += fb[(SC_BOT_Y + 2 + i / 40) * W + 3 + i % 40] == S_MUTED;
             CHECK(px > 20, "track scope: no key name (%u)", px);
             for (px = 0, i = 0; i < 60 * 10; i++)   /* the message band at y=225..240 stays visible */
-                px += fb[(SC_MSG_Y + 2 + i / 60) * W + 4 + i % 60] == S_CYAN;
+                px += fb[(SC_MSG_Y + 2 + i / 60) * W + 4 + i % 60] == SR(R_INFO);
             CHECK(px > 20, "the scope status line not shown (%u)", px);
             tv.keyline = 0, tv.scene_no = 0, tv.mute_mask = 0;
             while (screen_draw(&tv))
@@ -905,7 +916,7 @@ int main(int argc, char **argv)
         CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "the latch: one column");
         flush_all();
         for (px = 0, i = 0; i < 48 * 14; i++)
-            px += fb[(123 + i / 48) * W + i % 48] == S_CYAN;
+            px += fb[(123 + i / 48) * W + i % 48] == SR(R_LATCH);
         CHECK(px > 10, "no LAT on the column: %u", px);
         tv.col[1].wait = 2;
         before = writes;
@@ -987,7 +998,7 @@ int main(int argc, char **argv)
         int dx = 17, dy = 10;               /* a point of a ring 20 out, under the text */
         CHECK(fb[239 + 260 * W] == S_CELL && fb[260 * W] == S_CELL, "TYPE: the row of cells");
         dx = 12;
-        CHECK(fb[-2 + dx + (SC_KNOB_CY + dy) * W] == S_CYAN, "TYPE: its ring isn't where the others' would be");
+        CHECK(fb[-2 + dx + (SC_KNOB_CY + dy) * W] == SR(R_CHOOSE), "TYPE: its ring isn't where the others' would be");
     }
     v.pending = 0, v.stage_label = 0, v.info = 0, v.message = 0;
     {                                       /* rings and arcs: the pixels of their definition (edges in 1/65536ths) */
@@ -1165,16 +1176,16 @@ int main(int argc, char **argv)
             struct shuttle_view r = t;
             int cx = SC_REC_X, cy = SC_REC_Y;
             r.rec_mode = 'D', r.rec = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_BLUE && fb[cx + 4 + cy * W] != S_BLUE, "dub if you record: not a small blue circle (%04x %04x)",
+            CHECK(fb[cx + cy * W] == SR(R_DUB) && fb[cx + 4 + cy * W] != SR(R_DUB), "dub if you record: not a small blue circle (%04x %04x)",
                   fb[cx + cy * W], fb[cx + 4 + cy * W]);
             r.rec_mode = 'R', status_all(&r);
-            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 4 + cy * W] != S_RED, "replace if you record: not a small red circle");
+            CHECK(fb[cx + cy * W] == SR(R_REPLACE) && fb[cx + 4 + cy * W] != SR(R_REPLACE), "replace if you record: not a small red circle");
             r.rec = 1, r.blink = 1, status_all(&r);
-            CHECK(fb[cx + 4 + cy * W] == S_RED, "replace pending, blink on: not large (%04x)", fb[cx + 4 + cy * W]);
+            CHECK(fb[cx + 4 + cy * W] == SR(R_REPLACE), "replace pending, blink on: not large (%04x)", fb[cx + 4 + cy * W]);
             r.blink = 0, status_all(&r);
-            CHECK(fb[cx + cy * W] == S_RED && fb[cx + 4 + cy * W] != S_RED, "replace pending, blink off: not small");
+            CHECK(fb[cx + cy * W] == SR(R_REPLACE) && fb[cx + 4 + cy * W] != SR(R_REPLACE), "replace pending, blink off: not small");
             r.rec_mode = 'D', r.rec = 3, status_all(&r);
-            CHECK(fb[cx + 4 + cy * W] == S_BLUE && fb[cx + 5 + cy * W] == S_TEXT, "dubbing: not large solid blue (%04x %04x)",
+            CHECK(fb[cx + 4 + cy * W] == SR(R_DUB) && fb[cx + 5 + cy * W] == S_TEXT, "dubbing: not large solid blue (%04x %04x)",
                   fb[cx + 4 + cy * W], fb[cx + 5 + cy * W]);
             r.rec_mode = 'N', r.rec = 0, status_all(&r);
             CHECK(fb[cx + cy * W] == S_MUTED && fb[cx + 4 + cy * W] != S_MUTED, "no recorder: not a small grey circle");
@@ -1196,14 +1207,14 @@ int main(int argc, char **argv)
             c.clock = "LOST", status_all(&c);
             for (y = 0; y < SC_TOP_H; y++)
                 for (x = SC_CLK_X; x < SC_CLK_X + 18; x++)
-                    red += fb[x + y * W] == S_RED;
+                    red += fb[x + y * W] == SR(R_DANGER);
             CHECK(red > 3, "the clock lost: not crossed red (%u px)", red);
         }
         {                                   /* the CPU: a line along the bar's foot until the side strip
                                              * (stage 4), the estimate's tick */
             t.estimate = 500, t.cpu = 50, t.beat = 2, status_all(&t);
             CHECK(fb[W / 4 + (SC_TOP_H - 1) * W] == S_TEXT && fb[W * 3 / 4 + (SC_TOP_H - 1) * W] != S_TEXT, "the CPU line at 50 %%");
-            CHECK(fb[W / 2 - 1 + (SC_TOP_H - 2) * W] == S_AMBER, "the estimate's tick");
+            CHECK(fb[W / 2 - 1 + (SC_TOP_H - 2) * W] == SR(R_WARN), "the estimate's tick");
         }
         {                                   /* the longest of everything: the left and the right never meet */
             struct shuttle_view l = t;
@@ -1233,10 +1244,10 @@ int main(int argc, char **argv)
         for (calls3 = 0; sc_bottom(&k) && calls3 < 4; calls3++)
             ;
         CHECK(fb[2 + (SC_BOT_Y + 14) * W] == S_BAR, "bottom bar: not the bar's colour (%04x)", fb[2 + (SC_BOT_Y + 14) * W]);
-        CHECK(fb[sc_bot_x(0, 2) + 1 + (SC_BOT_Y + 1) * W] == S_RED, "M: T3 muted, not red");
-        CHECK(fb[sc_bot_x(0, 1) + 1 + (SC_BOT_Y + 1) * W] != S_RED, "M: T2 not muted, red");
-        CHECK(fb[sc_bot_x(1, 1) + 1 + (SC_BOT_Y + 1) * W] == S_GREEN, "st: state 2 not lit green");
-        CHECK(fb[sc_bot_x(2, 0) + 1 + (SC_BOT_Y + 1) * W] == S_CYAN, "sc: scene 1 not lit cyan");
+        CHECK(fb[sc_bot_x(0, 2) + 1 + (SC_BOT_Y + 1) * W] == SR(R_MUTE), "M: T3 muted, not red");
+        CHECK(fb[sc_bot_x(0, 1) + 1 + (SC_BOT_Y + 1) * W] != SR(R_MUTE), "M: T2 not muted, red");
+        CHECK(fb[sc_bot_x(1, 1) + 1 + (SC_BOT_Y + 1) * W] == SR(R_STATE), "st: state 2 not lit green");
+        CHECK(fb[sc_bot_x(2, 0) + 1 + (SC_BOT_Y + 1) * W] == SR(R_SCENE), "sc: scene 1 not lit cyan");
         CHECK(!sc_bottom(&k), "bottom bar unchanged: drawn again");
         k.sc_due = 3, k.blink = 1;
         CHECK(sc_bottom(&k), "a scene waiting: not drawn");
@@ -1264,17 +1275,17 @@ int main(int argc, char **argv)
         col = 1 * SC_STRIP_COL;
         CHECK(fb[col + SC_STRIP_Y * W] == S_TEXT && fb[col + (SC_STRIP_Y + SC_STRIP_H - 1) * W] == S_TEXT,
               "the focused track (T2) not framed white");
-        CHECK(fb[2 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] == S_RED, "T3 muted: no red line (%04x)",
+        CHECK(fb[2 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] == SR(R_MUTE), "T3 muted: no red line (%04x)",
               fb[2 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W]);
-        CHECK(fb[3 * SC_STRIP_COL + 20 + SC_STRIP_Y * W] == S_CYAN, "T4 latched: no cyan edge");
-        CHECK(fb[0 * SC_STRIP_COL + 6 + (SC_STRIP_Y + 3) * W] == S_GREEN, "T1 at 0.5: not green");
-        CHECK(fb[1 * SC_STRIP_COL + 3 + 34 + (SC_STRIP_Y + 3) * W] == S_AMBER, "T2 at 0.9: not amber near its top");
-        CHECK(fb[4 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] != S_GREEN, "T5 silent: a level");
+        CHECK(fb[3 * SC_STRIP_COL + 20 + SC_STRIP_Y * W] == SR(R_LATCH), "T4 latched: no cyan edge");
+        CHECK(fb[0 * SC_STRIP_COL + 6 + (SC_STRIP_Y + 3) * W] == SR(R_LEVEL), "T1 at 0.5: not green");
+        CHECK(fb[1 * SC_STRIP_COL + 3 + 34 + (SC_STRIP_Y + 3) * W] == SR(R_LEVEL_HOT), "T2 at 0.9: not amber near its top");
+        CHECK(fb[4 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] != SR(R_LEVEL), "T5 silent: a level");
         s.focus = 1;                        /* under the top bar, over the stage buttons (the owner, 2026-12-02) */
         sc_sig[1][0] = 0, sc_chain(&s);
         CHECK(SC_STRIP_Y == SC_TOP_H && SC_STRIP_Y + SC_STRIP_H < SC_CHAIN_Y, "the strip isn't between the top bar and the buttons");
-        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == S_AMBER, "the focused stage button isn't at SC_CHAIN_Y");
-        CHECK(fb[(SC_STRIP_Y + 3) * W + 6] == S_GREEN, "the chain cleared the strip");
+        CHECK(fb[SC_CHAIN_Y * W + 48 + 10] == SR(R_FOCUS), "the focused stage button isn't at SC_CHAIN_Y");
+        CHECK(fb[(SC_STRIP_Y + 3) * W + 6] == SR(R_LEVEL), "the chain cleared the strip");
         CHECK(!sc_strip(&s), "the strip unchanged: drawn again");
         s.tpeak[0] = 0.2f;
         CHECK(sc_strip(&s), "a level changed: not drawn");

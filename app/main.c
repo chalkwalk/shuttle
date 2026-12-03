@@ -5864,7 +5864,7 @@ static void power_last(void)
         audio_silence();
         snprintf(q, sizeof q, "%s unsaved: hold KEEP saves", song_short(patch));
         fb_rect(0, H / 2 - 20, W, 40, S_BG);
-        fb_text_centre(W / 2, H / 2 - 8, q, S_AMBER, FB_CLEAR, 1);
+        fb_text_centre(W / 2, H / 2 - 8, q, SR(R_ALERT), FB_CLEAR, 1);
         while (!r) {
             controls_scan();
             while (controls_event(&e))

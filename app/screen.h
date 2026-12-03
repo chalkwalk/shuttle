@@ -21,45 +21,176 @@
 /* Two palettes: the song playing's, and the background song's view (the second deck: TRACKS +
  * PLAY), plum where the other is slate, so the view can't be taken for the song heard */
 static unsigned sc_pal;                     /* 1: the background view's, as last drawn */
-/* Colours by function (screen v2, stage 4): each a role, the two palettes two themes of them, so a
- * colour is changed in one place and a third theme is a row. The S_ names are the roles' (most
- * read as their colour; their functions are the roles'). Stage 5's canvas draws in roles only. */
+/* Colours by function (screen v2): every colour drawn is a role, named by what it means, never
+ * by its hue; the two palettes are two themes of them, so one meaning's colour changes in one
+ * place and a theme is a row. Append roles at the end: modules draw in their numbers (MOD_R_*). */
 enum sc_role {
-    R_BG, R_PANEL, R_CELL, R_LINE,          /* the ground, the bars, a cell, a lit cell or frame */
-    R_TEXT, R_DIM, R_MUTED,                 /* words; empty or off; labels */
-    R_EDIT,                                 /* what is edited, levels (amber) */
-    R_PLAY,                                 /* playing, fine, a state on (green) */
-    R_SCENE,                                /* scenes, the latch, choosing (cyan) */
-    R_MUTE,                                 /* muted, replace, a loss (red) */
-    R_DUB,                                  /* REC dubbing (blue) */
-    R_HALF, R_HALF_DIM,                     /* half select (violet) */
-    R_LOAD_OK, R_LOAD_EST, R_LOAD_NEAR, R_LOAD_HIGH, R_LOAD_OVER,   /* the top bar by the load */
-    R_LATCH, R_REPLACE, R_WARN, R_LOAD_FILL,    /* (as cyan, red, amber, green: their own, to change) */
+    R_BG,                /* the ground */
+    R_PANEL,             /* the bars */
+    R_CELL,              /* a cell */
+    R_LINE,              /* a lit cell, a frame */
+    R_TEXT,              /* words */
+    R_DIM,               /* empty, off */
+    R_MUTED,             /* labels */
+    R_EDIT,              /* what the knobs set: their arcs, a modulated name, the picked cell */
+    R_FOCUS,             /* the focused stage or track */
+    R_CHOOSE,            /* choosing a module (TYPE) */
+    R_INFO,              /* messages, a module's status word */
+    R_ALERT,             /* a message that must be answered */
+    R_WARN,              /* close to a limit: battery, the estimate */
+    R_DANGER,            /* past it: clock lost, battery empty, the limiter's wall */
+    R_LEVEL,             /* a level that fits */
+    R_LEVEL_HOT,         /* near the top */
+    R_LEVEL_CLIP,        /* clipped */
+    R_METER,             /* a setting's meter (MIX's levels, GR, OUT) */
+    R_ROUTE,             /* where sound or notes go (sends, MIDI out) */
+    R_MUTE,              /* muted */
+    R_LATCH,             /* held by the latch */
+    R_GROUP,             /* played with the focused track */
+    R_STATE,             /* a state on, voices sounding */
+    R_SCENE,             /* a scene on */
+    R_DUE,               /* waiting for the grid */
+    R_DUB,               /* REC dubs */
+    R_REPLACE,           /* REC replaces */
+    R_RECORD,            /* recording now, a knob's moves recorded */
+    R_PLAYHEAD,          /* where a pattern is */
+    R_ACCENT,            /* a pattern's first hit, an accented step */
+    R_PULSE,             /* a hit */
+    R_CURSOR,            /* the step being edited */
+    R_BEAT,              /* the beat within a step */
+    R_POS,               /* a positive amount */
+    R_NEG,               /* a negative amount */
+    R_CURVE,             /* a response curve (EQ) */
+    R_MARK,              /* a sample's start and end */
+    R_NOTE,              /* a note */
+    R_SOUNDING,          /* a note sounding, its key */
+    R_FUTURE,            /* a note not reached yet */
+    R_KEY_W,             /* a white key */
+    R_KEY_B,             /* a black key */
+    R_LANE_IN,           /* a lane in the scale */
+    R_HALF,              /* half select */
+    R_HALF_DIM,          /* half select, unlit */
+    R_LOAD_OK,           /* the load: all fits */
+    R_LOAD_EST,          /* the estimate over, what runs fine */
+    R_LOAD_NEAR,         /* 65 % */
+    R_LOAD_HIGH,         /* 85 % */
+    R_LOAD_OVER,         /* something dropped */
+    R_LOAD_FILL,         /* the CPU strip's blocks */
     R_ROLES
 };
 static uint16_t sc_theme[2][R_ROLES] = {
-    {   /* 0: the song playing's (slate) */
-        SC(0, 0, 0), SC(27, 33, 48), SC(18, 23, 34), SC(42, 50, 68),
-        SC(233, 237, 243), SC(58, 67, 88), SC(126, 138, 163),
-        SC(243, 195, 74), SC(76, 217, 100), SC(99, 208, 230), SC(255, 59, 48), SC(64, 128, 255),
-        SC(160, 110, 245), SC(72, 52, 124),
-        /* the load (the owner, 2026-11-30): green all fits; yellow the estimate over (every track at
-         * its limit) but what runs is fine; orangey yellow what runs at 65 %; reddy orange at 85 %;
-         * red for a second when something was dropped. The warm ones bright, red well over green. */
-        SC(18, 72, 42), SC(176, 132, 0), SC(214, 110, 0), SC(222, 64, 16), SC(200, 16, 16),
-        SC(99, 208, 230), SC(255, 59, 48), SC(243, 195, 74), SC(76, 217, 100),
+    {   /* 0: the song playing's (slate). The load (the owner, 2026-11-30): green all fits; yellow the
+         * estimate over but what runs is fine; orangey yellow at 65 %; reddy orange at 85 %; red for
+         * a second when something was dropped. The warm ones bright, red well over green. */
+        SC(0, 0, 0),           /* BG */
+        SC(27, 33, 48),        /* PANEL */
+        SC(18, 23, 34),        /* CELL */
+        SC(42, 50, 68),        /* LINE */
+        SC(233, 237, 243),     /* TEXT */
+        SC(58, 67, 88),        /* DIM */
+        SC(126, 138, 163),     /* MUTED */
+        SC(243, 195, 74),      /* EDIT */
+        SC(243, 195, 74),      /* FOCUS */
+        SC(99, 208, 230),      /* CHOOSE */
+        SC(99, 208, 230),      /* INFO */
+        SC(243, 195, 74),      /* ALERT */
+        SC(243, 195, 74),      /* WARN */
+        SC(255, 59, 48),       /* DANGER */
+        SC(76, 217, 100),      /* LEVEL */
+        SC(243, 195, 74),      /* LEVEL_HOT */
+        SC(255, 59, 48),       /* LEVEL_CLIP */
+        SC(243, 195, 74),      /* METER */
+        SC(99, 208, 230),      /* ROUTE */
+        SC(255, 59, 48),       /* MUTE */
+        SC(99, 208, 230),      /* LATCH */
+        SC(99, 208, 230),      /* GROUP */
+        SC(76, 217, 100),      /* STATE */
+        SC(99, 208, 230),      /* SCENE */
+        SC(243, 195, 74),      /* DUE */
+        SC(64, 128, 255),      /* DUB */
+        SC(255, 59, 48),       /* REPLACE */
+        SC(255, 59, 48),       /* RECORD */
+        SC(243, 195, 74),      /* PLAYHEAD */
+        SC(243, 195, 74),      /* ACCENT */
+        SC(99, 208, 230),      /* PULSE */
+        SC(99, 208, 230),      /* CURSOR */
+        SC(99, 208, 230),      /* BEAT */
+        SC(243, 195, 74),      /* POS */
+        SC(99, 208, 230),      /* NEG */
+        SC(243, 195, 74),      /* CURVE */
+        SC(243, 195, 74),      /* MARK */
+        SC(243, 195, 74),      /* NOTE */
+        SC(76, 217, 100),      /* SOUNDING */
+        SC(99, 208, 230),      /* FUTURE */
+        SC(206, 210, 218),     /* KEY_W */
+        SC(78, 86, 104),       /* KEY_B */
+        SC(26, 30, 40),        /* LANE_IN */
+        SC(160, 110, 245),     /* HALF */
+        SC(72, 52, 124),       /* HALF_DIM */
+        SC(18, 72, 42),        /* LOAD_OK */
+        SC(176, 132, 0),       /* LOAD_EST */
+        SC(214, 110, 0),       /* LOAD_NEAR */
+        SC(222, 64, 16),       /* LOAD_HIGH */
+        SC(200, 16, 16),       /* LOAD_OVER */
+        SC(76, 217, 100),      /* LOAD_FILL */
     },
     {   /* 1: the background song's view (the second deck: TRACKS + PLAY), plum where the other is
          * slate, so the view can't be taken for the song heard */
-        SC(22, 8, 30), SC(74, 34, 98), SC(52, 22, 70), SC(110, 62, 138),
-        SC(233, 237, 243), SC(58, 67, 88), SC(126, 138, 163),
-        SC(243, 195, 74), SC(76, 217, 100), SC(99, 208, 230), SC(255, 59, 48), SC(64, 128, 255),
-        SC(160, 110, 245), SC(72, 52, 124),
-        SC(92, 40, 120), SC(176, 132, 0), SC(214, 110, 0), SC(222, 64, 16), SC(200, 16, 16),
-        SC(99, 208, 230), SC(255, 59, 48), SC(243, 195, 74), SC(76, 217, 100),
+        SC(22, 8, 30),         /* BG */
+        SC(74, 34, 98),        /* PANEL */
+        SC(52, 22, 70),        /* CELL */
+        SC(110, 62, 138),      /* LINE */
+        SC(233, 237, 243),     /* TEXT */
+        SC(58, 67, 88),        /* DIM */
+        SC(126, 138, 163),     /* MUTED */
+        SC(243, 195, 74),      /* EDIT */
+        SC(243, 195, 74),      /* FOCUS */
+        SC(99, 208, 230),      /* CHOOSE */
+        SC(99, 208, 230),      /* INFO */
+        SC(243, 195, 74),      /* ALERT */
+        SC(243, 195, 74),      /* WARN */
+        SC(255, 59, 48),       /* DANGER */
+        SC(76, 217, 100),      /* LEVEL */
+        SC(243, 195, 74),      /* LEVEL_HOT */
+        SC(255, 59, 48),       /* LEVEL_CLIP */
+        SC(243, 195, 74),      /* METER */
+        SC(99, 208, 230),      /* ROUTE */
+        SC(255, 59, 48),       /* MUTE */
+        SC(99, 208, 230),      /* LATCH */
+        SC(99, 208, 230),      /* GROUP */
+        SC(76, 217, 100),      /* STATE */
+        SC(99, 208, 230),      /* SCENE */
+        SC(243, 195, 74),      /* DUE */
+        SC(64, 128, 255),      /* DUB */
+        SC(255, 59, 48),       /* REPLACE */
+        SC(255, 59, 48),       /* RECORD */
+        SC(243, 195, 74),      /* PLAYHEAD */
+        SC(243, 195, 74),      /* ACCENT */
+        SC(99, 208, 230),      /* PULSE */
+        SC(99, 208, 230),      /* CURSOR */
+        SC(99, 208, 230),      /* BEAT */
+        SC(243, 195, 74),      /* POS */
+        SC(99, 208, 230),      /* NEG */
+        SC(243, 195, 74),      /* CURVE */
+        SC(243, 195, 74),      /* MARK */
+        SC(243, 195, 74),      /* NOTE */
+        SC(76, 217, 100),      /* SOUNDING */
+        SC(99, 208, 230),      /* FUTURE */
+        SC(206, 210, 218),     /* KEY_W */
+        SC(78, 86, 104),       /* KEY_B */
+        SC(26, 30, 40),        /* LANE_IN */
+        SC(160, 110, 245),     /* HALF */
+        SC(72, 52, 124),       /* HALF_DIM */
+        SC(92, 40, 120),       /* LOAD_OK */
+        SC(176, 132, 0),       /* LOAD_EST */
+        SC(214, 110, 0),       /* LOAD_NEAR */
+        SC(222, 64, 16),       /* LOAD_HIGH */
+        SC(200, 16, 16),       /* LOAD_OVER */
+        SC(76, 217, 100),      /* LOAD_FILL */
     },
 };
 #define SR(role)        (sc_theme[sc_pal][role])
+/* the neutral roles by short names (what they are, not a hue) */
 #define S_BG            SR(R_BG)
 #define S_BAR           SR(R_PANEL)
 #define S_CELL          SR(R_CELL)
@@ -67,11 +198,6 @@ static uint16_t sc_theme[2][R_ROLES] = {
 #define S_DIM           SR(R_DIM)
 #define S_MUTED         SR(R_MUTED)
 #define S_TEXT          SR(R_TEXT)
-#define S_AMBER         SR(R_EDIT)
-#define S_CYAN          SR(R_SCENE)
-#define S_RED           SR(R_MUTE)
-#define S_GREEN         SR(R_PLAY)
-#define S_BLUE          SR(R_DUB)
 #define S_HALF          SR(R_HALF)          /* half select (white keys in the scale): its own colour */
 #define S_HALF_DIM      SR(R_HALF_DIM)
 #define S_BAR_OK        SR(R_LOAD_OK)
@@ -430,20 +556,20 @@ static void sc_message(const char *m)
         for (l = 0; l < n; l++) {
             int x = 6 + 10 * l, used = m[1 + l] < 'a';
             c[0] = (char)('A' + l);
-            fb_text(x, SC_MSG_Y + 1, c, l == run ? S_CYAN : used ? S_TEXT : S_DIM, FB_CLEAR, 1);
+            fb_text(x, SC_MSG_Y + 1, c, l == run ? SR(R_INFO) : used ? S_TEXT : S_DIM, FB_CLEAR, 1);
             if (l == shown)
                 fb_rect(x, SC_MSG_Y + 14, 7, 1, S_TEXT);
         }
         return;
     }
     if (m[0] == 2) {                        /* an alert (a take's last bar before its most): amber across */
-        fb_rect(0, SC_MSG_Y, W, 16, S_AMBER);
-        fb_text(4, SC_MSG_Y + 1, m + 1, S_BG, S_AMBER, 1);
+        fb_rect(0, SC_MSG_Y, W, 16, SR(R_ALERT));
+        fb_text(4, SC_MSG_Y + 1, m + 1, S_BG, SR(R_ALERT), 1);
         return;
     }
     if (fb_text_width(m, 1) > W - 8 && !sc_msg_over++)
         snprintf(sc_msg_long, sizeof sc_msg_long, "%s", m);
-    fb_text(4, SC_MSG_Y + 1, m, S_CYAN, FB_CLEAR, 1);
+    fb_text(4, SC_MSG_Y + 1, m, SR(R_INFO), FB_CLEAR, 1);
 }
 
 /* Screen v2's small text (6x10, 6 px a letter, no gap of its own: the glyphs keep one): for
@@ -538,7 +664,7 @@ static int sc_status(const struct shuttle_view *v)
                                              * here), its size when: small if you press REC, large
                                              * blinking pending, large solid recording (white-edged, to
                                              * show on the red bar) */
-            uint16_t ink = v->rec_mode == 'D' ? S_BLUE : v->rec_mode == 'R' ? S_RED : S_MUTED;
+            uint16_t ink = v->rec_mode == 'D' ? SR(R_DUB) : v->rec_mode == 'R' ? SR(R_REPLACE) : S_MUTED;
             if (big)
                 fb_ring(SC_REC_X, SC_REC_Y, 5, 0, S_TEXT), fb_ring(SC_REC_X, SC_REC_Y, 4, 0, ink);
             else
@@ -559,10 +685,10 @@ static int sc_status(const struct shuttle_view *v)
             fb_ring(cx, SC_REC_Y, 4, 3, S_TEXT);
             fb_rect(cx, SC_REC_Y - 2, 1, 3, S_TEXT), fb_rect(cx, SC_REC_Y, 2, 1, S_TEXT);
             if (lost)
-                fb_line(cx - 6, SC_REC_Y + 5, cx + 5, SC_REC_Y - 5, S_RED), fb_line(cx - 5, SC_REC_Y + 5, cx + 6, SC_REC_Y - 5, S_RED);
+                fb_line(cx - 6, SC_REC_Y + 5, cx + 5, SC_REC_Y - 5, SR(R_DANGER)), fb_line(cx - 5, SC_REC_Y + 5, cx + 6, SC_REC_Y - 5, SR(R_DANGER));
         }
         if (v->battery) {                   /* on batteries: a cell, filled by its level (BAT! red) */
-            uint16_t c = v->battery == 1 ? S_RED : v->battery == 2 ? S_AMBER : S_TEXT;
+            uint16_t c = v->battery == 1 ? SR(R_DANGER) : v->battery == 2 ? SR(R_WARN) : S_TEXT;
             int fill = v->battery == 1 ? 2 : 2 * (v->battery - 1) + 1;
             fb_frame(SC_BAT_X, 3, 6, 10, c), fb_rect(SC_BAT_X + 2, 2, 2, 1, c);
             fb_rect(SC_BAT_X + 1, 12 - fill, 4, fill, c);
@@ -586,7 +712,7 @@ static int sc_status(const struct shuttle_view *v)
     fb_rect(0, SC_TOP_H - 1, W * (int)cpu / 100, 1, S_TEXT);    /* (the bar's colour says how much) */
     if (v->estimate) {
         unsigned e = v->estimate > 1000 ? 1000 : v->estimate;
-        fb_rect((int)(W * e / 1000) - 1, SC_TOP_H - 2, 2, 2, S_AMBER);
+        fb_rect((int)(W * e / 1000) - 1, SC_TOP_H - 2, 2, 2, SR(R_WARN));
     }
     return 1;
 }
@@ -629,17 +755,17 @@ static int sc_strip(const struct shuttle_view *v)
         fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, foc ? S_LINE : S_CELL);
         fb_rect(mx, my, mw, 3, S_BG);
         if (lv[t] < 0)
-            fb_rect(mx, my + 1, mw, 1, S_RED);
+            fb_rect(mx, my + 1, mw, 1, SR(R_MUTE));
         else if (lv[t] > 0) {
             int g = lv[t] < 31 ? lv[t] : 31;
-            fb_rect(mx, my, g, 3, S_GREEN);
+            fb_rect(mx, my, g, 3, SR(R_LEVEL));
             if (lv[t] > 31)
-                fb_rect(mx + 31, my, lv[t] - 31, 3, S_AMBER);
+                fb_rect(mx + 31, my, lv[t] - 31, 3, SR(R_LEVEL_HOT));
         }
         if (foc)
             fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, S_TEXT);
         if (v->latch_mask >> t & 1)
-            fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, S_CYAN);
+            fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, SR(R_LATCH));
     }
     return 1;
 }
@@ -675,10 +801,10 @@ static int sc_bottom(const struct shuttle_view *v)
     snprintf(s, sizeof s, "%.10s", v->keyline ? v->keyline : "");
     fb_text(3, SC_BOT_Y + 1, s, v->half ? S_BG : S_MUTED, FB_CLEAR, 1);
     for (g = 0; g < 3; g++) {
-        uint16_t lit_c = g == 0 ? S_RED : g == 1 ? S_GREEN : S_CYAN;
+        uint16_t lit_c = g == 0 ? SR(R_MUTE) : g == 1 ? SR(R_STATE) : SR(R_SCENE);
         int cx = sc_bot_x(g, 0), lw = sc_small_width(sc_bot_grp[g]) + 2;
         fb_rect(cx - 1 - lw, SC_BOT_Y + 2, lw, SC_BOT_H - 4, S_BAR);      /* its dark chip */
-        sc_small(cx - lw, SC_BOT_Y + 3, sc_bot_grp[g], g == 0 ? S_RED : lit_c, FB_CLEAR);
+        sc_small(cx - lw, SC_BOT_Y + 3, sc_bot_grp[g], g == 0 ? SR(R_MUTE) : lit_c, FB_CLEAR);
         for (i = 0; i < 5; i++) {
             unsigned used = (g == 0 ? v->trk_used : g == 1 ? v->st_used : v->sc_used) >> i & 1;
             int lit = g == 0 ? (int)(v->mute_mask >> i & 1) : g == 1 ? v->scene_no == i + 1
@@ -708,7 +834,7 @@ static int sc_chain(const struct shuttle_view *v)
     for (i = 0; i < 5; i++) {
         int x = (int)i * 48, f = i == v->focus, by = v->bypass >> i & 1;
         const char *n = f && v->pending ? v->pending : v->stage_mod[i];
-        uint16_t edge = f ? (v->pending ? S_CYAN : S_AMBER) : S_DIM;
+        uint16_t edge = f ? (v->pending ? SR(R_CHOOSE) : SR(R_FOCUS)) : S_DIM;
         snprintf(name, sizeof name, "%.6s", n);
         if (f)
             fb_rect(x, SC_CHAIN_Y, 46, SC_CHAIN_H, edge);
@@ -783,7 +909,7 @@ static int sc_lane_marks(const struct shuttle_view *v)
         if (shown[l] >= 0)
             fb_rect(LANE_X(shown[l]) - 2, LANE_Y(l) + 4, 5, 2, S_BG);
         if (p >= 0 && p < n && p < 32)
-            fb_rect(LANE_X(p) - 2, LANE_Y(l) + 4, 5, 2, S_AMBER);
+            fb_rect(LANE_X(p) - 2, LANE_Y(l) + 4, 5, 2, SR(R_PLAYHEAD));
         shown[l] = p;
     }
     return 1;
@@ -796,13 +922,13 @@ static void sc_lane_row(const struct shuttle_view *v, int l)
     int n = (int)(v->lanes[l][0] + 0.5f), k = (int)(v->lanes[l][1] + 0.5f), off = (int)(v->lanes[l][2] + 0.5f);
     int note = (int)(v->lanes[l][3] + 0.5f), i, lit = v->lanes_lit == 5 || v->lanes_lit == (unsigned)l;
     char s[12];
-    uint16_t on = lit ? S_TEXT : S_CYAN;
+    uint16_t on = lit ? S_TEXT : SR(R_PULSE);
     note = note < 0 ? 0 : note > 127 ? 127 : note;
     snprintf(s, sizeof s, "%d %s%d", l + 1, names[note % 12], note / 12 - 1);   /* (48 = C3, Shuttle's names) */
     fb_text(6, LANE_Y(l) - 7, s, lit ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     for (i = 0; i < n && i < 32; i++) {
         int h = sc_hit(i, n, k, off), first = h && ((i - off) % n + n) % n == 0;
-        fb_ring(LANE_X(i), LANE_Y(l), h ? 2 : 1, 0, h ? (first ? S_AMBER : on) : S_DIM);
+        fb_ring(LANE_X(i), LANE_Y(l), h ? 2 : 1, 0, h ? (first ? SR(R_ACCENT) : on) : S_DIM);
     }
 }
 
@@ -827,7 +953,7 @@ static int sc_move_marks(const struct shuttle_view *v)
         if (shown >= 0)
             fb_rect(shown - 1, MV_Y(i) + MV_H + 2, 3, 2, S_BG);
         if (x >= 0)
-            fb_rect(x - 1, MV_Y(i) + MV_H + 2, 3, 2, S_AMBER);
+            fb_rect(x - 1, MV_Y(i) + MV_H + 2, 3, 2, SR(R_PLAYHEAD));
     }
     shown = x;
     return 1;
@@ -873,7 +999,7 @@ static int sc_ring_marks(const struct shuttle_view *v)
         }
         if (p >= 0 && p < n && p < 32) {
             sc_ring_at(v, ring, p, &x, &y, &mx, &my);
-            fb_ring(mx, my, 2, 0, S_AMBER);
+            fb_ring(mx, my, 2, 0, SR(R_PLAYHEAD));
         }
         shown[ring] = p;
     }
@@ -890,13 +1016,13 @@ static void sc_rings(const struct shuttle_view *v, int ring)
     {
         int n = (int)(v->euclid[1 + 3 * ring] + 0.5f), k = (int)(v->euclid[2 + 3 * ring] + 0.5f);
         int off = (int)(v->euclid[3 + 3 * ring] + 0.5f), r = ring ? 30 : 54;
-        uint16_t on = ring ? S_CYAN : S_TEXT;
+        uint16_t on = ring ? SR(R_PULSE) : S_TEXT;
         fb_ring(cx, cy, r, r - 1, S_LINE);
         for (i = 0; i < n && i < 32; i++) {
             float a = 6.2831853f * i / n;
             int x = cx + (int)(r * sinf(a) + (a < 3.1416f ? 0.5f : -0.5f)), y = cy - (int)(r * cosf(a) + 0.5f);
             int hitp = sc_hit(i, n, k, off), dot = n > 16 ? (ring ? 3 : 4) : (ring ? 5 : 7);
-            fb_ring(x, y, hitp ? dot : dot / 2, 0, hitp ? (i == 0 ? S_AMBER : on) : S_DIM);
+            fb_ring(x, y, hitp ? dot : dot / 2, 0, hitp ? (i == 0 ? SR(R_ACCENT) : on) : S_DIM);
         }
         snprintf(s, sizeof s, "E(%d,%d)%s", k, n, off ? "+" : "");
         if (off)
@@ -1029,9 +1155,6 @@ static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsig
 #define ROLL_T          SC_BODY_Y           /* the roll's top: the body's */
 #define ROLL_K          (SC_MSG_Y - 17)     /* the keys' top: the playhead */
 #define ROLL_B          SC_MSG_Y            /* under the keys: the message band's row */
-#define S_ROLL_IN       SC(26, 30, 40)      /* a lane in the scale (lighter: included; the owner, 2026-12-01) */
-#define S_KEY_W         SC(206, 210, 218)
-#define S_KEY_B         SC(78, 86, 104)
 static int roll_black(unsigned n) { return (0x54Au >> (n % 12)) & 1; }     /* C# D# F# G# A# */
 /* a lane dark: out of the song's scale (none given: a black key's, C major's) */
 static int roll_dark(const struct shuttle_view *v, unsigned n)
@@ -1052,7 +1175,7 @@ static void roll_rec_line(const struct shuttle_view *v, int y0, int y1)
 {
     int a = ROLL_K - 2 > y0 ? ROLL_K - 2 : y0, b = ROLL_K < y1 ? ROLL_K : y1;
     if (v->rec >= 2 && a < b)
-        fb_rect(0, a, W, b - a, v->rec == 3 ? S_BLUE : S_RED);
+        fb_rect(0, a, W, b - a, v->rec == 3 ? SR(R_DUB) : SR(R_RECORD));
 }
 
 /* A first take has no loop to fall from, so its time runs upward (the owner, 2026-12-01: see the
@@ -1069,7 +1192,7 @@ static void roll_rising(const struct shuttle_view *v, int now, int y0, int y1, u
         if (y < y0 || y >= y1 || y < ROLL_T)
             continue;
         if (t == 0)
-            fb_rect(0, y, W, 1, S_AMBER);
+            fb_rect(0, y, W, 1, SR(R_PLAYHEAD));
         else if (t % bar == 0)
             fb_rect(0, y, W, 1, S_DIM);
         else
@@ -1084,11 +1207,11 @@ static void roll_rising(const struct shuttle_view *v, int now, int y0, int y1, u
             if (i < v->roll_n) {
                 if (k || v->roll[i].key < v->roll_low || v->roll[i].key >= v->roll_low + nk)
                     continue;
-                n = v->roll[i].key, t0 = v->roll[i].start, t1 = t0 + v->roll[i].len, ink = S_AMBER;
+                n = v->roll[i].key, t0 = v->roll[i].start, t1 = t0 + v->roll[i].len, ink = SR(R_NOTE);
             } else {
                 if (!v->roll_down || !v->roll_held || n >= 128 || !v->roll_held[n] || v->roll_down[n] < 0)
                     continue;
-                t0 = v->roll_down[n], t1 = now, ink = S_RED;    /* (as its key, recording) */
+                t0 = v->roll_down[n], t1 = now, ink = SR(R_RECORD);    /* (as its key, recording) */
             }
             if (t1 < now - win || t0 > now)
                 continue;
@@ -1105,7 +1228,7 @@ static void roll_rising(const struct shuttle_view *v, int now, int y0, int y1, u
     if (y0 <= ROLL_T + 2 && y1 >= ROLL_T + 12) {
         char l[20];
         snprintf(l, sizeof l, "REC bar %d", now / bar + 1);
-        fb_text(8, ROLL_T + 2, l, S_RED, FB_CLEAR, 1);
+        fb_text(8, ROLL_T + 2, l, SR(R_RECORD), FB_CLEAR, 1);
     }
 #undef RXU
 #undef RU
@@ -1123,7 +1246,7 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
         unsigned n = v->roll_low + k, lit = 0;
         int x = RX(k), w = RX(k + 1) - x;
         if (y0 < ROLL_K)
-            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_dark(v, n) ? S_BG : S_ROLL_IN);
+            fb_rect(x, y0, w, (y1 < ROLL_K ? y1 : ROLL_K) - y0, roll_dark(v, n) ? S_BG : SR(R_LANE_IN));
         if (y1 > ROLL_K) {
             for (i = 0; i < v->roll_n && !lit; i++)
                 lit = v->roll[i].key == n && roll_sounds(v, &v->roll[i], pos) ? 1 : 0;
@@ -1133,12 +1256,12 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
                 int ky = y0 > ROLL_K ? y0 : ROLL_K, kh = y1 - ky, kb = ROLL_K + 10;   /* a black key's foot */
                 /* (the owner, 2026-12-01) green sounding (the notes, your keys not recording); your
                  * keys recording: blue dubbing, red recording or replacing */
-                uint16_t ink = lit == 2 && v->rec == 3 ? S_BLUE : lit == 2 && v->rec == 2 ? S_RED
-                             : lit ? S_GREEN : roll_black(n) ? S_KEY_B : S_KEY_W;
+                uint16_t ink = lit == 2 && v->rec == 3 ? SR(R_DUB) : lit == 2 && v->rec == 2 ? SR(R_RECORD)
+                             : lit ? SR(R_SOUNDING) : roll_black(n) ? SR(R_KEY_B) : SR(R_KEY_W);
                 fb_rect(x, ky, w, kh, S_BG);
                 fb_rect(x, ky, w - 1, kh - (y1 >= ROLL_B ? 1 : 0), ink);
                 if (roll_black(n) && !lit && y1 > kb)   /* under it, the white keys' (shorter, as on a piano) */
-                    fb_rect(x, ky > kb ? ky : kb, w - 1, y1 - (ky > kb ? ky : kb) - (y1 >= ROLL_B ? 1 : 0), S_KEY_W);
+                    fb_rect(x, ky > kb ? ky : kb, w - 1, y1 - (ky > kb ? ky : kb) - (y1 >= ROLL_B ? 1 : 0), SR(R_KEY_W));
             }
         }
     }
@@ -1178,7 +1301,7 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
                 continue;
             k = n->key - v->roll_low;
             fb_rect(RX(k) + 1, ya, RX(k + 1) - RX(k) - 2 > 0 ? RX(k + 1) - RX(k) - 2 : 1, yb - ya + 1,
-                    t0 <= now ? (t1 > now ? S_GREEN : S_AMBER) : S_CYAN);   /* sounding: green, as its key */
+                    t0 <= now ? (t1 > now ? SR(R_SOUNDING) : SR(R_NOTE)) : SR(R_FUTURE));   /* sounding: green, as its key */
         }
         if (v->roll_cur >= 0 && v->roll_cur_key >= v->roll_low && v->roll_cur_key < v->roll_low + nk) {
             int t0 = base + v->roll_cur, ya = RY(t0 + 24) + 1, yb = RY(t0), x0, x1, yy;   /* the cursor: */
@@ -1193,7 +1316,7 @@ static void roll_band(const struct shuttle_view *v, int pos, int y0, int y1)
         }
         y = RY(base);                       /* the loop's start: the line between passes */
         if (y >= y0 - 1 && y < y1 && y >= ROLL_T)
-            fb_rect(0, y < y0 ? y0 : y, W, y < y0 || y + 1 >= y1 ? 1 : 2, S_AMBER);
+            fb_rect(0, y < y0 ? y0 : y, W, y < y0 || y + 1 >= y1 ? 1 : 2, SR(R_PLAYHEAD));
     }
     roll_rec_line(v, y0, y1);
 #undef RX
@@ -1328,7 +1451,7 @@ static int sc_body(const struct shuttle_view *v)
     if (v->pending) {                       /* choosing: the module, its licence at the right, then
                                              * what it does (the licence is the picker's, screen v2) */
         snprintf(s, sizeof s, "%.20s", v->pending);
-        fb_text(6, 112 - SC_UP, s, v->pending_shelf ? S_DIM : S_CYAN, FB_CLEAR, 1);
+        fb_text(6, 112 - SC_UP, s, v->pending_shelf ? S_DIM : SR(R_CHOOSE), FB_CLEAR, 1);
         if (v->licence)
             fb_text(W - 6 - fb_text_width(v->licence, 1), 112 - SC_UP, v->licence, S_DIM, FB_CLEAR, 1);
         if (v->info)
@@ -1398,7 +1521,7 @@ static int sc_body(const struct shuttle_view *v)
             for (x = 0; x < MV_W && v->mv_npts; x++) {
                 unsigned pt = (unsigned)x * v->mv_npts / MV_W, u = v->mv_v[i][pt];
                 if (u <= 254)
-                    fb_rect(MV_X0 + x, y + MV_H - (int)(u * (MV_H - 2) / 254) - 1, 1, 2, lit ? S_AMBER : S_MUTED);
+                    fb_rect(MV_X0 + x, y + MV_H - (int)(u * (MV_H - 2) / 254) - 1, 1, 2, lit ? SR(R_EDIT) : S_MUTED);
             }
         }
         fb_text(6, SC_FOOT_HINT, "1: pick  NO: delete  BACK: undo", S_MUTED, FB_CLEAR, 1);
@@ -1460,7 +1583,7 @@ static int sc_body(const struct shuttle_view *v)
     case VIEW_FX: {
         float wet = v->wet;
         fb_text(6, 130 - SC_UP, v->stage_label ? "RET" : "WET", S_MUTED, FB_CLEAR, 1);
-        sc_meter(40, 132 - SC_UP, 194, 10, wet / 100.0f, S_CYAN);
+        sc_meter(40, 132 - SC_UP, 194, 10, wet / 100.0f, SR(R_ROUTE));
         fb_text(6, SC_FOOT_OUT, "OUT", S_MUTED, FB_CLEAR, 1);
         break;
     }
@@ -1471,7 +1594,7 @@ static int sc_body(const struct shuttle_view *v)
             int y = 112 - SC_UP + 20 * i, send = i == 1 || i == 2;
             const char *fx = send ? v->send_fx[i - 1] : 0;
             fb_text(6, y - 2, names[i], muted ? S_DIM : S_MUTED, FB_CLEAR, 1);
-            sc_meter(48, y, 186, 9, v->levels[i] / 100.0f, muted || (send && !fx) ? S_DIM : S_AMBER);
+            sc_meter(48, y, 186, 9, v->levels[i] / 100.0f, muted || (send && !fx) ? S_DIM : SR(R_METER));
             if (send) {                     /* what the send goes to, on its bar's right end */
                 const char *t = fx ? fx : "empty";
                 fb_text(48 + 186 - 3 - fb_text_width(t, 1), y + 1, t, fx ? S_TEXT : S_MUTED, FB_CLEAR, 1);
@@ -1562,16 +1685,16 @@ draw_mpic:
             int y = 157 - SC_UP - (int)(db * 3.5f + (db < 0 ? -0.5f : 0.5f));
             y = y < 113 - SC_UP ? 113 - SC_UP : y > 201 - SC_UP ? 201 - SC_UP : y;
             if (px >= 0)
-                fb_line(px, py, x, y, S_AMBER);
+                fb_line(px, py, x, y, SR(R_CURVE));
             px = x, py = y;
         }
         fb_text(6, 113 - SC_UP, "+12", S_DIM, FB_CLEAR, 1);
         fb_text(6, 192 - SC_UP, "-12", S_DIM, FB_CLEAR, 1);
     } else {
         fb_text(6, 128 - SC_UP, "GR", S_MUTED, FB_CLEAR, 1);
-        sc_meter(48, 130 - SC_UP, 186, 10, v->gr_db / 12, S_AMBER);
+        sc_meter(48, 130 - SC_UP, 186, 10, v->gr_db / 12, SR(R_METER));
         fb_text(6, 150 - SC_UP, "WALL", S_MUTED, FB_CLEAR, 1);
-        sc_meter(48, 152 - SC_UP, 186, 10, v->wall_db / 12, S_RED);
+        sc_meter(48, 152 - SC_UP, 186, 10, v->wall_db / 12, SR(R_DANGER));
         snprintf(s, sizeof s, "%s %.1f dB  wall %.1f dB", "comp+soft", v->gr_db, v->wall_db);
         fb_text(6, 176 - SC_UP, s, S_MUTED, FB_CLEAR, 1);
     }
@@ -1635,7 +1758,7 @@ static int sc_wave(const struct shuttle_view *v)
             fb_rect(SC_WAVE_X + (int)c, SC_WAVE_MID - v->wave_hi[c], 1, v->wave_hi[c] - v->wave_lo[c] + 1, S_TEXT);
     for (c = 0; c < 2; c++)
         if (v->wave_mark[c] >= 0 && v->wave_mark[c] < W)
-            fb_rect(v->wave_mark[c], 122 - SC_UP, 1, 40, S_AMBER);
+            fb_rect(v->wave_mark[c], 122 - SC_UP, 1, 40, SR(R_MARK));
     return 1;
 }
 
@@ -1671,7 +1794,7 @@ static int sc_keyboard(const struct shuttle_view *v)
     for (t = 0; t < 5; t++) {
         const struct track_col *c = &v->col[t];
         int x = 2 + (int)t * 47, empty = !c->name || !strcmp(c->name, "-");
-        uint16_t ink = c->focus ? S_AMBER : c->muted || empty ? S_DIM : S_TEXT;
+        uint16_t ink = c->focus ? SR(R_FOCUS) : c->muted || empty ? S_DIM : S_TEXT;
         snprintf(sig, sizeof sig, "%.6s|%u%u%u%u%u%u|%u|%.5s", c->name ? c->name : "-", c->state,
                  c->deviated, c->changed, c->muted, c->mute_dev, c->focus, c->level / 10, c->due ? c->due : "");
         if (!sc_changed_as(45 + t, SC_KEYS_ALL, sig))
@@ -1688,11 +1811,11 @@ static int sc_keyboard(const struct shuttle_view *v)
             sc_state_text(s, sizeof s, "S", c);
         else
             s[0] = 0;
-        fb_text_centre(x + 22, 141 - SC_UP, s, c->due ? S_CYAN : S_MUTED, FB_CLEAR, 1);
+        fb_text_centre(x + 22, 141 - SC_UP, s, c->due ? SR(R_DUE) : S_MUTED, FB_CLEAR, 1);
         if (!empty) {
             int w = (int)(c->level > 100 ? 100 : c->level) * 43 / 100;
             fb_rect(x, 158 - SC_UP, 43, 2, S_DIM);
-            fb_rect(x, 158 - SC_UP, w, 2, c->muted ? S_MUTED : c->focus ? S_AMBER : S_TEXT);
+            fb_rect(x, 158 - SC_UP, w, 2, c->muted ? S_MUTED : c->focus ? SR(R_FOCUS) : S_TEXT);
         }
     }
     return drew;
@@ -1719,11 +1842,11 @@ static int sc_out(const struct shuttle_view *v)
         at = FB_CYCLES();
     }
     if (v->view == VIEW_KEYS)
-        sc_meter(36, SC_FOOT_OUT + 2, 198, 10, v->peak, red ? S_RED : S_AMBER);
+        sc_meter(36, SC_FOOT_OUT + 2, 198, 10, v->peak, red ? SR(R_LEVEL_CLIP) : SR(R_METER));
     else if (v->view == VIEW_FX)
-        sc_meter(40, SC_FOOT_OUT + 2, 194, 10, v->peak, red ? S_RED : S_AMBER);
+        sc_meter(40, SC_FOOT_OUT + 2, 194, 10, v->peak, red ? SR(R_LEVEL_CLIP) : SR(R_METER));
     else
-        sc_meter(48, SC_FOOT_OUT + 2, 186, 10, v->peak, red ? S_RED : S_CYAN);
+        sc_meter(48, SC_FOOT_OUT + 2, 186, 10, v->peak, red ? SR(R_LEVEL_CLIP) : SR(R_ROUTE));
     return 1;
 }
 
@@ -1843,16 +1966,16 @@ static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, con
                                              * 2026-11-11: e.time, e.pitch said nothing) */
         nm = sc_knob_word(nm, v->pick != 0, (narrow ? 6 : 7) - m);
         snprintf(s, sizeof s, "%s%.*s", m ? "~" : "", (narrow ? 6 : 7) - m, nm);
-        sc_small(mid - sc_small_width(s) / 2, SC_KNOB_Y + 1, s, m ? S_AMBER : S_MUTED, S_CELL);
+        sc_small(mid - sc_small_width(s) / 2, SC_KNOB_Y + 1, s, m ? SR(R_EDIT) : S_MUTED, S_CELL);
         if (sc_laned(v, i))
-            fb_rect(x + 1, SC_KNOB_Y + 2, 3, 3, S_RED);
+            fb_rect(x + 1, SC_KNOB_Y + 2, 3, 3, SR(R_RECORD));
         return;
     }
     if (half != 3) {                        /* (2: the ring alone, 3: the value alone, 1: both) */
         sc_value_span(p, sc_norm(p, v->values[i]), &a, &b);
         if (a > 0)
             SC_ARC(mid, cy, r, 0, a, S_LINE);
-        SC_ARC(mid, cy, r, a, b, v->idle ? S_DIM : S_AMBER);
+        SC_ARC(mid, cy, r, a, b, v->idle ? S_DIM : SR(R_EDIT));
         if (b < 1)
             SC_ARC(mid, cy, r, b, 1, S_LINE);
         if (k >= 0)
@@ -1896,9 +2019,9 @@ static int sc_knob_ring(const struct shuttle_view *v, unsigned i, int x, int cw,
     if (b0 > b)
         SC_ARC(mid, cy, r, b > a0 ? b : a0, b0, S_LINE);
     if (a < a0)
-        SC_ARC(mid, cy, r, a, b < a0 ? b : a0, v->idle ? S_DIM : S_AMBER);
+        SC_ARC(mid, cy, r, a, b < a0 ? b : a0, v->idle ? S_DIM : SR(R_EDIT));
     if (b > b0)
-        SC_ARC(mid, cy, r, a > b0 ? a : b0, b, v->idle ? S_DIM : S_AMBER);
+        SC_ARC(mid, cy, r, a > b0 ? a : b0, b, v->idle ? S_DIM : SR(R_EDIT));
     sc_drawn[k].a = a, sc_drawn[k].b = b;
     return 1;
 }
@@ -1993,7 +2116,7 @@ static int sc_cell(const struct shuttle_view *v, unsigned k)
             else {                          /* TYPE: a cell like the others, off the edge */
                 int tx = x - step;
                 fb_rect(0, SC_KNOB_Y, tx + cw, SC_KNOB_H, S_CELL);
-                fb_arc(tx + cw / 2, SC_KNOB_CY, SC_KNOB_R, SC_KNOB_R - 4, -2.3561945f, 4.712389f, v->pending ? S_CYAN : S_LINE);
+                fb_arc(tx + cw / 2, SC_KNOB_CY, SC_KNOB_R, SC_KNOB_R - 4, -2.3561945f, 4.712389f, v->pending ? SR(R_CHOOSE) : S_LINE);
                 /* the stub's few pixels: TYPE in two lines inside its ring, as the others hold their value */
                 sc_small(3, SC_KNOB_VY - 4, "TY", v->pending ? S_TEXT : S_MUTED, S_CELL);
                 sc_small(3, SC_KNOB_VY + 6, "PE", v->pending ? S_TEXT : S_MUTED, S_CELL);
@@ -2057,16 +2180,16 @@ static int sc_grid(const struct shuttle_view *v)
             if (!in)
                 continue;
             snprintf(s, sizeof s, "%s", kind == 1 ? "." : v->seq_label ? v->seq_label(8 + i, v->seq[i]) : "?");
-            fb_text_centre(x + 28, y + 6, s, kind == 1 ? S_DIM : b & 512 ? S_AMBER : S_TEXT, FB_CLEAR, 1);
+            fb_text_centre(x + 28, y + 6, s, kind == 1 ? S_DIM : b & 512 ? SR(R_ACCENT) : S_TEXT, FB_CLEAR, 1);
             if ((int)i == v->seq_pos && v->seq_beat >= 0 && v->seq_beats > 1) {
                 /* a long step's beats along its foot, those played lit: where in it the song is */
                 int b2, w = 52 / v->seq_beats;
                 for (b2 = 0; b2 < v->seq_beats; b2++)
                     fb_rect(x + 2 + (52 - w * v->seq_beats) / 2 + w * b2, y + 18, w > 2 ? w - 1 : w, 2,
-                            b2 <= v->seq_beat ? S_CYAN : S_DIM);
+                            b2 <= v->seq_beat ? SR(R_BEAT) : S_DIM);
             }
             if (v->seq_edit && i == v->seq_cur)
-                fb_frame(x, y, 56, 21, S_CYAN);
+                fb_frame(x, y, 56, 21, SR(R_CURSOR));
         }
         return 1;
     }
@@ -2162,7 +2285,7 @@ static int sc_pick(const struct shuttle_view *v)
                 continue;
             val = v->values[i];
             if (cols > 1 && ch == v->pick_c)   /* the cell chosen: an amber edge round it */
-                fb_rect(x - 1, y - 2, cw - 1, rh - 1, S_AMBER), fb_rect(x, y - 1, cw - 3, rh - 3, S_LINE);
+                fb_rect(x - 1, y - 2, cw - 1, rh - 1, SR(R_EDIT)), fb_rect(x, y - 1, cw - 3, rh - 3, S_LINE);
             else if (cols > 1)
                 fb_rect(x, y - 1, cw - 3, rh - 3, S_CELL);
             sc_value_text(s, sizeof s, v, i, 1);
@@ -2170,7 +2293,7 @@ static int sc_pick(const struct shuttle_view *v)
                 strcpy(s, ".");             /* nothing there: the amounts that are stand out */
             fb_text_centre(x + (cw - 3) / 2, y + 3, s,
                            cols == 1 ? (lit_row ? S_TEXT : S_MUTED) : ch == v->pick_c ? S_TEXT
-                           : val > 0.5f ? S_AMBER : val < -0.5f ? S_CYAN : S_DIM, FB_CLEAR, 1);
+                           : val > 0.5f ? SR(R_POS) : val < -0.5f ? SR(R_NEG) : S_DIM, FB_CLEAR, 1);
         }
         return 1;
     }
@@ -2227,7 +2350,7 @@ static int sc_mgrid(const struct shuttle_view *v)
             else
                 snprintf(s, sizeof s, "%d", (int)(val + (val < 0 ? -0.5f : 0.5f)));
             fb_text_centre(x + (cw - 3) / 2, y + 3, s,
-                           val > 0.5f ? S_AMBER : val < -0.5f ? S_CYAN : S_DIM, FB_CLEAR, 1);
+                           val > 0.5f ? SR(R_POS) : val < -0.5f ? SR(R_NEG) : S_DIM, FB_CLEAR, 1);
         }
         return 1;
     }
@@ -2250,7 +2373,7 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
     /* the tag set as the black keys that pick the track lie: a pair, then three (the user,
      * 2026-11-20); only the tag moves, the column stays under its button and knob */
     static const int8_t key_ofs[5] = { 8, -8, 8, 0, -8 };
-    fb_text_centre(mid - 1 + key_ofs[t], SC_BODY_Y, s, c->group ? S_CYAN : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+    fb_text_centre(mid - 1 + key_ofs[t], SC_BODY_Y, s, c->group ? SR(R_GROUP) : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     snprintf(s, sizeof s, "%.6s", c->name);   /* (eight pixels a letter, the column is 48) */
     fb_text_centre(mid - 1, 75 - 12, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
     if (c->focus)
@@ -2259,25 +2382,25 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
         return;
     if (c->midi) {                          /* no voice: where its notes go instead */
         snprintf(s, sizeof s, c->out_ch ? "ch %u" : "no out", c->out_ch);
-        fb_text_centre(mid - 1, 90 - 12, s, c->out_ch ? S_CYAN : S_DIM, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 90 - 12, s, c->out_ch ? SR(R_ROUTE) : S_DIM, FB_CLEAR, 1);
     } else {
         snprintf(s, sizeof s, "%u/%u", c->voices, c->limit);
-        fb_text_centre(mid - 1, 90 - 12, s, c->voices ? S_GREEN : S_MUTED, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 90 - 12, s, c->voices ? SR(R_STATE) : S_MUTED, FB_CLEAR, 1);
     }
     /* (no level here: the strip above is its live level, the knobs its setting) */
     sc_state_text(s, sizeof s, "St", c);
     fb_text_centre(mid - 1, 105 - 12, s, S_TEXT, FB_CLEAR, 1);
     fb_text_centre(mid - 1, 120 - 12, c->muted ? (c->mute_dev ? "MUTE+" : "MUTE") : (c->mute_dev ? "on+" : "on"),
-                   c->muted ? S_RED : S_GREEN, FB_CLEAR, 1);
+                   c->muted ? SR(R_MUTE) : SR(R_STATE), FB_CLEAR, 1);
     if (c->due) {
-        fb_text_centre(mid - 1, 135 - 12, c->due, S_AMBER, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 135 - 12, c->due, SR(R_DUE), FB_CLEAR, 1);
         if (c->wait) {
             snprintf(s, sizeof s, "%u", c->wait);
-            fb_text_centre(mid - 1, 149 - 12, s, S_AMBER, FB_CLEAR, 1);
+            fb_text_centre(mid - 1, 149 - 12, s, SR(R_DUE), FB_CLEAR, 1);
         }
     } else if (c->held) {                /* held by the latch, muted or not: how many shows a loss */
         snprintf(s, sizeof s, "LAT%u", c->held);
-        fb_text_centre(mid - 1, 135 - 12, s, S_CYAN, FB_CLEAR, 1);
+        fb_text_centre(mid - 1, 135 - 12, s, SR(R_LATCH), FB_CLEAR, 1);
     }
     snprintf(s, sizeof s, "%u.%u%%", c->cost / 10, c->cost % 10);
     fb_text_centre(mid - 1, 186 - 12, s, S_MUTED, FB_CLEAR, 1);   /* (inside the focus frame, 46..189) */
@@ -2421,7 +2544,7 @@ static int sc_pagerow(const struct shuttle_view *v)
         }
     if (v->status && !v->pending && !v->tscope) {
         snprintf(s, sizeof s, "%.8s", v->status);
-        sc_small(W - 2 - sc_small_width(s), SC_PAGE_Y, s, S_CYAN, S_BG);
+        sc_small(W - 2 - sc_small_width(s), SC_PAGE_Y, s, SR(R_INFO), S_BG);
     }
     return 1;
 }
