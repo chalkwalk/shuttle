@@ -67,10 +67,15 @@ Stages 1-5 done and accepted by the owner's blind rounds (stage 5: 11/11). **Ins
   LANES, ENV, WAVE, METER, TEXT) and seq2's roll on its own canvas; no picture chosen by a module's
   name; the side strips (master level left, CPU right). The canvas budget measured on the unit:
   seq2's roll 0.16 ms a band, SC_CANVAS_PX kept.
-- Stage 6 (the host's menus made uniform): **audited, not started.** The owner answers Q1-Q5 in
-  docs/design/2026-12-02-screen-v2-menus-audit.md (blindweb browse sets `shuttle-screen-v2-menus`
-  and `shuttle-screen-v2-stage6-docs`); then docs/design/2026-12-02-screen-v2-stage6-plan.md,
-  adjusted to the answers, once approved. Stage 7 (the documents) after it.
+- **SELECT (D34, done 2026-12-02, installed: SHUTTLE.APP from 16d0f3e):** the first encoder is SELECT;
+  it pages a stage with a module (both ways, stopping at the ends), opens the list on an empty one;
+  a held stage + SELECT chooses its module and letting go loads it (NO first: nothing; OK: load and
+  go on; BACK undoes). docs/design/2026-12-02-select-design.md and -select-plan.md; checked by hand
+  on the unit. The loaded stage's hint (`hold VOICE + SELECT: another module`) waits for stage 6.4.
+- Stage 6 (the host's menus made uniform): **audited, answered (Q1-Q5 in
+  docs/design/2026-12-02-screen-v2-menus-audit.md), plan adjusted, not started**:
+  docs/design/2026-12-02-screen-v2-stage6-plan.md (its "TYPE" is SELECT now). Stage 7 (the
+  documents) after it.
 - Captures: `tools/lab_screen.py` (the stage states, `--host` on the computer) and
   `tools/lab_menus.py` (each kind of menu), into /home/programming/shuttle-blind/.
 
