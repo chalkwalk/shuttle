@@ -302,6 +302,11 @@ static const char *pick_row(const struct shuttle_view *v, unsigned i, const char
         *d = files[f].desc ? files[f].desc->licence : 0;
     return files[f].title;
 }
+static int pick_muted(const struct shuttle_view *v, unsigned i)  /* a shelved one (the one loaded) */
+{
+    (void)v;
+    return pick_cand[i] >= 0 && files[pick_cand[i]].shelf;
+}
 static void picker_list(struct shuttle_view *v)
 {
     int st = stage_slot(ui.focus), i;
@@ -310,12 +315,13 @@ static void picker_list(struct shuttle_view *v)
         return;
     pick_cand[n++] = -1;
     for (i = 0; i < (int)nfiles; i++)
-        if (file_fits(st, i)) {
+        if (file_offered(st, i)) {
             if (i == pending)
                 lit = n;
             pick_cand[n++] = i;
         }
     v->lst.row = pick_row, v->lst.n = n, v->lst.lit = lit, v->lst.rows = 5, v->lst.nums = 0;
+    v->lst.gap = SC_PICK_LINES, v->lst.muted = pick_muted;   /* (its description under the lit one) */
 }
 
 static void songs_view(struct shuttle_view *v)

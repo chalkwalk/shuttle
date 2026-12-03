@@ -513,10 +513,10 @@ static void src_say(void)
 }
 
 /* TYPE: the next line or the one before; a choice turned and not set is let go */
-static void src_scroll(int d)
+static void src_scroll(int d, unsigned step)  /* SELECT: round the lines (list_step) */
 {
-    int p = (int)src_row + (d > 0 ? 1 : d < 0 ? -1 : 0);
-    src_row = (unsigned)(p < 0 ? 0 : p >= R_N ? R_N - 1 : p);
+    static int8_t held;
+    src_row = list_step(src_row, R_N, d, step, &held);
     src_cand = -1;
     prv_stop();
     src_say();

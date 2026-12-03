@@ -87,9 +87,9 @@ static void scan_dir(const char *dir)
     f_closedir(&d);
 }
 
-/* The curated set comes first (docs/CURATION.md): a module the user put on the shelf still loads
- * (an old song, or chosen on purpose) but TYPE reaches it only past the others, dimmed. In 
- * Shuttle, not in the module: the set is this instrument's opinion, not the module's. */
+/* The curated set (docs/CURATION.md): a module on the shelf still loads from a song that names it,
+ * but the picker leaves it out (the owner, 2026-12-03; file_offered). In Shuttle, not in the
+ * module: the set is this instrument's opinion, not the module's. */
 static const char *const shelved[] = { "polysaw", "fm2", "macro", "tremolo",
     "wind", "rain", "surf", "fire",       /* (2026-11-11: weather has all four, each its own level) */
     "modal",                              /* (2026-11-20, the user: lost every blind pair to what are now

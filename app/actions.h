@@ -170,8 +170,8 @@ static int grid_overshot(const struct ui_action *a)
 static const uint8_t set_page_list[5][8] = { { 0, 1 }, { 0 }, { 0 }, { 2, 3 }, { 4 } };
 static const uint8_t set_page_n[5] = { 2, 0, 0, 2, 1 };
 
-/* TYPE on a list page (PLAN 4.3): the next line or the one before, stopping at the ends; the
- * status says the line in full */
+/* SELECT on a list page (PLAN 4.3): the next line or the one before, round the ends (the owner,
+ * 2026-12-03); the status says the line in full */
 static void line_say(unsigned k)            /* the line k below the cursor, in full */
 {
     unsigned n, *pos, i;
@@ -188,13 +188,12 @@ static void line_say(unsigned k)            /* the line k below the cursor, in f
     else
         snprintf(status, sizeof status, "%u/%u %s: %g", i + 1, n, mix_params[l[i]].name, mix[l[i]]);
 }
-static void list_scroll(int d)
+static void list_scroll(int d, unsigned step)   /* SELECT: round the list's lines (list_step) */
 {
+    static int8_t held;
     unsigned n, *pos;
-    int p;
     list_lines(&n, &pos);
-    p = (int)*pos + (d > 0 ? 1 : d < 0 ? -1 : 0);
-    *pos = (unsigned)(p < 0 ? 0 : p >= (int)n ? (int)n - 1 : p);
+    *pos = list_step(*pos, n, d, step, &held);
     line_say(0);
 }
 /* After encoder k + 1 on a list page: the status says its line's new value, while it is still the
@@ -953,7 +952,7 @@ static void act(const struct ui_action *a)
             if (a->stage != set_stage)
                 set_stage_go(a->stage);
             if (a->stage == 1 || a->stage == 2)     /* a send: its module */
-                hold_pick = (int)a->stage, browse(a->delta), hold_prompt();
+                hold_pick = (int)a->stage, browse_step(a->delta, a->step), hold_prompt();
             else                                    /* SONG, INSERT, MIX: no module, its pages */
                 set_page_step(set_stage, a->delta, 0);
             break;
@@ -962,7 +961,7 @@ static void act(const struct ui_action *a)
             if (ui.focus != a->stage)       /* the stage held is the one chosen for (and shown) */
                 ui.focus = a->stage, pending = -2;
             hold_pick = (int)a->stage;
-            browse(a->delta), hold_prompt();
+            browse_step(a->delta, a->step), hold_prompt();
             break;
         }
         last = stage_last_page(a->stage);   /* MIX: no module; its pages, as D25 had (the peek) */
@@ -1026,11 +1025,11 @@ static void act(const struct ui_action *a)
             break;
         }
         if (src_page()) {                   /* a sample module's SOURCE page: TYPE moves in it */
-            src_scroll(a->delta);
+            src_scroll(a->delta, a->step);
             break;
         }
         if (list_page()) {                  /* a MIX's list: TYPE moves in it */
-            list_scroll(a->delta);
+            list_scroll(a->delta, a->step);
             break;
         }
         if (set_focus) {
@@ -1039,7 +1038,7 @@ static void act(const struct ui_action *a)
             else if ((set_stage == 1 || set_stage == 2) && stage_paged(ST_SEND))
                 set_page_step(set_stage, a->delta, 0);  /* a send with its module: its pages */
             else if (set_stage == 1 || set_stage == 2)
-                browse(a->delta);
+                browse_step(a->delta, a->step);
             else if (master_page() && master_cells_now()[0] >= 0)
                 master_turn(0, a->delta, a->step);  /* INSERT: the EQ's low */
             break;
@@ -1048,7 +1047,7 @@ static void act(const struct ui_action *a)
             page_stage(ui.focus, a->delta);
             break;
         }
-        browse(a->delta);       /* an empty stage: its modules, OK loads */
+        browse_step(a->delta, a->step);     /* an empty stage: its modules, OK loads */
         break;
     case UI_LEVEL:                          /* SET: track k's level, encoder n under button n */
         if (view_bg && deck_bg_song()) {    /* the background view: 1-3 the cut's setup */

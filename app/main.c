@@ -3979,6 +3979,35 @@ static int file_fits(int st, int i)
                                               : !(files[i].flags & MOD_F_MFX_ONLY));
 }
 
+/* File i is offered for slot st: it fits, and is not on the shelf unless it is the one loaded
+ * (the owner, 2026-12-03: the shelf left out of the list; a song still loads one by name) */
+static int file_offered(int st, int i)
+{
+    return file_fits(st, i) && (!files[i].shelf || i == slots[st].file);
+}
+
+/* A list's SELECT (the owner, 2026-12-03: every list round its ends, to try, and accelerated):
+ * turned slowly, a row a detent; fast, LIST_FAST rows, and row 0 a stop that the rest of the
+ * flick stays on, as the song list's "a new song" (2026-11-23). Row p of n after a detent d. */
+#define LIST_FAST       5
+static unsigned list_step(unsigned p, unsigned n, int d, unsigned step, int8_t *held)
+{
+    int dir = d > 0 ? 1 : -1;
+    unsigned k;
+    if (step < UI_FAST || dir != *held)
+        *held = 0;
+    if (*held || !n || !d)
+        return p < n ? p : 0;
+    for (k = step >= UI_FAST ? LIST_FAST : 1; k--;) {
+        p = (p + n + (unsigned)dir) % n;
+        if (!p && step >= UI_FAST) {
+            *held = (int8_t)dir;
+            break;
+        }
+    }
+    return p;
+}
+
 static void browse(int dir)
 {
     int st = stage_slot(ui.focus);
@@ -3992,16 +4021,42 @@ static void browse(int dir)
             i = nfiles - 1;
         if (i >= (int)nfiles)
             i = -1;
-        if (i == -1 || file_fits(st, i))
+        if (i == -1 || file_offered(st, i))
             break;
     }
     pending = i == slots[st].file ? -2 : i;
-    /* TYPE, then OK loads (PLAN 2.6: one behaviour; auto load as a setting went in phase 5) */
+    /* SELECT, then OK loads (PLAN 2.6: one behaviour; auto load as a setting went in phase 5) */
     snprintf(status, sizeof status, pending >= 0 && files[pending].shelf ? "on the shelf: OK loads it"
              : pending > -2 ? "OK loads it, NO cancels" : "");
 }
 
 #define COST_BUDGET     750                 /* green below 75 % of a block (tenths) */
+/* SELECT through the modules (list_step's rule): fast, LIST_FAST a detent and "-" (the empty
+ * stage) a stop */
+static void browse_step(int d, unsigned step)
+{
+    static int8_t held;
+    int st = stage_slot(ui.focus), dir = d > 0 ? 1 : -1;
+    unsigned k;
+    if (st < 0)
+        return;
+    if (step < UI_FAST || dir != held)
+        held = 0;
+    if (held)
+        return;
+    if (step < UI_FAST) {
+        browse(d);
+        return;
+    }
+    for (k = 0; k < LIST_FAST; k++) {
+        browse(dir);
+        if ((pending > -2 ? pending : slots[st].file) == -1) {
+            held = (int8_t)dir;
+            return;
+        }
+    }
+}
+
 static unsigned cost_engine(const struct mod_desc *d, unsigned n);
 static unsigned cost_slot(const struct slot *s, unsigned n);
 static unsigned cost_fx(const struct mod_desc *d);

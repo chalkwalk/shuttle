@@ -249,6 +249,9 @@ struct sc_list {
     const char *hint;                       /* the hint line's (stage 6.4) */
     unsigned th_n, th_first;                /* the rows a window the view chose of a longer list (the
                                              * songs'): its length and the window's place, for the thumb */
+    uint8_t gap;                            /* the picker's: the lit row in the middle and this many rows'
+                                             * room under it (the description), round the list's ends */
+    int (*muted)(const struct shuttle_view *, unsigned i);  /* row i in R_MUTED (a shelved module), or 0 */
 };
 struct shuttle_view {
     unsigned patch, patch_shown, bpm10, running, cpu, latch_on;
@@ -1022,8 +1025,9 @@ static const char *sc_wrap_line(int x, int y, int w, const char *t, uint16_t c)
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
 static void sc_list_redraw(void);
 static char sc_hint_sig[64];                /* the hint line's (sc_hint) */
-#define SC_PICK_Y       134                 /* the picker: what the lit module does, under its five rows */
-#define SC_PICK_LINES   5                   /* (to y 208, above the hint line) */
+#define SC_PICK_Y       99                  /* the picker: what the lit module does, right under it (the
+                                             * owner, 2026-12-03), its two neighbours each side round it */
+#define SC_PICK_LINES   5                   /* (to y 173, the rows after it at 174 and 189) */
 static int sc_body(const struct shuttle_view *v)
 {
     char s[40];
@@ -2576,11 +2580,25 @@ static void sc_list_reset(void)             /* another list: from its top */
     sc_list_redraw(), sc_lfirst = 0;
 }
 
+/* Which row the window's place r shows, -1 none. A list with a gap (the picker) keeps the lit row
+ * in the middle and goes round its ends, when it has rows enough not to show one twice. */
+static int sc_list_at(const struct sc_list *l, unsigned r)
+{
+    if (l->gap && l->rows + l->gap <= SC_LIST_MAX) {
+        int i = (int)l->lit + (int)r - (int)(l->rows / 2);
+        if (l->n >= l->rows)
+            return (i % (int)l->n + (int)l->n) % (int)l->n;
+        return i >= 0 && i < (int)l->n ? i : -1;
+    }
+    return sc_lfirst + r < l->n ? (int)(sc_lfirst + r) : -1;
+}
+
 static int sc_list(const struct shuttle_view *v)
 {
     const struct sc_list *l = &v->lst;
     unsigned rows = l->rows > SC_LIST_MAX ? SC_LIST_MAX : l->rows, r;
-    int y0 = SC_LIST_Y, h = (int)rows * SC_LIST_DY;
+    unsigned gap = l->gap && rows + l->gap <= SC_LIST_MAX ? l->gap : 0;
+    int y0 = SC_LIST_Y, h = (int)(rows + gap) * SC_LIST_DY;
     char sig[80];
     static const void *who;                 /* the list shown: another, from its top */
     static int who_view;
@@ -2588,26 +2606,28 @@ static int sc_list(const struct shuttle_view *v)
         return 0;
     if (who != (const void *)l->row || who_view != v->view)
         who = (const void *)l->row, who_view = v->view, sc_lfirst = 0;
-    sc_lfirst = sc_list_first(l->n, l->lit, rows, sc_lfirst);
+    sc_lfirst = gap ? (l->lit < rows / 2 ? 0 : l->lit - rows / 2)   /* (the thumb's, for a gap) */
+                    : sc_list_first(l->n, l->lit, rows, sc_lfirst);
     for (r = 0; r < rows; r++) {
-        unsigned i = sc_lfirst + r;
+        int at = sc_list_at(l, r);
+        unsigned i = at < 0 ? 0 : (unsigned)at;
         const char *name = "", *det = 0;
-        int lit = i == l->lit && i < l->n, num = l->nums && i >= l->lit && i < l->lit + 4 && i < l->n
-                  ? (int)(i - l->lit) + 1 : 0;
-        if (i < l->n)
+        int have = at >= 0, lit = have && i == l->lit, num = have && l->nums && i >= l->lit && i < l->lit + 4
+                   ? (int)(i - l->lit) + 1 : 0, mu = have && l->muted && l->muted(v, i);
+        if (have)
             name = l->row(v, i, &det);
-        snprintf(sig, sizeof sig, "%u|%d|%d|%.40s|%.20s", i < l->n, lit, num, name, det ? det : "");
+        snprintf(sig, sizeof sig, "%d|%d|%d|%d|%.40s|%.20s", have, lit, num, mu, name, det ? det : "");
         if (!strcmp(sc_lrow[r], sig))
             continue;
         if (!sc_more(SC_LIST_COST))
             return 0;
         snprintf(sc_lrow[r], sizeof sc_lrow[r], "%s", sig);
         {
-            int y = y0 + (int)r * SC_LIST_DY, dw = 0, room;
-            uint16_t c = lit || num ? S_TEXT : S_DIM;
+            int y = y0 + (int)(r + (gap && r > rows / 2 ? gap : 0)) * SC_LIST_DY, dw = 0, room;
+            uint16_t c = lit || num ? S_TEXT : mu ? S_MUTED : S_DIM;
             char nm[48];
             fb_rect(6, y, SC_LIST_R - 6, SC_LIST_DY, lit ? S_CELL : S_BG);
-            if (i >= l->n)
+            if (!have)
                 return 1;
             if (num) {
                 char e[2] = { (char)('0' + num), 0 };

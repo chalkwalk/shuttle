@@ -50,6 +50,10 @@ its own folder on the unit's disk, `SHUTTLE/`, and writes only in `SHUTTLE/DATA/
 - **Another module**: hold the stage and turn SELECT; let go and the lit module loads. NO while
   holding: nothing loads. OK while holding: it loads now and the list stays, to try the next one.
   BACK takes a load back.
+- **Lists** (the modules, the songs, MIX's list, a sampler's SOURCE page): SELECT goes round
+  their ends. Turned fast it moves five rows a detent, and the first row (`-` in the module list)
+  stops the rest of that flick. The module list shows what the lit one does right under it, and
+  leaves out the modules on the shelf (docs/CURATION.md).
 - **Another stage's knobs without leaving this one (the peek)**: hold its button and turn 1-4;
   letting go comes back.
 - **Bypass**: hold a stage button and press OK (its LED blinks; MIX bypassed mutes). Again: back.

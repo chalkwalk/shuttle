@@ -240,6 +240,7 @@ static const char *choose(int d)
     int s = stage_slot(ui.focus);
     uint8_t b = focus_btn();
     hr_down(b), hr_turn(ENC_TYPE, d), hr_press(B_OK), hr_up(b);
+    hr_run(40);                     /* (a hand's pace: turned fast, the lists move five a detent) */
     s = stage_slot(ui.focus);
     return slots[s].mem ? slots[s].desc->name : "-";
 }
@@ -657,7 +658,7 @@ static int load_named(const char *name)
     uint8_t b = focus_btn();
     hr_down(b);                     /* (SELECT, D34: the stage held chooses its module) */
     for (k = 0; k < 200; k++) {     /* (every module on the disk, both ways round) */
-        hr_turn(ENC_TYPE, 1);
+        hr_turn(ENC_TYPE, 1), hr_run(40);   /* (a hand's pace: fast, five a detent) */
         if (pending >= 0 && !strcmp(files[pending].title, name)) {
             hr_press(B_OK), hr_up(b), hr_run(5);
             return 1;
@@ -987,7 +988,9 @@ static void drone_cost(void)
     ui.focus = ST_SOURCE;
     hr_press(stage_btn[2]), hr_run(5);
     CHECK(ui.focus == ST_VOICE, "drone cost: the voice not focused (%u)", ui.focus);
-    CHECK(load_named("wind"), "drone cost: no wind to load");
+    slots[S_ENGINE].file = find_file("wind", MOD_ENGINE), slots[S_ENGINE].nvalues = 0;   /* (shelved: not */
+    CHECK(slots[S_ENGINE].file >= 0, "drone cost: no wind");          /* in the list, by name) */
+    swap_slot(S_ENGINE);
     hr_run(5);
     CHECK(strstr(status, "wind ") && strstr(status, "% with no notes") && !strstr(status, "/voice"),
           "drone cost: %s", status);
@@ -1903,7 +1906,7 @@ static void src_go(unsigned row)            /* TYPE to a line of the SOURCE page
 {
     unsigned k;
     for (k = 0; k < 40 && src_row != row; k++)
-        hr_turn(ENC_TYPE, src_row < row ? 1 : -1);
+        hr_turn(ENC_TYPE, src_row < row ? 1 : -1), hr_run(40);  /* (slowly: fast, five a detent) */
 }
 
 /* The SOURCE page (Task 6): a WAV from SAMPLES/ into src 1 by the panel; a chop of it by keys,
@@ -5376,8 +5379,8 @@ int main(int argc, char **argv)
         CHECK(slots[S_ENGINE].mem && held_sounding() == (one_voice(&slots[S_ENGINE]) ? 1u : 3u) && hr_rms > 0.005f,
               "VOICE swap to %s: %u sounding, rms %.4f (%s)", name, held_sounding(), hr_rms, status);
     }
-    while (strcmp(slots[S_ENGINE].desc->name, "polysaw"))
-        choose(1);
+    slots[S_ENGINE].file = find_file("polysaw", MOD_ENGINE), slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);  /* (shelved: not
+                                             * in the list, 2026-12-03; loaded by name, as a song does) */
     hr_run(300);
     CHECK(held_sounding() == 3, "back to polysaw: %u sounding", held_sounding());
 
@@ -5530,7 +5533,7 @@ int main(int argc, char **argv)
         int first = -3;
         stage(0);
         for (n = 0; n < 24; n++) {
-            hr_turn(ENC_TYPE, 1);
+            hr_turn(ENC_TYPE, 1), hr_run(40);   /* (slowly: fast, five a detent) */
             if (pending == first)
                 break;
             if (first == -3)
@@ -5541,9 +5544,10 @@ int main(int argc, char **argv)
         CHECK(strstr(seen, "euclid") && strstr(seen, "melody") && strstr(seen, "seq") && strstr(seen, "arp")
               && !strstr(seen, "scale") && !strstr(seen, "metric") && !strstr(seen, "chord"), "SOURCE list: %s", seen);
     }
-    {                                       /* VOICE: the curated set first, the shelf after it, dim */
+    {                                       /* VOICE: the curated set only (the owner, 2026-12-03: the
+                                             * shelf left out of the list; a song still loads one) */
         char seen[300] = "";
-        int first = -3, shelf_at = -1, curated_after = 0;
+        int first = -3;
         unsigned was = ui.focus;
         ui.focus = ST_VOICE;                /* browse() itself: the panel's history untouched */
         for (n = 0; n < 30; n++) {
@@ -5552,20 +5556,11 @@ int main(int argc, char **argv)
                 break;
             if (first == -3)
                 first = pending;
-            if (pending < 0)                /* "-", the list's top: from here, the curated, then the shelf */
-                shelf_at = -1, curated_after = 0;
-            if (pending >= 0 && files[pending].shelf) {
-                CHECK(strstr(status, "on the shelf"), "shelf %s: status '%s'", files[pending].title, status);
-                if (shelf_at < 0)
-                    shelf_at = n;
-            } else if (pending >= 0 && shelf_at >= 0)
-                curated_after++;
             snprintf(seen + strlen(seen), sizeof seen - strlen(seen), "%s%s ", pending >= 0 ? files[pending].title : "-",
                      pending >= 0 && files[pending].shelf ? "(s)" : "");
         }
         pending = -2, status[0] = 0, ui.focus = was;
-        CHECK((strstr(seen, "polysaw(s)") || (slots[S_ENGINE].desc && !strcmp(slots[S_ENGINE].desc->name, "polysaw")))
-              && strstr(seen, "fm2(s)") && strstr(seen, "fm ") && !curated_after,
+        CHECK(!strstr(seen, "(s)") && strstr(seen, "fm ") && strstr(seen, "wavetable") && strstr(seen, "- "),
               "VOICE list: %s", seen);
     }
     hr_down(BTN_OSCILLATOR), hr_down(BTN_ENVELOPE), hr_up(BTN_ENVELOPE), hr_up(BTN_OSCILLATOR);
@@ -5578,7 +5573,7 @@ int main(int argc, char **argv)
         char seen[200] = "";
         int first = -3;
         for (n = 0; n < 12; n++) {
-            hr_turn(ENC_TYPE, 1);
+            hr_turn(ENC_TYPE, 1), hr_run(40);  /* (slowly: fast, five a detent) */
             if (pending == first)
                 break;
             if (first == -3)
@@ -5592,7 +5587,7 @@ int main(int argc, char **argv)
 
     }
     while (pending < 0 || strcmp(files[pending].title, "chord"))
-        hr_turn(ENC_TYPE, 1);
+        hr_turn(ENC_TYPE, 1), hr_run(40);  /* (slowly: fast, five a detent) */
     hr_run(30);                             /* the screen (and its text) a region a block */
     CHECK(files[pending].info && strstr(con_want[2], "chord"), "pending chord: info %p, lab '%s'",
           (void *)files[pending].info, con_want[6]);
@@ -5755,10 +5750,12 @@ int main(int argc, char **argv)
          * loaded one loads nothing; OK while held loads and the list stays; another stage held:
          * the focus goes there; MIX held pages, its OK a bypass */
         struct slot *e = &slots[S_ENGINE];
-        int was = e->file, next;
+        int orig = e->file, was, next;
         unsigned pg = e->param_page, byp;
         stage(1);
-        e->param_page = 0;
+        e->file = find_file("fm", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(5);  /* (in the list's middle:
+                                             * polysaw, shelved, sits at its end, round to "-") */
+        was = e->file, e->param_page = 0;
         hr_turn(ENC_TYPE, 1);
         CHECK(e->param_page == 1 && pending == -2 && e->file == was, "SELECT on VOICE: page %u, pending %d",
               e->param_page, pending);
@@ -5777,7 +5774,8 @@ int main(int argc, char **argv)
             const char *d = 0, *nm = "";
             memset(&rv, 0, sizeof rv), rv.pending = files[next].title, picker_list(&rv);
             for (k = 0; k < nfiles; k++)
-                fits += files[k].kind == slot_kind[S_ENGINE] && !(files[k].flags & MOD_F_MFX_ONLY);
+                fits += files[k].kind == slot_kind[S_ENGINE] && !(files[k].flags & MOD_F_MFX_ONLY)
+                        && (!files[k].shelf || (int)k == e->file);
             if (rv.lst.row)
                 nm = rv.lst.row(&rv, rv.lst.lit, &d);
             CHECK(rv.lst.rows == 5 && rv.lst.n == fits + 1 && !strcmp(nm, files[next].title)
@@ -5789,6 +5787,18 @@ int main(int argc, char **argv)
                 nm = rv.lst.row(&rv, k, &d);
             CHECK(!strcmp(nm, "aux") && d && !strcmp(d, "MIT"), "picker: a built-in's licence too ('%s' '%s')",
                   nm, d ? d : "");
+            CHECK(rv.lst.gap == 5, "picker: the description's room under the lit one (%u)", rv.lst.gap);
+            {                               /* the shelf left out (the owner, 2026-12-03); the one loaded
+                                             * (polysaw, shelved) kept, muted */
+                unsigned sh = 0, mu = 0, at = 0;
+                for (k = 1; k < rv.lst.n; k++) {
+                    int f = pick_cand[k];
+                    sh += files[f].shelf && f != e->file;
+                    if (rv.lst.muted && rv.lst.muted(&rv, k))
+                        mu++, at = k;
+                }
+                CHECK(sh == 0 && mu == 0, "picker: %u shelved listed, %u muted (row %u)", sh, mu, at);
+            }
         }
         hr_up(stage_btn[ST_VOICE]), hr_run(5);
         CHECK(e->file == next && pending == -2, "letting go: %d loaded, %d wanted", e->file, next);
@@ -5807,11 +5817,9 @@ int main(int argc, char **argv)
         next = pending;
         hr_up(stage_btn[ST_VOICE]), hr_run(5);
         CHECK(e->file == next, "the next one on letting go: %d", e->file);
-        hr_down(stage_btn[ST_VOICE]);
-        while (e->file != was && pending != was)
-            hr_turn(ENC_TYPE, -1);
-        hr_up(stage_btn[ST_VOICE]), hr_run(5);
-        CHECK(e->file == was, "polysaw back: %d", e->file);
+        e->file = orig, e->nvalues = 0, swap_slot(S_ENGINE), hr_run(5);    /* (shelved: loaded by name, not
+                                             * in the list; its own values, as a load from the list) */
+        CHECK(e->file == orig, "polysaw back: %d", e->file);
         hr_down(stage_btn[ST_SOURCE]), hr_turn(ENC_TYPE, 1);
         next = pending;
         CHECK(ui.focus == ST_SOURCE, "SOURCE held + SELECT: focus %u", ui.focus);
@@ -5826,6 +5834,39 @@ int main(int argc, char **argv)
         hr_down(stage_btn[S_MIX]), hr_press(B_OK), hr_up(stage_btn[S_MIX]), hr_run(5);
         CHECK(ui.bypass == byp, "MIX's bypass not back");
         mix_page = 0, stage(1), e->param_page = pg;
+    }
+    {   /* the picker fast (the owner, 2026-12-03: cyclic lists with acceleration, to try): slowly one
+         * module a detent, fast five; "-" (the empty stage) a stop the rest of the flick stays on */
+        struct shuttle_view rv;
+        struct slot *e = &slots[S_ENGINE];
+        int was = e->file;
+        unsigned k, n, at0, at1;
+        stage(1), e->file = find_file("acid", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(300);
+        hr_down(stage_btn[ST_VOICE]);
+        for (k = 0; k < 5; k++)
+            hr_turn(ENC_TYPE, 1);
+        memset(&rv, 0, sizeof rv), rv.pending = "x", picker_list(&rv), n = rv.lst.n, at0 = rv.lst.lit;
+        hr_turn(ENC_TYPE, 1);               /* the sixth in 0.2 s: fast */
+        memset(&rv, 0, sizeof rv), rv.pending = "x", picker_list(&rv), at1 = rv.lst.lit;
+        CHECK(e->file >= 0 && n > 12 && pending >= 0 && at1 == at0 + 5, "picker fast: row %u to %u of %u", at0, at1, n);
+        for (k = 0; k < 40; k++)
+            hr_turn(ENC_TYPE, 1);
+        CHECK(pending == -1, "picker fast: past '-' (%d)", pending);
+        hr_run(300), hr_turn(ENC_TYPE, 1), hr_run(40);
+        memset(&rv, 0, sizeof rv), rv.pending = "x", picker_list(&rv);
+        CHECK((pending > -2 ? pending : e->file) == pick_cand[1], "picker: slowly on from '-': %d, not row 1 (%d)",
+              pending, pick_cand[1]);   /* (acid: row 1 and the one loaded, so nothing pending) */
+        hr_press(B_NO), hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        e->file = find_file("polysaw", MOD_ENGINE), e->nvalues = 0, swap_slot(S_ENGINE), hr_run(300);  /* shelved */
+        hr_down(stage_btn[ST_VOICE]), hr_turn(ENC_TYPE, -1), hr_run(40);
+        memset(&rv, 0, sizeof rv), rv.pending = "x", picker_list(&rv);
+        for (k = 1, n = 0, at0 = 0; k < rv.lst.n; k++)
+            if (rv.lst.muted(&rv, k))
+                n++, at0 = k;
+        CHECK(e->file >= 0 && files[e->file].shelf && n == 1 && pick_cand[at0] == e->file,
+              "picker: the loaded polysaw (shelved) listed, muted: %u muted", n);
+        hr_press(B_NO), hr_up(stage_btn[ST_VOICE]), hr_run(5);
+        e->file = was, e->nvalues = 0, swap_slot(S_ENGINE), hr_run(5);
     }
     {   /* SELECT on MIDI FX (D34): with an effect it pages, onto the empty page (the add) and back out;
          * held there, it adds one. The set's SEND A: loaded, SELECT pages; held, it chooses */
@@ -6250,7 +6291,7 @@ int main(int argc, char **argv)
             lo = msrc[0].sent < lo ? msrc[0].sent : lo, hi = msrc[0].sent > hi ? msrc[0].sent : hi;
         }
         CHECK(slots[S_ENGINE].value[ci] == base && lo < base * 0.5f && hi > base * 1.5f,
-              "LFO 1 on cutoff %g: %g..%g", base, lo, hi);
+              "LFO 1 on %s cutoff %g: %g..%g", slots[S_ENGINE].desc->name, base, lo, hi);
         hr_key_down(0);
         hr_run(100);
         CHECK(hr_rms > 0.01f, "LFO: silent");
@@ -8829,7 +8870,7 @@ int main(int argc, char **argv)
         CHECK(strstr(con_want[7 + c], "50") && strchr(con_want[7 + c], '%'), "duck 50, its unit: %s", con_want[7 + c]);
         {   /* the list's status line follows encoder 1: "duck: off" stayed after a turn up */
             unsigned f = ui.focus;
-            ui.focus = S_MIX, mix[X_DUCK] = 0, list_scroll(0);
+            ui.focus = S_MIX, mix[X_DUCK] = 0, list_scroll(0, UI_SLOW);
             CHECK(strstr(status, "duck: off"), "the line said: %s", status);
             hr_turn(ENC_1, 8), hr_run(5);
             CHECK(mix[X_DUCK] > 0.5f && strstr(status, "duck: ") && !strstr(status, "off"), "the line after a turn (%g): %s", mix[X_DUCK], status);
@@ -8846,6 +8887,25 @@ int main(int argc, char **argv)
             CHECK(mix[X_VOICE] != v0, "list: encoder 2 on the next line (%g, was %g): %s", mix[X_VOICE], v0, status);
             mix[X_VOICE] = v0, ui.focus = f, status[0] = 0;
         }
+        {   /* the list goes round its ends (the owner, 2026-12-03: cyclic lists, to try); turned fast,
+             * five lines a detent, and its first line a stop the rest of the flick stays on */
+            unsigned f = ui.focus, n, *pos, k;
+            hr_run(300), set_paged_show(0), mix_page = 1, ui.focus = S_MIX, list_lines(&n, &pos);
+            *pos = n - 1, hr_turn(ENC_TYPE, 1), hr_run(40);
+            CHECK(*pos == 0, "list: round its end: line %u of %u", *pos, n);
+            hr_turn(ENC_TYPE, -1), hr_run(300);
+            CHECK(*pos == n - 1, "list: round its start: line %u of %u", *pos, n);
+            *pos = 1;
+            for (k = 0; k < 6; k++)         /* five detents one line each, the sixth fast */
+                hr_turn(ENC_TYPE, 1);
+            CHECK(n > 12 && *pos == 11, "list fast: line %u of %u, not 11", *pos, n);
+            for (k = 0; k < 10; k++)
+                hr_turn(ENC_TYPE, 1);
+            CHECK(*pos == 0, "list fast: past its first line (%u)", *pos);
+            hr_run(300), hr_turn(ENC_TYPE, 1), hr_run(40);
+            CHECK(*pos == 1, "list: slowly on from its first line (%u)", *pos);
+            ui.focus = f, status[0] = 0;
+        }
         mix[X_DUCK] = 0, set_paged_show(0), mix_page = was, list_pos[0] = lp, hr_run(5);
     }
     {   /* The lanes view (the owner, 2026-11-30: "a way to view the lanes, with a graph of the value and
@@ -8859,12 +8919,12 @@ int main(int argc, char **argv)
         CHECK(i < sizeof track_list, "lanes: no line in MIX's list");
         CHECK(se->mem && se->nvalues >= 2, "lanes: no engine with two knobs");
         lanes_clear(&trk->lanes_);
-        set_paged_show(0), mix_page = 1, list_pos[0] = i, ui.focus = S_MIX, list_scroll(0), hr_run(5);
+        set_paged_show(0), mix_page = 1, list_pos[0] = i, ui.focus = S_MIX, list_scroll(0, UI_SLOW), hr_run(5);
         CHECK(strstr(status, "lanes: none"), "lanes: none recorded said %s", status);
         trk->lanes_.tgt[0] = (uint16_t)tgt(S_ENGINE, 0), trk->lanes_.tgt[2] = (uint16_t)tgt(S_ENGINE, 1);
         for (k = 0; k < 64; k++)
             trk->lanes_.v[0][k] = (uint8_t)(4 * k), trk->lanes_.v[2][k] = (uint8_t)(254 - 4 * k);
-        list_scroll(0), hr_run(100);
+        list_scroll(0, UI_SLOW), hr_run(100);
         CHECK(strstr(status, "lanes: 2"), "lanes: two said %s", status);
         CHECK(strstr(con_want[7], ">") && strstr(con_want[7], se->desc->params[0].name)
               && strstr(con_want[8], se->desc->params[1].name), "lanes: the rows %s | %s", con_want[7], con_want[8]);
@@ -8966,7 +9026,7 @@ int main(int argc, char **argv)
         CHECK(send_sel == 1, "SEND B: send %u", send_sel);
         had = (unsigned)(tracks[1].slots_[S_FX2].file + 1);    /* (what BACK must give back, + 1) */
         for (k = 0; k < 30; k++) {
-            hr_turn(ENC_TYPE, 1);
+            hr_turn(ENC_TYPE, 1), hr_run(40);  /* (slowly: fast, five a detent) */
             if (pending >= 0 && !strcmp(files[pending].title, "delay")) {
                 hr_press(B_OK);
                 break;
@@ -9154,7 +9214,7 @@ int main(int argc, char **argv)
             tracks[t].muted = tracks[t].mute_due = 0, tracks[t].live_mute = tracks[t].scene_mute = 0;
         stage(0);
         for (k = 0; k < 30 && !(slots[S_MIDI].mem && !strcmp(slots[S_MIDI].desc->name, "euclid")); k++) {
-            hr_turn(ENC_TYPE, 1);
+            hr_turn(ENC_TYPE, 1), hr_run(40);  /* (slowly: fast, five a detent) */
             if (pending >= 0 && !strcmp(files[pending].title, "euclid"))
                 hr_press(B_OK);
         }

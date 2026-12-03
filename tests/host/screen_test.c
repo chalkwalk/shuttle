@@ -151,6 +151,7 @@ static const char *lt_row(const struct shuttle_view *v, unsigned i, const char *
     *detail = det;
     return name;
 }
+static int lt_muted(const struct shuttle_view *v, unsigned i) { (void)v; return i == 1; }
 /* The list alone, on a cleared body: what it draws, nothing else's */
 static unsigned lt_draw(const struct shuttle_view *v, int fresh)
 {
@@ -716,30 +717,57 @@ int main(int argc, char **argv)
         sc_list_reset();
     }
 
-    {                                       /* the picker as a list (6.3, the owner's Q3): five rows at
-                                             * y 54-128, the lit module's description under them in up
-                                             * to five whole lines at y 134-208; the licence its row's detail */
+    {                                       /* the picker as a list (6.3, the owner's Q3), its description
+                                             * directly under the lit module (the owner, 2026-12-03): two
+                                             * rows, the lit one (y 84), up to five lines of description
+                                             * (y 99-173), two rows (y 174, 189); round its ends */
         struct shuttle_view pv = v;
         unsigned k, y;
-        pv.pending = "row 2", pv.view = VIEW_KEYS, pv.licence = 0;
+        const int yl = SC_LIST_Y + 30, yd = SC_LIST_Y + 45, yb = SC_LIST_Y + 120;
+        pv.pending = "row 0", pv.view = VIEW_KEYS, pv.licence = 0;
         pv.info = "a long description of what this module does, so long that it runs to more than five lines "
                   "when it is wrapped at the body's width, and then some more words after that, and more, and "
                   "more again until it is surely cut at five lines of text";
         memset(&pv.lst, 0, sizeof pv.lst);
-        pv.lst.n = 30, pv.lst.lit = 2, pv.lst.rows = 5, pv.lst.row = lt_row;
+        pv.lst.n = 30, pv.lst.lit = 0, pv.lst.rows = 5, pv.lst.gap = 5, pv.lst.row = lt_row;
         screen_reset(), sc_list_reset();
         for (k = 0; screen_draw(&pv) && k < 400; k++)
             ;
-        CHECK(lt_count(6, 230, SC_LIST_Y + 30, SC_LIST_Y + 45, S_CELL) > 1500, "picker: the lit row on the chip");
-        CHECK(lt_count(16, 230, SC_LIST_Y + 60, SC_LIST_Y + 75, S_DIM) > 10, "picker: its fifth row");
-        CHECK(lt_count(6, 230, SC_LIST_Y + 75, 134, S_DIM) + lt_count(6, 230, SC_LIST_Y + 75, 134, S_TEXT) == 0,
-              "picker: ink between the rows and the description");
+        CHECK(SC_PICK_Y == yd, "picker: the description from y %d", SC_PICK_Y);
+        CHECK(lt_count(6, 230, yl, yl + 15, S_CELL) > 1500, "picker: the lit row on the chip, third");
+        CHECK(lt_count(0, W, SC_LIST_Y, yl, S_CELL) + lt_count(0, W, yd, SC_FOOT_HINT, S_CELL) == 0, "picker: one chip");
         for (y = 0; y < 5; y++)
-            CHECK(lt_count(6, 234, 134 + 15 * y, 149 + 15 * y, S_TEXT) > 10, "picker: description line %u", y + 1);
-        CHECK(lt_count(0, W, 209, SC_MSG_Y, S_TEXT) == 0, "picker: the description runs past five lines");
-        k = lt_ink_right(SC_LIST_Y + 15, SC_LIST_Y + 30);
+            CHECK(lt_count(6, 230, yd + 15 * (int)y, yd + 15 * (int)y + 15, S_TEXT) > 10, "picker: description line %u", y + 1);
+        CHECK(lt_count(16, 230, yb, yb + 15, S_DIM) > 10 && lt_count(16, 230, yb + 15, yb + 30, S_DIM) > 10,
+              "picker: two rows under the description");
+        CHECK(lt_count(0, W, yb + 30, SC_MSG_Y, S_DIM) + lt_count(0, W, yb + 30, SC_MSG_Y, S_TEXT) == 0,
+              "picker: ink under its last row (the description runs past five lines?)");
+        k = lt_ink_right(yb, yb + 15);
         CHECK(k >= 222 && k <= 229, "picker: the licence right-justified (x %u)", k);
         flush_all(), ppm(dir, "picker");
+        {                                   /* which rows: round the ends; a short list not twice */
+            static const unsigned ns[3] = { 30, 3, 2 };
+            static const char *const want[3][5] = { { "row 28", "row 29", "row 0", "row 1", "row 2" },
+                                                    { "", "", "row 0", "row 1", "row 2" },
+                                                    { "", "", "row 0", "row 1", "" } };
+            unsigned t, r;
+            for (t = 0; t < 3; t++)
+                for (r = 0; r < 5; r++) {
+                    char w[16] = "";
+                    int i;
+                    pv.lst.n = ns[t], i = sc_list_at(&pv.lst, r);
+                    if (i >= 0)
+                        snprintf(w, sizeof w, "row %d", i);
+                    CHECK(!strcmp(w, want[t][r]), "picker: %u modules, slot %u: '%s' not '%s'", ns[t], r, w, want[t][r]);
+                }
+            pv.lst.n = 3, lt_draw(&pv, 1);
+            CHECK(lt_count(0, W, SC_LIST_Y, yl, S_DIM) == 0, "picker: 3 modules: nothing above the lit one");
+            CHECK(lt_count(231, 233, SC_LIST_Y, SC_LIST_Y + 150, S_MUTED) >= 2u * 150 - 4, "picker: 3 modules: the thumb the track's height");
+            pv.lst.muted = lt_muted, lt_draw(&pv, 1);     /* a shelved module, loaded: its row muted */
+            CHECK(lt_count(16, 230, yb, yb + 15, S_MUTED) > 10 && lt_count(16, 230, yb, yb + 15, S_DIM) == 0
+                  && lt_count(16, 230, yb + 15, yb + 30, S_DIM) > 10, "picker: a muted row");
+            pv.lst.muted = 0;
+        }
         sc_list_reset();
     }
 

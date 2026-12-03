@@ -32,7 +32,7 @@ STATES = [
     ("lanes", "lanes on SOURCE, playing: its rows"),
     ("seq", "seq on SOURCE, playing: its steps"),
     ("seq2", "seq2 on SOURCE, a key held: its roll"),
-    ("env", "polysaw's envelope page on VOICE, a note held"),
+    ("env", "wavetable's envelope page on VOICE, a note held"),
     ("busy", "a busy song (CPU 72 %, set by hand on the computer): the side strips"),
 ]
 
@@ -91,7 +91,7 @@ def capture(out):
         shot(name)
         if name == "seq2":
             up(16)
-    load("VOICE", "polysaw"), u.find("VOICE", "attack")
+    load("VOICE", "wavetable"), u.find("VOICE", "attack")    # (polysaw till 2026-12-03: shelved, not in the list)
     down(14), time.sleep(0.3)               # a note held: where it is on the envelope
     shot("env")
     up(14)

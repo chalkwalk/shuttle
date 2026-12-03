@@ -14,9 +14,10 @@ A module earns its place on the main list when it has:
 - **a fit with the centre**: phrases recorded live and generators, from a blank start.
 
 Listening decides in the end (blind A/B rounds in blindweb, play testing). **Shelved** means
-loadable, off the main list, and not tested for the stage: TYPE reaches a shelved module only
-past the curated set, its name dim and the status `on the shelf: OK loads it` (no auto load).
-The list is Shuttle's (`shelved[]` in app/main.c), not the modules'.
+loadable, off the main list, and not tested for the stage: the picker leaves a shelved module
+out (the owner, 2026-12-03), so SELECT never reaches one. A song that names one still loads it;
+on that stage it stays in the list, muted, so it can be seen and turned away from.
+The list is Shuttle's (`shelved[]` in app/modfiles.h), not the modules'.
 
 ## Decided (the user, 2026-11-05)
 
