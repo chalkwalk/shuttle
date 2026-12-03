@@ -72,12 +72,21 @@ Stages 1-5 done and accepted by the owner's blind rounds (stage 5: 11/11). **Ins
   a held stage + SELECT chooses its module and letting go loads it (NO first: nothing; OK: load and
   go on; BACK undoes). docs/design/2026-12-02-select-design.md and -select-plan.md; checked by hand
   on the unit. The loaded stage's hint (`hold VOICE + SELECT: another module`) waits for stage 6.4.
-- Stage 6 (the host's menus made uniform): **6.1-6.4 done 2026-12-03, round `screen-v2-stage6`
-  up, waiting for the owner's verdict; not installed** (RAM-run only). One list piece (`sc_list`:
-  ten rows, a chip, details right-justified, a thumb always), the four lists and the picker on it
-  (five rows, the description under), one hint line (`sc_hint`). Rulings in the plan's ledger
-  (.superpowers/sdd/2026-12-02-screen-v2-stage6-plan/progress.md). On acceptance: install, then
-  stage 7 (the documents).
+- Stage 6 (the host's menus made uniform): **accepted 2026-12-03 (7/7 pairs) and installed**
+  (SHUTTLE.APP of 221cf54). One list piece (`sc_list`: ten rows, a chip, details right-justified, a
+  thumb always), the four lists and the picker on it, one hint line (`sc_hint`); built-in modules'
+  licence (MIT) in the picker. Rulings in the plan's ledger
+  (.superpowers/sdd/2026-12-02-screen-v2-stage6-plan/progress.md, untracked).
+- **Follow-ups from the stage 6 round (2026-12-03, committed, RAM-run only, not installed):**
+  every SELECT list goes round its ends, accelerated (fast: five rows a detent, the first row a
+  stop; `list_step`, `browse_step`); shelved modules left out of the picker (`file_offered`; one
+  loaded by a song stays, muted); the description right under the lit module. The owner disliked
+  the gap under short descriptions, so the set's MIX list has a temporary **`picker` setting**
+  (X_PICKER, SET.CFG, default anchored) with eight shapes to compare by hand: fixed, centred,
+  anchored, follows, each with or without the highlight over the description (`sc_pick_shape`
+  says what each does). Round `picker-shapes-round` (captures by `tools/lab_picker.py`) waits for
+  the owner. **Next:** the owner picks a shape; keep it, drop the setting (or keep it if asked),
+  install; then plan stage 7 (the documents).
 - Captures: `tools/lab_screen.py` (the stage states, `--host` on the computer) and
   `tools/lab_menus.py` (each kind of menu), into /home/programming/shuttle-blind/.
 
