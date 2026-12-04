@@ -37,6 +37,9 @@ struct state {
     float p[NP];
     uint8_t key[128];                       /* the keys held: their velocities, 0 up */
     uint8_t snd[128];                       /* what we sound: velocities, 0 none */
+    uint8_t sv[128];                        /* the set by note: its velocities, 0 not in it (a panic's
+                                             * 128 offs on three tracks made late blocks when each
+                                             * searched the set: the unit, 2026-12-04) */
     unsigned nkeys;
     int running;                            /* the transport plays */
     int dirty;                              /* a setting changed: the difference at the next tick */
@@ -51,13 +54,17 @@ static void emit(struct state *s, unsigned st, unsigned d1, unsigned d2)
 }
 
 /* Note n's velocity in the set, 0 if not in it */
-static unsigned set_vel(const struct state *s, unsigned n)
+static unsigned set_vel(const struct state *s, unsigned n) { return s->sv[n]; }
+
+/* The set by note again, from its 16 parameters (the first of a note wins, as before) */
+static void set_index(struct state *s)
 {
     unsigned k, v;
-    for (k = 0; k < NSET; k++)
-        if ((v = setv(s, k)) && v >> 7 == n)
-            return v & 127 ? v & 127 : 1;
-    return 0;
+    for (k = 0; k < 128; k++)
+        s->sv[k] = 0;
+    for (k = NSET; k-- > 0;)
+        if ((v = setv(s, k)))
+            s->sv[v >> 7 & 127] = (uint8_t)(v & 127 ? v & 127 : 1);
 }
 
 /* Slot k of the set, written back for the host to keep (a state's own) */
@@ -66,6 +73,7 @@ static void set_put(struct state *s, unsigned k, unsigned v)
     if (setv(s, k) == v)
         return;
     s->p[P_SET + k] = (float)v;
+    set_index(s);
     if (s->host->param_out)
         s->host->param_out(s->host->host_ctx, P_SET + k, (float)v);
 }
@@ -84,16 +92,20 @@ static unsigned want(const struct state *s, unsigned n)
 }
 
 /* Only the difference goes out: a note that should go on is left alone */
+static void sync_one(struct state *s, unsigned n)
+{
+    unsigned w = want(s, n);
+    if (s->snd[n] && !w)
+        emit(s, 0x80, n, 0), s->snd[n] = 0;
+    else if (!s->snd[n] && w)
+        emit(s, 0x90, n, w), s->snd[n] = (uint8_t)w;
+}
+
 static void sync(struct state *s)
 {
-    unsigned n, w;
-    for (n = 0; n < 128; n++) {
-        w = want(s, n);
-        if (s->snd[n] && !w)
-            emit(s, 0x80, n, 0), s->snd[n] = 0;
-        else if (!s->snd[n] && w)
-            emit(s, 0x90, n, w), s->snd[n] = (uint8_t)w;
-    }
+    unsigned n;
+    for (n = 0; n < 128; n++)
+        sync_one(s, n);
     s->dirty = 0;
 }
 
@@ -116,6 +128,8 @@ static void set_param(void *mem, unsigned i, float x)
         return;
     was = on_(s, i);
     s->p[i] = x;
+    if (i >= P_SET)
+        set_index(s);
     if (i == P_FREEZE && was && !on_(s, i) && s->nkeys)
         take_hands(s);
     s->dirty = 1;                           /* no output here: a recall writes several in a row */
@@ -128,6 +142,7 @@ static int create(void *mem, const struct mod_host *host)
     s->host = host;
     for (i = 0; i < NP; i++)
         s->p[i] = params[i].def;
+    set_index(s);
     s->running = host->time ? mt_running(host) : 1;  /* (a host with no timeline: always) */
     return host->midi_out != 0;
 }
@@ -165,10 +180,13 @@ static void midi_in(void *mem, unsigned st, unsigned d1, unsigned d2)
         note_on(s, n, d2);
         return;
     }
-    if (c == 0x80 || c == 0x90) {
+    if (c == 0x80 || c == 0x90) {           /* a key up changes only its own note */
         if (s->key[n])
             s->key[n] = 0, s->nkeys--;
-        sync(s);
+        if (s->dirty)
+            sync(s);
+        else
+            sync_one(s, n);
         return;
     }
     if (c == 0xB0 && (d1 == 120 || d1 == 123)) {    /* all notes off: the keys, not the set */
