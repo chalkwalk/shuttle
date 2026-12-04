@@ -92,7 +92,7 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   held going across; a glide switches it at the half. Every module the song's states hold is made
   when the song loads (or behind, when it is cued), so a launch takes no new memory; with no room
   left the launch says `no module room` and the module playing stays. TRACKS + NO right after a
-  swap brings the old module back. The estimate counts each track's dearest state.
+  swap brings the old module back.
 - **Freeze or hold** an effect (reverb's `freeze`, grains' `freeze`, delay's `hold`): a knob on its
   page.
 - **AUX IN as a track**: VOICE `aux` plays AUX IN (stereo) through `gain` and a 3-band tone: with

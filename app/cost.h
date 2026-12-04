@@ -135,33 +135,12 @@ static unsigned cost_fx(const struct mod_desc *d)
 static unsigned cost_table(unsigned t, int engine)
 {
     const struct slot *sl = tracks[t].slots_;
-    unsigned c = 0, lim = track_lim(t), ce = 0, cf = 0, j;
-    if (sl[S_ENGINE].mem && engine)
-        ce = cost_slot(&sl[S_ENGINE], lim);
+    unsigned c = 0, lim = track_lim(t);
+    if (sl[S_ENGINE].mem && engine)         /* the modules playing: a state's other ones aren't
+                                             * counted (the owner, 2026-12-04) */
+        c += cost_slot(&sl[S_ENGINE], lim);
     if (sl[S_FX1].mem)
-        cf = cost_fx(sl[S_FX1].desc);
-    for (j = 0; j < NSCENES; j++) {         /* a state with another VOICE or insert: the dearest */
-        const struct scene_set *q = &tracks[t].scenes_[j];
-        const struct mod_desc *d;
-        const char *err;
-        static struct slot tmp;             /* (a slot's size: not on the stack) */
-        if (!q->used)
-            continue;
-        if (engine && (q->has_file >> S_ENGINE & 1) && q->file[S_ENGINE] >= 0 && q->file[S_ENGINE] != sl[S_ENGINE].file
-                && (d = file_desc(q->file[S_ENGINE], &err)) != 0) {
-            unsigned v;
-            tmp.desc = d, tmp.mem = 0;
-            tmp.value[0] = q->nv[S_ENGINE] ? q->v[S_ENGINE][0] : d->nparams ? d->params[0].def : 0;
-            v = cost_slot(&tmp, lim);
-            ce = v > ce ? v : ce;
-        }
-        if ((q->has_file >> S_FX1 & 1) && q->file[S_FX1] >= 0 && q->file[S_FX1] != sl[S_FX1].file
-                && (d = file_desc(q->file[S_FX1], &err)) != 0) {
-            unsigned v = cost_fx(d);
-            cf = v > cf ? v : cf;
-        }
-    }
-    c = ce + cf;
+        c += cost_fx(sl[S_FX1].desc);
     if (sl[S_FX2].mem && t < 2)             /* the sends: tracks 1 and 2 hold them */
         c += cost_fx(sl[S_FX2].desc);
     return c;
