@@ -4,7 +4,7 @@ slot's cost read (row 13): drone's `stack` (choir 100, stack 0 then 100), grains
 (scale) and delay's `warp` (100) on an INSERT behind wavetable's chord. Prints level and cost."""
 import os, subprocess, sys, time, wave
 import numpy as np
-from shuttle import u, row, load, latch, playing, new_song, finish, OUT, TOOLS, lab_tracks
+from shuttle import u, row, load, hold, playing, new_song, finish, OUT, TOOLS, lab_tracks
 
 
 def take(tag, secs=3):
@@ -28,7 +28,7 @@ u.set("VOICE", "stack", 0)
 new_song()
 u.focus(1); load("VOICE", "wavetable"); load("INSERT", "grains")
 u.set("INSERT", "mix", 100)
-playing(True); latch([0, 4, 7]); time.sleep(2)
+playing(True); hold([0, 4, 7]); time.sleep(2)
 take("grains")
 u.set("INSERT", "pitches", "scale"); time.sleep(2); take("grains scale")
 u.set("INSERT", "pitches", "off"); u.set("INSERT", "mix", 0)

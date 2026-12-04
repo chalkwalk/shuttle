@@ -10,7 +10,7 @@ audio %, late blocks and governor cuts in its window, and the panel: its own tim
 turned six times, the time until the lab sees it on the screen. A measurement, not pass/fail: a table in work/scenarios/.
 Ends stopped, quiet. SWEEP_SLOTS=3,4 sweeps only those."""
 import os, re, time
-from shuttle import u, row, r0, r15, load, latch, playing, new_song, finish, OUT
+from shuttle import u, row, r0, r15, load, hold, playing, new_song, finish, OUT
 
 SLOTS = [  # (track, role, baseline, options, keys latched, MIDI effect)
     (1, "drums",  "wavedrum", ["drums", "sampler"],                                            [0, 2, 4],      "euclid"),
@@ -57,7 +57,7 @@ for t, role, base, opts, keys, mfx in SLOTS:
     load("VOICE", base)
     if mfx:
         u.load("MFX", mfx); time.sleep(0.5)
-    latch(keys)
+    hold(keys)
 playing(True)
 measure("baseline", 4)
 for t, role, base, opts, keys, mfx in SLOTS:

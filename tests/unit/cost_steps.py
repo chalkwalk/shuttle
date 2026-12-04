@@ -4,7 +4,7 @@ with a latched 7-note chord on T2-T5. Each step prints: needed % (row 0), audio 
 (row 15), overruns/s, late blocks, the panel's max, the lab-seen time of a VOICE turn. Then
 page changes with row 16. Changes the current song: start from a new one. Ends stopped."""
 import time
-from shuttle import u, row, r0, r15, load, latch, playing, finish
+from shuttle import u, row, r0, r15, load, hold, playing, finish
 
 CHORD = [0, 4, 7, 11, 14, 17, 21]
 
@@ -33,7 +33,7 @@ for t in (2, 3, 4, 5):
     except SystemExit as e: print("  load:", e)
     try: u.set("MIX", "voices", 8)
     except SystemExit as e: print("  voices:", e)
-    latch(CHORD)
+    hold(CHORD)
     step("T%d wavetable" % t)
 for pg in ("MIX", "SOURCE", "INSERT", "VOICE", "MIX"):
     u.stage(pg); time.sleep(1.5)

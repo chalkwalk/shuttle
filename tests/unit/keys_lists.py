@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: MIT
 """B5, B10, M3, R4 and R5 on the unit (docs/ux/PLAN.md 10, CUJ.md), read from the screen:
-- B5: TRACKS held + T1's button held, T2's tapped: `keys: T1+T2`; a chord held + OK: `latched`, the
-  latch flag on row 12; OK with nothing waiting: `latch off`; focus T2: the group ends (`T2`).
+- B5: TRACKS held + T1's button held, T2's tapped: `keys: T1+T2`; a chord held + OK: nothing (the
+  latch's gesture, freed when hold took its place); focus T2: the group ends (`T2`).
 - B10: TRACKS + UP: `transpose +1` (row 12 `tr +1`); TRACKS + DOWN: back to 0.
 - M3: from T3, the set's SEND A, chorus chosen (row 6 says it); BACK (TRACKS + NO) puts reverb
   back (`back: SEND A reverb`), BACK again swaps chorus forward (`forward: SEND A chorus`), BACK
   once more: reverb.
 - R4: T1's MIX list, the `bend` line: encoder 1 a detent up and back, the value moves and returns.
 - R5: a knob touched on VOICE, then the list's `lfo1 to` a detent: it offers that knob; back: none.
-Uses a new song; ends stopped, nothing latched, transposed or left changed.
+Uses a new song; ends stopped, nothing transposed or left changed.
 """
 import sys, time
-from shuttle import u, new_song, finish, row, load, latch
+from shuttle import u, new_song, finish, row, load, down, up
 import lab, lab_tracks
 
 fails = []
@@ -35,17 +35,19 @@ new_song()
 u.focus(2); load("VOICE", "wavetable")
 u.focus(1); load("VOICE", "wavetable")
 
-# B5: a key group, a latch, let go
+# B5: a key group; keys + OK does nothing (free since hold, 2026-12-03)
 u.down("TRACKS"); time.sleep(0.1)                # (the stage buttons pick tracks; the low black keys mute)
 u.down(lab_tracks.TRACK[0]); time.sleep(0.15)
 u.tap(lab_tracks.TRACK[1]); time.sleep(0.15)
 u.up(lab_tracks.TRACK[0]); time.sleep(0.05)
 u.up("TRACKS"); time.sleep(0.4)
 check("B5: TRACKS + T1 held + T2: a key group", "keys: T1+T2" in row(14), row(14))
-latch([9, 12, 16]); time.sleep(0.4)
-check("B5: keys held + OK latches", "latched" in row(14) and " L " in row(12), row(14) + " | " + row(12))
-u.tap("OK"); time.sleep(0.4)
-check("B5: OK, nothing waiting: latch off", "latch off" in row(14) and " L " not in row(12), row(14) + " | " + row(12))
+was = row(14)
+for n in (9, 12, 16): down(n)
+u.tap("OK"); time.sleep(0.4)                     # (keys + OK was the latch; hold took its place)
+now = row(14)
+for n in (9, 12, 16): up(n)
+check("B5: keys held + OK: free (nothing said)", now == was and "latch" not in now, was + " -> " + now)
 u.focus(2); time.sleep(0.3)
 check("B5: a focus ends the group", row(14).startswith("T2") and "T2" in row(12), row(14) + " | " + row(12))
 u.focus(1)

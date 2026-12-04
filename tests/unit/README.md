@@ -45,7 +45,7 @@ project's `tools/scenarios/`. A few stayed there: one-off measurement rounds (`a
 | Script | What it shows |
 |---|---|
 | `perf_check.py` | **pass/fail**, run alone after the suite: user_set + page_lates, no late block, no turn over 1 s |
-| `shuttle.py` | the shared helpers: connect, read rows 0/15/16, keys, latch, new song, finish |
+| `shuttle.py` | the shared helpers: connect, read rows 0/15/16, keys, hold (a chord held by the hold module), new song, finish |
 | `grammar.py` | **pass/fail**: `tools/lab_tracks.py`'s walk of the grammar: faces, focus, mutes on the grid, the set, states, scenes, key groups, relaunch; no late block |
 | `user_set.py` | the user's set (5 tracks: seq, euclid, arp, pad, live lead), played; lates, panel, page changes, shots |
 | `sympathy.py` | **pass/fail**: pluck into resonator, a phrase under scale, harmon and harm key, recorded from inputs 1-2 to work/scenarios/sympathy-*.wav; not silent, no late block |
@@ -62,7 +62,7 @@ project's `tools/scenarios/`. A few stayed there: one-off measurement rounds (`a
 | `sync_out.py` | **pass/fail** (O1-O3), **not in the suite**: switches SYNC OUT (the headphones' tip), so only with the user's OK and no headphones worn (`SYNC_OUT_OK=1`). A tone through `aux`: off, on line out L only; SYNC OUT playing, on both line outs (mono) with no pulse; the switches answered by the codec, no late block |
 | `looper_from.py` | **pass/fail** (A3): a looper on T2 from T1; T1 muted, the take plays; T2 muted too, silence (heard on inputs 1-2); with `set` (A8): from the set's mix, the same checks |
 | `set_face.py` | **pass/fail** (W10, B7, M2, M5): the SET face's levels (encoder 1 T2, TYPE T1), solo by a track held + OK, a stage's bypass, the master's bypass, the song's name by encoder 1; read from the screen |
-| `keys_lists.py` | **pass/fail** (B5, B10, M3, R4, R5): a key group and its latch, the set's transpose, a send's effect changed from T3 and BACK / forward / BACK, a MIX list line a detent and back, the LFO aimed at the knob touched last and back to none; read from the screen |
+| `keys_lists.py` | **pass/fail** (B5, B10, M3, R4, R5): a key group (keys + OK free), the set's transpose, a send's effect changed from T3 and BACK / forward / BACK, a MIX list line a detent and back, the LFO aimed at the knob touched last and back to none; read from the screen |
 | `lone_presses.py` | **pass/fail** (T5): playing, each button alone by accident (and its natural undo): the stages, the sends, octave, transpose and mutes as before, still playing, the seq phrase's notes (MIDI out) the same |
 | `controller.py` | **pass/fail** (R3): USB MIDI as a keyboard's: velocity (120 over 25 by 6 dB), channel pressure aimed at cutoff by `press to` (brighter than polysaw's own response), an MPE member channel on T2; heard on inputs 1-2. A track in MPE takes every channel's notes: set only for its own note |
 | `looper_unit.py` | **pass/fail**: the looper's gestures (AUX IN not fed here): stopped, a free take, play, dub, play; running, armed to the bar and ended on the bar after OK, whole bars; no late block |
@@ -76,14 +76,14 @@ project's `tools/scenarios/`. A few stayed there: one-off measurement rounds (`a
 | `deck_cut.py` | the second deck: song B loaded behind song A, six cuts on the grid; late blocks counted |
 | `ambient_new.py` | drone's `stack`, grains' `pitches` and delay's `warp`, each recorded from inputs 1-2 with its cost |
 | `load_lates.py` | late blocks and lost voices when a module loads while playing, one insert per track |
-| `mfx_vary.py` | `vary` in MIDI FX: chance 0 then 100 over a latched chord, with its cost and a screenshot |
+| `mfx_vary.py` | `vary` in MIDI FX: chance 0 then 100 over a chord held by hold, with its cost and a screenshot |
 | `page_lates.py` | late blocks per page change on the loaded set, with row 16's cause for each |
 | `load_to.py [PCT]` | loads tracks until row 0 reads >= PCT %, then the panel's timings under that load |
 | `cost_steps.py` | the needed total vs the audio's and screen's share, one track at a time |
 | `source_cost.py [tag]` | what MIDI sources (seq, euclid) cost per track |
 | `mpe_track.py` | MPE per track: notes on member channels sound from the right track |
 | `swap_gap.py [insert]` | is a module load heard? records inputs 1-2 under a held chord and looks for gaps |
-| `mfx_euclid.py` | euclid in MIDI FX over a latched chord: notes come, the rings drawn (a screenshot) |
+| `mfx_euclid.py` | euclid in MIDI FX over a chord held by hold: notes come, the rings drawn (a screenshot) |
 | `seq_loop.py` | seq's loop mode: a take from an empty seq, ended by OK on the bar; the length shown |
 | `onsets.py WAV...` | intervals between attacks in a recording (timing check; no unit needed) |
 

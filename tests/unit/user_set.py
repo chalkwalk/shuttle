@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 """The user's set (2026-11-04), built in a new song, then played and looked at.
 
-T1 seq -> acid; T2 euclid chordN -> drums, C D E F latched; T3 seq (4 three-note chords, a bar
+T1 seq -> acid; T2 hold (C D E F) -> euclid chordN -> drums; T3 seq (4 three-note chords, a bar
 each) -> arp -> fm; T4 seq (4 four-note chords, 2 bars each) -> wavetable (A 1 s, D 2 s, S 30 %,
 R 0.5 s, 8 voices); T5 fm played live by this script. Then: CPU and lates while playing, turns
 on T5's VOICE, page changes, seq's steps shown, screenshots. Ends stopped, notes off.
 The late blocks of P8-3 (period 8) were found with it.
 """
 import os, time
-from shuttle import u, row, status, down, up, load, playing, new_song, finish, OUT, lab
+from shuttle import u, row, status, down, up, load, hold, playing, new_song, finish, OUT, lab
 
 
 new_song()
@@ -21,12 +21,10 @@ u.tap("UP"); u.tap("UP")
 status("T1 seq -> acid")
 
 # T2: drums from euclid chordN, C D E F latched
-u.focus(2); load("VOICE", "drums"); load("SOURCE", "euclid")
-u.set("SOURCE", "mode", "chordN")
-for n in (0, 2, 4, 5): down(n)
-u.tap("OK"); time.sleep(0.1)
-for n in (0, 2, 4, 5): up(n)
-status("T2 euclid chordN -> drums")
+u.focus(2); load("VOICE", "drums"); load("MFX", "euclid")
+u.set("MFX", "mode", "chordN")
+hold([0, 2, 4, 5])                          # (hold in SOURCE: it holds them)
+status("T2 hold -> euclid chordN -> drums")
 
 # T3: fm, seq of four 3-note chords a bar each, through arp
 u.focus(3); load("VOICE", "fm"); load("SOURCE", "seq"); load("MFX", "arp")

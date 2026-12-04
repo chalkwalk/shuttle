@@ -6,11 +6,11 @@ The music froze on a save (the user, 2026-11-21): KEEP playing now writes the fi
 PASS (W12): sound throughout, no gap, and once stopped the song is saved (no `*` on row 0)."""
 import os, subprocess, sys, time, wave
 import numpy as np
-from shuttle import u, row, load, latch, playing, new_song, finish, OUT, TOOLS
+from shuttle import u, row, load, hold, playing, new_song, finish, OUT, TOOLS
 
 new_song()
 u.focus(1); load("VOICE", "wavetable")
-playing(True); latch([0, 4, 7, 11]); time.sleep(2)
+playing(True); hold([0, 4, 7, 11]); time.sleep(2)
 path = os.path.join(OUT, "keep_gap.wav")
 p = subprocess.Popen([sys.executable, os.path.join(TOOLS, "listen.py"), "--use", "1,2", "--seconds", "6",
                       "--wav", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

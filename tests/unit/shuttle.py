@@ -100,11 +100,12 @@ def chord(notes, hold=0.2):
     for n in notes: up(n)
 
 
-def latch(notes):
-    """Hold the notes, OK latches them, let go."""
-    for n in notes: down(n)
-    u.tap("OK"); time.sleep(0.05)
-    for n in notes: up(n)
+def hold(notes):
+    """The notes held by the hold module (modules/hold): loaded into SOURCE if it isn't there, the
+    chord played and let go (it latches). The set sounds while playing, not stopped (its design)."""
+    if "hold" not in u.rows().get(1, "").split():
+        load("SOURCE", "hold")
+    chord(notes, 0.2)
 
 
 def load(s, name):

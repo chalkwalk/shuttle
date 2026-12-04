@@ -9,7 +9,7 @@ each of T2-T5 and 8 bars played: the estimate kept the set under the budget, so 
 one comes, the governor must have said so (`late: Tn to N voice(s)`, or `slow panel: ...`). Ends stopped, quiet.
 """
 import sys, time
-from shuttle import u, new_song, finish, row, r0, load, latch, playing
+from shuttle import u, new_song, finish, row, r0, load, hold, playing
 
 fails = []
 CHORD = [0, 2, 4, 5, 7, 9, 11, 12]          # eight white keys: C major up an octave
@@ -46,7 +46,7 @@ n = float(c["voices"][1].split()[0])
 check("OK: loaded with the limit", T5 in voice_row() and n < 8, "%s, voices %g" % (row(3), n))
 
 for t in (2, 3, 4, 5):
-    u.focus(t); latch(CHORD); time.sleep(0.3)
+    u.focus(t); hold(CHORD); time.sleep(0.3)
 late0 = r0()[1]
 playing(True)
 bpm = u.state()["bpm"]
@@ -56,8 +56,6 @@ late1 = r0()[1]
 playing(False)
 check("8 bars at the edge: no late block, or the governor said so",
       late1 == late0 or "late: T" in st or "slow panel" in st, "%d -> %d  (%s)" % (late0, late1, st))
-for t in (2, 3, 4, 5):                      # the latches let go (OK with nothing waiting)
-    u.focus(t); u.tap("OK"); time.sleep(0.2)
 finish()
 print(("PASS" if not fails else "FAIL") + ": over_budget" + ("" if not fails else " " + ", ".join(fails)))
 sys.exit(1 if fails else 0)

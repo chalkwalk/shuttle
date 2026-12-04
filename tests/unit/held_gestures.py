@@ -3,8 +3,9 @@
 and none cuts it or leaves it hanging. A new song, fm on T1 and wavetable on T2, a chord held on
 T1's keys; then, a few seconds each: the stages tapped and their pages, the knobs turned, the SET face and back (TRACKS tapped), a mute and back on T2, PLAY
 and stop, NO tapped, a state kept (KEEP + black 6) and launched (TRACKS + black 6), the set and back,
-the octave and the transpose (UP / DOWN, TRACKS + UP / DOWN). OK is not pressed while the keys are
-held: that is the latch (B5), a journey of its own. The focus (TRACKS + a track's button) ends the keys' notes on
+the octave and the transpose (UP / DOWN, TRACKS + UP / DOWN), OK tapped (keys + OK was the latch
+until hold took its place, 2026-12-03: now it does nothing, so the chord must still end with the
+keys, checked by "none hung"). The focus (TRACKS + a track's button) ends the keys' notes on
 purpose (keys_end): checked as that, against T2's words, for the user to decide; the chord is then
 pressed again.
 
@@ -77,6 +78,7 @@ mark("T2 muted and back (now)", lambda: (u.latch(), time.sleep(0.3),
                                         u.latch()))
 mark("PLAY and stop", lambda: (perform.transport(u), time.sleep(1.5), perform.transport(u)))
 mark("NO tapped", lambda: u.tap("NO"))
+mark("OK tapped (keys + OK: free)", lambda: u.tap("OK"))
 mark("a state kept", lambda: u.store(lab_tracks.state_key(1)))
 mark("the state launched", lambda: u.scoped(lambda: u.key(lab_tracks.state_key(1))), hold=2.5)
 mark("the set and back", lambda: (u.into_set(), time.sleep(0.5), u.out_of_set()))

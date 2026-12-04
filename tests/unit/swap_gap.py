@@ -5,12 +5,12 @@ loaded, swapped and removed. Prints each gap found: a run of near-silence inside
 (over 0.5 ms below -60 dBFS), with its time and length. Argument: the insert (default drive)."""
 import os, subprocess, sys, time, wave
 import numpy as np
-from shuttle import u, row, load, latch, playing, new_song, finish, OUT, TOOLS
+from shuttle import u, row, load, hold, playing, new_song, finish, OUT, TOOLS
 
 fx = sys.argv[1] if len(sys.argv) > 1 else "drive"
 new_song()
 u.focus(1); load("VOICE", "wavetable")
-playing(True); latch([0, 4, 7, 11]); time.sleep(2)
+playing(True); hold([0, 4, 7, 11]); time.sleep(2)
 path = os.path.join(OUT, "swap_gap.wav")
 p = subprocess.Popen([sys.executable, os.path.join(TOOLS, "listen.py"), "--use", "1,2", "--seconds", "8",
                       "--wav", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

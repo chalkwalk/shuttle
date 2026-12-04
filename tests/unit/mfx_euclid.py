@@ -3,7 +3,7 @@
 MIDI FX (its rhythm over the chord), playing; the VOICE slot's cost (lab row 13's e) shows
 notes coming, and a screenshot of the MIDI FX page (its rings). Uses a new song."""
 import re, time
-from shuttle import u, latch, playing, new_song, finish, row, OUT
+from shuttle import u, hold, playing, new_song, finish, row, OUT
 import lab
 
 
@@ -18,7 +18,7 @@ def voice(what):
 
 new_song(); u.focus(1)
 u.load("VOICE", "wavetable"); time.sleep(0.5)
-playing(True); latch([12, 16, 19]); time.sleep(1); voice("chord latched, no MIDI FX")
+playing(True); hold([12, 16, 19]); time.sleep(1); voice("chord latched, no MIDI FX")
 u.load("MFX", "euclid"); time.sleep(2); voice("euclid in MIDI FX")
 u.stage("MFX"); time.sleep(1.5)
 lab.shot(u.port, OUT + "/mfx_euclid.png")

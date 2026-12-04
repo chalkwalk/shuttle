@@ -5,7 +5,7 @@ an insert, until row 0 reads >= TARGET % (argument, default 88). Then turns enco
 in bursts, and prints the panel's ui avg/max and the overruns. NOSTOP=1 leaves it playing (to
 stack another scenario on it). Changes the current song: start from a new one."""
 import os, sys, time
-from shuttle import u, row, r0, r15, load, latch, playing, finish
+from shuttle import u, row, r0, r15, load, hold, playing, finish
 
 TARGET = int(sys.argv[1]) if len(sys.argv) > 1 else 88
 CHORD = [0, 4, 7, 11, 14, 17, 21]
@@ -24,7 +24,7 @@ for t in range(1, 6):
     load("VOICE", "wavetable")
     try: u.set("MIX", "voices", 8)
     except SystemExit as e: print("  voices:", e)
-    latch(CHORD); time.sleep(1.5); show("T%d wavetable chord" % t)
+    hold(CHORD); time.sleep(1.5); show("T%d wavetable chord" % t)
     if r0()[0] >= TARGET:
         break
     for fx in ("reverb", "resonator", "tape"):

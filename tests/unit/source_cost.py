@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 """A MIDI source's cost: lab row 13's m (the SOURCE slot over all tracks, peak, tenths of a %
-of a block) and row 0's needed %, playing, for nothing, 1-3 seqs; then a new song with euclid
-and a latched chord on 1-3 tracks. Uses two new songs. Argument: a tag for the lines."""
+of a block) and row 0's needed %, playing, for nothing, 1-3 seqs; then a new song with hold
+in SOURCE (a latched chord) and euclid in MIDI FX on 1-3 tracks. Uses two new songs. Argument: a tag for the lines."""
 import re, sys, time
-from shuttle import u, latch, playing, new_song, finish
+from shuttle import u, hold, playing, new_song, finish
 
 tag = sys.argv[1] if len(sys.argv) > 1 else ""
 
@@ -24,5 +24,5 @@ for t in (1, 2, 3):
     u.focus(t); u.load("SOURCE", "seq"); show("%d seq" % t)
 new_song(); playing(True); show("nothing")
 for t in (1, 2, 3):
-    u.focus(t); u.load("SOURCE", "euclid"); latch([0, 4, 7]); show("%d euclid, chord held" % t)
+    u.focus(t); u.load("MFX", "euclid"); hold([0, 4, 7]); show("%d hold + euclid, chord held" % t)
 finish()

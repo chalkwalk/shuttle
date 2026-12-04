@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """A3 on the unit (docs/ux/PLAN.md 10.5, CUJ.md): another track's output recorded onto a free
-track. A new song; wavetable on T1 with a chord latched; a looper on T2 with `from` T1; REC (stopped:
+track. A new song; drone on T1 (it sounds with no keys: hold's set is silent while stopped); a looper on T2 with `from` T1; REC (stopped:
 a free take), 2 s, REC: it plays. Then, read from outside on inputs 1-2 only (tools/listen.py; 3-4
 are microphones and are never kept): T1 muted now, the take alone must sound (within 12 dB of the
 two together); T2 muted too, silence (under -50 dBFS): what sounded was T2's take of T1. Then
@@ -12,7 +12,7 @@ quiet, the mutes taken back.
 """
 import os, subprocess, sys, time
 import numpy as np
-from shuttle import u, new_song, finish, row, load, latch, chord, TOOLS, OUT
+from shuttle import u, new_song, finish, row, load, chord, TOOLS, OUT
 import lab_tracks
 
 fails = []
@@ -35,7 +35,7 @@ def mute_now(t):
 
 
 new_song()
-u.focus(1); load("VOICE", "wavetable"); latch([9, 12, 16]); time.sleep(0.5)    # A C E
+u.focus(1); load("VOICE", "drone"); time.sleep(4.0)       # (its swell in: up to 4 s)
 u.focus(2); load("VOICE", "looper")
 u.set("VOICE", "from", FROM)
 check("from " + FROM, u.cells().get("from", ("", ""))[1] == FROM, str(u.cells().get("from")))
@@ -71,7 +71,7 @@ check("T1 and its take sound", both > -40, "%.1f dBFS" % both)
 check("T1 muted: its take sounds on T2", take > both - 12 and take > -45, "%.1f dBFS (both %.1f)" % (take, both))
 check("T2 muted too: silence", none < -50, "%.1f dBFS" % none)
 mute_now(1); mute_now(2)                     # the mutes back
-u.focus(1); u.tap("OK"); time.sleep(1.5)     # the latch let go: T1 quiet
+u.focus(1); load("VOICE", "wavetable"); time.sleep(1.5)  # T1 quiet: a keyed voice, no keys
 
 # A9 (2026-11-23): `start` at a level: REC arms and waits through the quiet; T1's sound begins it
 u.focus(3); load("VOICE", "looper"); u.set("VOICE", "from", "T1"); u.set("VOICE", "start", "-36 dB")

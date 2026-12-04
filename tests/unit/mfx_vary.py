@@ -3,7 +3,7 @@
 VOICE slot's cost, lab row 13's e, stays at the engine's idle: no notes through), then chance 100
 with every note ratcheting (notes through), and a screenshot of the MIDI FX page. Uses a new song."""
 import re, time
-from shuttle import u, latch, playing, new_song, finish, row, OUT
+from shuttle import u, hold, playing, new_song, finish, row, OUT
 import lab
 
 
@@ -22,12 +22,12 @@ u.load("VOICE", "wavetable"); time.sleep(0.5)
 u.load("MFX", "vary"); time.sleep(1.5)
 playing(True)
 u.set("MFX", "chance", 0, tol=2)
-latch([12, 16, 19]); time.sleep(1)
+hold([12, 16, 19]); time.sleep(1)
 none = voice("vary chance 0, chord latched")
 u.tap("OK"); time.sleep(0.8)
 u.set("MFX", "chance", 100, tol=2)
 u.set("MFX", "repeat", 100, tol=2)
-latch([12, 16, 19]); time.sleep(1)
+hold([12, 16, 19]); time.sleep(1)
 some = voice("vary chance 100, repeat 100")
 u.stage("MFX"); time.sleep(1.5)
 lab.shot(u.port, OUT + "/mfx_vary.png")
