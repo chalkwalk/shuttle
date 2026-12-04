@@ -2129,6 +2129,7 @@ static void add_builtins(void)
 static int stick_was;                    /* a stick was in (stick_watch) */
 static void stick_wait(void);
 static void stick_up(void);
+static int park_make_next(void);
 #include "modfiles.h"                    /* the module files: the disk scan, loading a slot, values matched by name */
 #include "deck.h"                        /* the two decks: the current one heard, a song loaded behind it */
 
@@ -2294,12 +2295,75 @@ static void slot_change(unsigned s, int to)
 }
 
 static void set_tempo(float bpm);
+/* A parked room for slot s's module `file` on track q (memory made, not a song's block only). */
+static int park_has(const struct track *q, unsigned s, int file)
+{
+    unsigned k;
+    for (k = 0; k < NPARK; k++)
+        if (q->park_[s][k].file1 == file + 1 && q->park_[s][k].nmem)
+            return 1;
+    return 0;
+}
+
+/* The rooms of one module a state holds that is neither live nor parked yet, made and parked
+ * (not zeroed: a switch zeroes them): at a song's load, and behind for a cued one, so a launch
+ * later takes nothing from the pool. 1: one made; 0: none left, or no room (a switch to it then
+ * says so). */
+static int park_make_next(void)
+{
+    unsigned t, j, s, k, i, n, w = (unsigned)(trk - tracks);
+    for (t = 0; t < NTRACKS; t++)
+        for (s = 0; s < NSLOTS; s++)
+            for (j = 0; j < NSCENES; j++) {
+                struct track *q = &tracks[t];
+                const struct scene_set *c = &q->scenes_[j];
+                struct park *pk = 0;
+                const struct mod_desc *d;
+                const char *err;
+                int f = c->file[s];
+                if (!c->used || !(c->has_file >> s & 1) || f < 0 || f == q->slots_[s].file
+                        || (s == S_FX2 && t < 2) || park_has(q, s, f) || !(d = file_desc(f, &err)))
+                    continue;
+                for (k = 0; k < NPARK && !pk; k++)      /* its song block's place, or a free one */
+                    if (q->park_[s][k].file1 == f + 1)
+                        pk = &q->park_[s][k];
+                for (k = 0; k < NPARK && !pk; k++)
+                    if (!q->park_[s][k].file1)
+                        pk = &q->park_[s][k];
+                if (!pk)
+                    continue;                           /* (a fifth module: made at its switch) */
+                track_use(t);
+                n = s == S_ENGINE && (d->flags & MOD_F_MONO) ? (unsigned)(mix[X_VOICES] + 0.5f) : 1;
+                track_use(w);
+                if (n < 1 || n > VOICES_MAX)
+                    n = 1;
+                if (mod_pool_free() < (d->state_size + 64) * n)
+                    return 0;
+                for (i = 0; i < n; i++)
+                    if (!(pk->mem[i] = mod_room(d)))
+                        return 0;
+                if (pk->file1 != f + 1)
+                    pk->nblk = 0;
+                pk->file1 = (int16_t)(f + 1), pk->nmem = (uint8_t)n, pk->used = 0;
+                return 1;
+            }
+    return 0;
+}
+
 /* Slot s to module `file` with these values (a state's, or a glide's start): the notes go
  * across; mname: a module the disk hasn't, kept by name as a song's (or 0). */
 static void slot_to(unsigned s, int file, const float *v, unsigned nv, const char *mname)
 {
     struct slot *sl = &slots[s];
     unsigned i;
+    const struct mod_desc *d;
+    const char *err;
+    if (file >= 0 && !park_has(trk, s, file) && (d = file_desc(file, &err))
+            && mod_pool_free() < (d->state_size + 64) * (s == S_ENGINE && (d->flags & MOD_F_MONO)
+                                                          ? (unsigned)(mix[X_VOICES] + 0.5f) : 1u)) {
+        snprintf(status, sizeof status, "T%u: no module room for %s", (unsigned)(trk - tracks) + 1, files[file].title);
+        return;                             /* the live one plays on: never a reload mid-set */
+    }
     sl->nvalues = nv;
     for (i = 0; i < nv; i++)
         sl->value[i] = v[i];

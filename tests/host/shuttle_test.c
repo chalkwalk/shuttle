@@ -1224,8 +1224,36 @@ static void state_modules(void)
               "modules in states: read back, states keep %d %d", scenes[0].file[S_ENGINE], scenes[1].file[S_ENGINE]);
         n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
         CHECK(n1 == n2 && !memcmp(t1, t2, n1), "modules in states: saved again, not the same");
-        scene = 1, scene_recall(1), hr_run(2);
+        CHECK(park_has(trk, S_ENGINE, ff), "modules in states: read back, fm's room not made at the load");
+        {
+            uint32_t m = mod_pool_mark();
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(mod_pool_mark() == m, "modules in states: the first switch after a load took from the pool");
+        }
         CHECK(slots[S_ENGINE].file == ff, "modules in states: read back, state 2 doesn't bring fm");
+        {                                   /* the estimate: the dearest state's VOICE */
+            unsigned c_fm, c_pl, c_all, h0 = scenes[0].has_file, h1 = scenes[1].has_file;
+            scenes[0].has_file = scenes[1].has_file = 0, c_fm = cost_table(0, 1);
+            scenes[0].has_file = (uint8_t)h0, scene = 0, scene_recall(0), hr_run(2);
+            scenes[0].has_file = 0, c_pl = cost_table(0, 1);
+            scenes[0].has_file = (uint8_t)h0, scenes[1].has_file = (uint8_t)h1, c_all = cost_table(0, 1);
+            CHECK(c_fm != c_pl, "modules in states: fm and pluck cost the same (%u): the estimate test can't tell", c_fm);
+            CHECK(c_all == (c_fm > c_pl ? c_fm : c_pl), "modules in states: estimate %u, fm alone %u, pluck alone %u", c_all, c_fm, c_pl);
+        }
+        {                                   /* no room: the live module plays on, said */
+            uint32_t left = hr_pool_left;
+            unsigned q;
+            for (q = 0; q < NPARK; q++)
+                if (trk->park_[S_ENGINE][q].file1 == ff + 1)
+                    trk->park_[S_ENGINE][q].file1 = 0;
+            hr_pool_left = 0;
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(slots[S_ENGINE].file == fp && slots[S_ENGINE].mem && strstr(status, "no module room"),
+                  "modules in states: no room: %s, '%s'", slots[S_ENGINE].desc ? slots[S_ENGINE].desc->name : "none", status);
+            hr_pool_left = left;
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(slots[S_ENGINE].file == ff, "modules in states: room again, no fm");
+        }
         {                                   /* a parked module's block: "y", read back to the park */
             struct park *pk;
             unsigned q, got = 0;
@@ -3482,6 +3510,33 @@ static void cut_build(unsigned n)
         hr_run(1);
     deck_cue_cut();
     cut_wait(n, 4000);
+}
+/* Modules in states, cued: a song whose state holds another VOICE, built behind and cut to, has
+ * that module's room made behind; its launch then takes nothing from the pool. */
+static void state_modules_cue(void)
+{
+    unsigned a, c, was = patch;
+    int fp = find_file("pluck", MOD_ENGINE), ff = find_file("fm", MOD_ENGINE);
+    uint32_t m;
+    a = cut_songs(&c);                      /* (two free numbers; c loaded) */
+    focus_track = 0, track_use(0);
+    slots[S_ENGINE].nvalues = 0, slot_change(S_ENGINE, fp), hr_run(2);
+    scene = 0, scene_store(0);
+    slots[S_ENGINE].nvalues = 0, slot_change(S_ENGINE, ff), hr_run(2);
+    scene = 1, scene_store(1);
+    scene = 0, scene_recall(0), hr_run(2);
+    cfg_save(a), hr_run(20);
+    load_patch(c), hr_run(20);
+    cut_build(a);
+    CHECK(patch == a, "states cued: no cut to the song (%u)", patch);
+    track_use(0);
+    CHECK(slots[S_ENGINE].file == fp && park_has(trk, S_ENGINE, ff), "states cued: fm's room not made behind (%d)", slots[S_ENGINE].file);
+    m = mod_pool_mark();
+    scene = 1, scene_recall(1), hr_run(2);
+    CHECK(slots[S_ENGINE].file == ff && mod_pool_mark() == m, "states cued: the launch took from the pool or no fm");
+    track_use(focus_track);
+    load_patch(was ? was : c), hr_run(20);
+    lab_forget_song(a), lab_forget_song(c);
 }
 static void cut_save_test(void)
 {
@@ -10353,6 +10408,7 @@ int main(int argc, char **argv)
     lane_timer_test();
     level_push_test();
     cut_save_test();
+    state_modules_cue();
     new_song_cut_test();
     first_engine_test();
     cut_fallback_test();

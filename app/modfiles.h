@@ -756,6 +756,8 @@ static void load_all(void)
     lfo_rng = seed_mix((uint32_t)(int32_t)mix[X_SEED] + 2u) | 1;
     out_all_off();                          /* a patch: what it sends may differ */
     load_all_deck();
+    while (park_make_next())                /* the states' other modules: their rooms, parked */
+        ;
 }
 
 #endif
