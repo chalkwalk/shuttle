@@ -183,6 +183,45 @@ static void ui_set_local(unsigned v)        /* as the knob does it: the change h
     set_paged_show(0), mix_page = was;
 }
 
+/* hold's set in the SOURCE of the track in hand (its 16 hidden params after freeze, pass, restart) */
+static unsigned hold_note(unsigned k)
+{
+    const struct slot *h = &slots[S_MIDI];
+    unsigned v;
+    if (!h->mem || strcmp(h->desc->name, "hold") || 3 + k >= h->nvalues)
+        return 128;
+    v = (unsigned)(h->value[3 + k] + 0.5f);
+    return v ? v >> 7 : 128;
+}
+static unsigned hold_count(void)
+{
+    unsigned k, c = 0;
+    for (k = 0; k < 16; k++)
+        c += hold_note(k) < 128;
+    return c;
+}
+static int hold_has(unsigned n)
+{
+    unsigned k;
+    for (k = 0; k < 16; k++)
+        if (hold_note(k) == n)
+            return 1;
+    return 0;
+}
+static unsigned hold_first(void)
+{
+    unsigned n;
+    for (n = 0; n < 128 && !hold_has(n); n++)
+        ;
+    return n;
+}
+static unsigned keys_down(void)
+{
+    unsigned n, c = 0;
+    for (n = 0; n < 128; n++)
+        c += trk->key_on_[n] != 0;
+    return c;
+}
 static unsigned held_sounding(void)
 {
     unsigned n, c = 0;
@@ -629,21 +668,6 @@ static void disable_matrix(void)
     matrix_load(S_MIDI, 0), matrix_load(S_MFX, 0);
     if (ui.running)
         play_stop(), hr_run(50);
-    {                                       /* a latched chord isn't a hung note: it stays */
-        unsigned k = 20, on = 128;
-        latch = 1, hr_key_down(k), hr_key_up(k), hr_run(20);
-        for (i = 0; i < 128; i++)
-            if (latched[i])
-                on = i;
-        CHECK(on < 128 && sounding[on], "matrix: no latched note");
-        matrix_load(S_MFX, "scale"), hr_run(20);
-        CHECK(held_sounding() == 1, "matrix: a new effect dropped the latched chord");
-        matrix_load(S_MIDI, "arp"), hr_run(20);
-        matrix_load(S_MIDI, 0), hr_run(20);
-        CHECK(held_sounding() == 1, "matrix: a new source dropped the latched chord");
-        panic(), latch = 0;
-        matrix_load(S_MFX, 0);
-    }
     ui.focus = ST_VOICE;
     if (!ui.running)                        /* as it boots */
         play_stop(), hr_run(50);
@@ -1210,7 +1234,7 @@ static void peak_steps(void)
     host_time.meter = was_m, host_time.unit = was_u;
 }
 
-/* NO + OK (UI_PANIC) quiets the unit (the review 2.5): every track's notes and latch end, not
+/* NO + OK (UI_PANIC) quiets the unit (the review 2.5): every track's notes end, not
  * only the focused one's, and a drone engine, which sounds with no notes, is muted (a live mute). */
 static void panic_quiet(void)
 {
@@ -4850,14 +4874,12 @@ static void source_test(void)
     CHECK(src_used(0) == 1, "source: after a chop called off, BACK did not undo the chop before it (%u)", src_used(0));
     with(B_TRACKS, B_NO);
     CHECK(src_used(0) == 3, "source: forward again: %u", src_used(0));
-    hr_press(B_OK);                         /* OK with the last cut's key still down (keys + OK, the latch's */
-    hr_key_down(32), hr_run(50);            /* gesture): the chop ends, nothing latched, the key not the track's */
+    hr_press(B_OK);                         /* OK with the last cut's key still down (keys + OK): the */
+    hr_key_down(32), hr_run(50);            /* chop ends, the key not the track's */
     hr_press(B_OK);
-    CHECK(chop_st == 0 && !tracks[focus_track].latch_, "source: OK with a key down did not end the chop (%u, latch %u, %s)",
-          chop_st, tracks[focus_track].latch_, status);
+    CHECK(chop_st == 0, "source: OK with a key down did not end the chop (%u, %s)", chop_st, status);
     hr_key_up(32), hr_run(5);
-    CHECK(tracks[focus_track].keys_held_ == 0 && !tracks[focus_track].key_on_[32], "source: the chop's key reached the track (%u)",
-          tracks[focus_track].keys_held_);
+    CHECK(!tracks[focus_track].key_on_[32], "source: the chop's key reached the track");
     with(B_TRACKS, B_NO);                   /* (that chop undone: the table as before) */
 
     ran = ui.running;
@@ -5694,28 +5716,7 @@ int main(int argc, char **argv)
                 hr_key_up(0);
                 hr_run(100);
             }
-            /* latched: it holds out there and ends with the next chord */
-            mix[X_MOUT] = MOUT_KEYS, mix[X_MOUT_CH] = 1;
-            ui_set_local(LOCAL_REMOTE);
-            latch = 1;
-            hr_key_down(0);
-            hr_run(50);
-            hr_key_up(0);
-            hr_run(50);
-            for (k = 0, ons[0] = 0; k < 128; k++)
-                ons[0] += out_on[k];
-            hr_key_down(2);
-            hr_run(50);
-            hr_key_up(2);
-            hr_run(50);
-            for (k = 0, ons[1] = 0; k < 128; k++)
-                ons[1] += out_on[k];
-            CHECK(ons[0] == 1 && ons[1] == 1 && !held_sounding(), "remote latch: %u then %u on out there", ons[0], ons[1]);
-            latch = 0;
             ui_set_local(LOCAL_ON);
-            for (k = 0, ons[0] = 0; k < 128; k++)
-                ons[0] += out_on[k];
-            CHECK(ons[0] == 0, "remote latch: %u left on", ons[0]);
             mix[X_MOUT] = MOUT_KEYS, mix[X_MOUT_CH] = 1;
         }
     }
@@ -6728,48 +6729,27 @@ int main(int argc, char **argv)
         CHECK(!tracks[1].muted, "track 2 not back");
         track_use(1), route(0x90, 69, 100), track_use(0), hr_run(50);
         CHECK(hr_rms > 0.002f, "track 2 back: rms %.4f", hr_rms);
-        {                                   /* a latched chord ends with the mute, returns with it */
-            unsigned k = 20;
+        {                                   /* hold's chord sounds on through a mute */
+            unsigned k = 20, n, on = 128, ran = ui.running;
             hr_run(500);
-            latch = 1, hr_key_down(k), hr_key_up(k), hr_run(20);
-            {
-                unsigned n, on = 128;
-                for (n = 0; n < 128; n++)
-                    if (latched[n])
-                        on = n;
-                CHECK(on < 128 && sounding[on], "latch: no note");
-                tmute(0, 1), hr_run(20);
-                CHECK(!sounding[on], "mute: the latched note goes on");
-                tmute(0, 0), hr_run(20);
-                CHECK(sounding[on], "unmute: the latched chord did not come back");
-                latched[on] = 0, route(0x80, on, 0), latch = 0;
-            }
-        }
-        {                                   /* the focus moves while a key is down, both tracks latched
-                                             * (2026-11-06): the key joins T1's chord (LATCH ends it), and
-                                             * its release on T2 latches nothing there */
-            unsigned k = 20, n, on = 128;
-            struct ui_action f = { 0 };
-            hr_run(500);
-            focus_track = 0, track_use(0), key_group = 0;
-            tracks[0].muted = tracks[1].muted = 0, tracks[0].latch_ = tracks[1].latch_ = 1;
-            hr_key_down(k), hr_run(20);
+            if (!ran)
+                play_stop(), hr_run(50);
+            matrix_load(S_MIDI, "hold"), hr_key_down(k), hr_key_up(k), hr_run(20);
             for (n = 0; n < 128; n++)
-                if (keys_vel[n])
+                if (sounding[n])
                     on = n;
-            CHECK(on < 128 && sounding[on], "focus: no note on T1");
-            f.type = UI_FOCUS, f.k = 1, act(&f), hr_run(20);
-            CHECK(focus_track == 1 && tracks[0].latched_[on], "focus: the key down on T1 is not in its chord");
-            CHECK(latch_mask() == 3, "the bar's latch block from T2: %x, not T1 and T2", latch_mask());
-            hr_key_up(k), hr_run(20);
-            for (n = 0; n < 128; n++)
-                CHECK(!tracks[1].latched_[n], "focus: T2 latched note %u, never played there", n);
-            f.k = 0, act(&f), hr_run(20);
-            CHECK(focus_track == 0 && trk == &tracks[0], "focus: not back on T1");
-            hr_press(B_OK), hr_run(20);
-            CHECK(!latch && !sounding[on] && !keys_vel[on], "focus: LATCH off left the note (latch %u, sounding %u, "
-                  "held %u)", latch, sounding[on], keys_vel[on]);
-            tracks[1].latch_ = 0;
+            CHECK(on < 128 && hold_has(on), "hold: no note");
+            tmute(0, 1), hr_run(20);
+            tmute(0, 0), hr_run(20);
+            CHECK(sounding[on] && hold_has(on), "unmute: hold's chord did not come back");
+            matrix_load(S_MFX, "scale"), hr_run(20);   /* a new MIDI FX gets what hold has sounding */
+            CHECK(held_sounding() == 1, "a new MIDI FX dropped hold's chord (%u)", held_sounding());
+            matrix_load(S_MFX, 0), hr_run(20);
+            CHECK(held_sounding() == 1, "a MIDI FX gone dropped hold's chord (%u)", held_sounding());
+            matrix_load(S_MIDI, 0), hr_run(20);
+            CHECK(held_sounding() == 0, "hold gone, its chord sounds on (%u)", held_sounding());
+            if (!ran)
+                play_stop(), hr_run(50);
         }
         {                                   /* a generator: counts through the mute, on the grid */
             unsigned b, heard = 0;
@@ -7675,7 +7655,7 @@ int main(int argc, char **argv)
                         CHECK(tracks[1].sounding_[50] && tracks[1].sounding_[53] && !tracks[0].sounding_[57],
                               "governor: a one-shot engine's note taken (%s)", status);
                     }
-                    /* a held note with no off coming (a latched drone; the user, 2026-11-30: "it goes
+                    /* a held note with no off coming (a held drone; the user, 2026-11-30: "it goes
                      * silent and never returns"): what the governor ended sounds again after 3 s
                      * without a cut, while what holds it still does; once let go, it stays gone */
                     tracks[1].gov_cap = 0;
@@ -8483,7 +8463,7 @@ int main(int argc, char **argv)
             CHECK(!click_wanted(), "click while only playing");
             {                               /* NO held + a key while recording: out of the steps, no note */
                 int w, sm = ui_key_semitone(0, &w);
-                unsigned n = (unsigned)(UI_LOWEST + 12 * ui.octave + ui.transpose + sm), i, taps = ui.ntaps, kh = keys_held;
+                unsigned n = (unsigned)(UI_LOWEST + 12 * ui.octave + ui.transpose + sm), i, taps = ui.ntaps, kh = keys_down();
                 float g0 = mix[X_GRID];
                 for (i = 0; strcmp(slots[S_MIDI].desc->params[i].name, "step 1"); i++)
                     ;
@@ -8495,7 +8475,7 @@ int main(int argc, char **argv)
                 hr_down(B_NO), hr_key_down(0), hr_run(3), hr_key_up(0), hr_up(B_NO), hr_run(3);
                 CHECK(slots[S_MIDI].value[i] == (float)(60 + 128 + 2048) && strstr(status, " out"),
                       "NO + key recording: step 1 = %g, %s", slots[S_MIDI].value[i], status);
-                CHECK(keys_held == kh && ui.ntaps == taps, "NO + key recording: played or tapped");
+                CHECK(keys_down() == kh && ui.ntaps == taps, "NO + key recording: played or tapped");
                 mix[X_GRID] = 0, hr_press(B_REC), hr_run(5), hr_press(B_REC), hr_run(5), mix[X_GRID] = g0;  /* (replace, the end) */
                 CHECK(rec_state(0) == MOD_RS_IDLE, "REC: still recording");
                 play_stop(), hr_run(50);
@@ -8992,26 +8972,23 @@ int main(int argc, char **argv)
               trk->lanes_.tgt[2]);
         trk->lanes_ = keep, ui.focus = f, set_paged_show(0), mix_page = was, list_pos[0] = lp, status[0] = 0, hr_run(5);
     }
-    {   /* the latch stays out of a take: a latched key recorded as held for ever, one acid note
-         * round the loop (the user, 2026-11-08); playing keeps it (keys play along) */
+    {   /* keys + OK is free now (the latch is the hold module's): nothing latches, nothing is said */
         int f0 = slots[S_MIDI].file;
         float g0 = mix[X_GRID];
+        unsigned n, held = 0;
         slots[S_MIDI].file = find_file("seq", MOD_MIDI);
         swap_slot(S_MIDI);
         if (!ui.running)
             play_stop(), hr_run(50);
-        latch = 0, hr_key_down(0), hr_press(B_OK), hr_key_up(0), hr_run(5);    /* a key + OK: latch */
-        CHECK(latch, "seq run: OK did not latch (%s)", status);
-        mix[X_GRID] = 0, hr_press(B_REC), hr_run(5);    /* a take: the latch goes */
-        CHECK(!latch && strstr(status, "latch off"), "seq take: the latch stayed (%u, %s)", latch, status);
-        hr_key_down(0), hr_press(B_OK), hr_key_up(0), hr_run(5);
-        CHECK(!latch && strstr(status, "no latch"), "seq take: OK latched (%u, %s)", latch, status);
-        play_stop(), hr_run(50);            /* stopped: the take ended, the latch welcome again */
+        status[0] = 0, hr_key_down(0), hr_press(B_OK), hr_key_up(0), hr_run(5);
+        for (n = 0; n < 128; n++)
+            held += keys_vel[n] != 0;
+        CHECK(!held && !strstr(status, "latch"), "keys + OK: %u keys held on, '%s'", held, status);
+        mix[X_GRID] = 0, hr_press(B_REC), hr_run(5);    /* a take, ended by the stop: as below wants */
+        status[0] = 0, hr_key_down(0), hr_press(B_OK), hr_key_up(0), hr_run(5);
+        CHECK(!strstr(status, "latch"), "keys + OK in a take: '%s'", status);
+        play_stop(), hr_run(50);
         CHECK(rec_state(focus_track) == MOD_RS_IDLE, "stopped: still recording");
-        hr_key_down(0), hr_press(B_OK), hr_key_up(0), hr_run(5);
-        CHECK(latch, "after the take: OK did not latch (%s)", status);
-        hr_press(B_OK), hr_run(5);
-        CHECK(!latch, "after the take: OK again left the latch on");
         {   /* a take: NO keeps it (nothing waits); BACK (TRACKS + NO) puts the steps back as they
              * were (D3, Shuttle's copy); again: forward, the take's steps */
             static float before[MAX_VALUES], after[MAX_VALUES];
@@ -9261,32 +9238,26 @@ int main(int argc, char **argv)
             hr_run(1500);
         }
     }
-    {                                       /* latched notes in a source through mutes and OK: what the user lost */
+    {                                       /* hold's notes into euclid through mutes and OK: what the user lost */
         unsigned k, n, t, sn;
         focus_track = 0, track_use(0), mix[X_GRID] = 2;
         for (t = 0; t < NTRACKS; t++)
             tracks[t].muted = tracks[t].mute_due = 0, tracks[t].live_mute = tracks[t].scene_mute = 0;
         stage(0);
-        for (k = 0; k < 30 && !(slots[S_MIDI].mem && !strcmp(slots[S_MIDI].desc->name, "euclid")); k++) {
-            hr_turn(ENC_TYPE, 1), hr_run(40);  /* (slowly: fast, five a detent) */
-            if (pending >= 0 && !strcmp(files[pending].title, "euclid"))
-                hr_press(B_OK);
-        }
-        CHECK(slots[S_MIDI].mem && !strcmp(slots[S_MIDI].desc->name, "euclid"), "the source for the latch test");
+        matrix_load(S_MIDI, "hold"), matrix_load(S_MFX, "euclid");
         if (!ui.running)
             play_stop(), hr_run(50);
-        if (latch)
-            hr_press(B_OK), hr_run(5);
-        hr_key_down(0), hr_key_down(16), hr_press(B_OK), hr_key_up(16), hr_key_up(0), hr_run(800);  /* keys + OK: latched */
+        hr_key_down(0), hr_key_down(16), hr_key_up(16), hr_key_up(0), hr_run(800);  /* held by hold */
 #define PLAYS(what) do { for (sn = 0, n = 0; n < 2000; n++) { hr_block(); for (k = 0; k < 128; k++) sn += sound_vel[k] != 0; } \
-            for (k = n = 0; k < 128; k++) n += latched[k]; \
-            CHECK(latch && n == 2 && sn > 100 && !tracks[0].muted, what ": latch %u, %u held, sounded %u, muted %u", latch, n, sn, tracks[0].muted); } while (0)
+            CHECK(hold_count() == 2 && sn > 100 && !tracks[0].muted, what ": %u held, sounded %u, muted %u", hold_count(), sn, \
+                  tracks[0].muted); } while (0)
         PLAYS("before");
-        /* out of the scope, OK with a mute waiting fires it: the latch stays */
+        /* out of the scope, OK with a mute waiting fires it: the set stays */
         hr_down(B_TRACKS), tap_black(0), hr_up(B_TRACKS), hr_run(2);
         CHECK(tracks[0].mute_due, "a mute waits");
         hr_press(B_OK), hr_run(5);
-        CHECK(latch && tracks[0].muted && !tracks[0].mute_due, "OK out of the scope: latch %u, muted %u", latch, tracks[0].muted);
+        CHECK(hold_count() == 2 && tracks[0].muted && !tracks[0].mute_due, "OK out of the scope: %u held, muted %u", hold_count(),
+              tracks[0].muted);
         hr_run(600);
         hr_down(B_TRACKS), tap_black(0), hr_up(B_TRACKS), hr_run(2);
         hr_press(B_OK), hr_run(5);
@@ -9316,13 +9287,6 @@ int main(int argc, char **argv)
         hr_up(B_TRACKS), hr_run(5);
         mix[X_GRID] = 2;
         PLAYS("two quick taps at now");
-        {                                   /* the latch shows on the track's column, muted or not */
-            static struct shuttle_view tv;
-            view_tracks(&tv);
-            CHECK(tv.col[0].held == 2 && !tv.col[1].held, "column: latched %u, %u", tv.col[0].held, tv.col[1].held);
-            tmute(0, 1), view_tracks(&tv), tmute(0, 0);
-            CHECK(tv.col[0].held == 2, "muted, the column lost the latch: %u", tv.col[0].held);
-        }
         {                                   /* a track with no voice: its column says where its notes go */
             static struct shuttle_view tv;
             unsigned ft = focus_track;
@@ -9343,26 +9307,24 @@ int main(int argc, char **argv)
         }
         hr_press(BTN_FILTER), hr_run(2);    /* (a control aimed at a knob, and its checks, went in phase 6) */
         hr_press(BTN_ARPSEQ), hr_run(2);
-        {                                   /* five latched notes, drums, euclid, through a mute */
+        {                                   /* five held notes, drums, euclid, through a mute */
             unsigned e, nn, seen[128];
             static const unsigned keys[5] = { 0, 8, 16, 24, 32 };
 #define DISTINCT(what, want) do { unsigned from = (hr_nout = 0), c = 0; memset(seen, 0, sizeof seen); hr_run(6000); \
                 for (e = from; e < hr_nout; e++) if ((hr_out[e][0] & 0xF0) == 0x90 && hr_out[e][2]) seen[hr_out[e][1]] = 1; \
-                for (e = 0; e < 128; e++) c += seen[e]; printf("  %s: %u distinct notes, %u latched, muted %u\n", what, c, ({unsigned z = 0, y; for (y = 0; y < 128; y++) z += latched[y]; z;}), tracks[0].muted); \
+                for (e = 0; e < 128; e++) c += seen[e]; printf("  %s: %u distinct notes, %u held, muted %u\n", what, c, hold_count(), tracks[0].muted); \
                 CHECK(c >= want, what ": %u distinct notes", c); } while (0)
             for (e = 0; e < nfiles && strcmp(files[e].title, "drums"); e++)
                 ;
             slots[S_ENGINE].file = (int)e, slots[S_ENGINE].nvalues = 0;
             reload_all(), hr_run(20);
-            CHECK(slots[S_ENGINE].mem && !strcmp(slots[S_ENGINE].desc->name, "drums"), "drums for the latch test");
+            CHECK(slots[S_ENGINE].mem && !strcmp(slots[S_ENGINE].desc->name, "drums"), "drums for the hold test");
             mix[X_MOUT] = MOUT_CHAIN, mix[X_GRID] = 2;
-            hr_press(B_OK), hr_run(5);    /* out of latch: its notes end */
-            CHECK(!latch, "latch left on");
             for (nn = 0; nn < 5; nn++)
                 hr_key_down(keys[nn]), hr_run(5);
-            hr_press(B_OK), hr_run(5);      /* five keys + OK: latched */
-            for (nn = 0; nn < 5; nn++)
+            for (nn = 0; nn < 5; nn++)      /* five keys, let go: a new set of five */
                 hr_key_up(keys[nn]), hr_run(5);
+            CHECK(hold_count() == 5, "five keys: %u held", hold_count());
             DISTINCT("five held", 4);
             hr_down(B_TRACKS), tap_black(0), hr_up(B_TRACKS);    /* mute, on the grid */
             hr_run(2500);
@@ -9375,28 +9337,17 @@ int main(int argc, char **argv)
             hr_down(B_TRACKS), tap_black(0), hr_up(B_TRACKS), hr_run(800);
             hr_down(B_TRACKS), tap_black(0), hr_up(B_TRACKS), hr_run(800);
             DISTINCT("after a mute at once", 4);
-            /* the only way five becomes one: a key on the muted track, unheard. Not any more */
+            /* a key on the muted track: frozen, the set stays (what a latch did by itself) */
+            matrix_set(S_MIDI, "freeze", 1);
             tmute(0, 1), hr_run(50);
             hr_key_down(0), hr_run(20), hr_key_up(0), hr_run(20);
-            for (nn = e = 0; e < 128; e++)
-                nn += latched[e];
-            CHECK(nn == 5 && !keys_held, "a key on a muted latch: %u held, %u keys", nn, keys_held);
-            CHECK(strstr(status, "latch kept"), "no word of it: '%s'", status);
+            CHECK(hold_count() == 5 && !keys_down(), "frozen: a key on the muted track: %u held, %u keys", hold_count(), keys_down());
             tmute(0, 0), hr_run(50);
             DISTINCT("after a key on the muted track", 4);
-            hr_key_down(8), hr_run(5), hr_key_up(8), hr_run(5);  /* heard: a new chord, as ever */
-            for (nn = e = 0; e < 128; e++)
-                nn += latched[e];
-            CHECK(nn == 1, "a key on the open track: %u held", nn);
-            hr_press(B_OK), hr_run(5);    /* OK: the whole key group */
-            CHECK(!latch, "latch still on");
-            key_group = 3;
-            hr_key_down(0), hr_press(B_OK), hr_key_up(0), hr_run(5);
-            CHECK(tracks[0].latch_ && tracks[1].latch_, "OK with a group: %u %u", tracks[0].latch_, tracks[1].latch_);
-            hr_press(B_OK), hr_run(5);
-            CHECK(!tracks[0].latch_ && !tracks[1].latch_, "OK with a group, off: %u %u", tracks[0].latch_, tracks[1].latch_);
-            CHECK(!tracks[2].latch_ && trk == &tracks[0], "OK reached past the group");
-            key_group = 0, hr_press(B_OK), hr_run(5);
+            matrix_set(S_MIDI, "freeze", 0), hr_run(5);
+            hr_key_down(8), hr_run(5), hr_key_up(8), hr_run(5);  /* latching: a new chord, as ever */
+            CHECK(hold_count() == 1, "a key, latching: %u held", hold_count());
+            matrix_load(S_MFX, 0), matrix_load(S_MIDI, "euclid"), hr_run(20);  /* (as before hold: euclid the source) */
             mix[X_GRID] = 2, mix[X_MOUT] = MOUT_KEYS;
         }
         {                                   /* a scene stored before a track existed keeps it out */
@@ -9984,11 +9935,12 @@ int main(int argc, char **argv)
         focus_track = 0, track_use(0), status[0] = 0;
         (void)k;
     }
-    {   /* the latch: pending while stopped, its own in each state, saved; black 11/12 the next free */
+    {   /* hold's set: silent while stopped, its own in each state, saved; black 11/12 the next free */
         unsigned n, a = 128, b = 128, k, s;
         int f = find_file("polysaw", MOD_ENGINE);
         focus_track = 0, track_use(0);
         slots[S_ENGINE].file = f, slots[S_ENGINE].nvalues = 0, swap_slot(S_ENGINE);
+        matrix_load(S_MIDI, "hold");
         for (s = 0; s < NSCENES; s++)
             scenes[s].used = s == scene;
         for (s = 0; s < NSETS; s++)
@@ -9997,23 +9949,20 @@ int main(int argc, char **argv)
         if (!ui.running)
             play_stop();
         hr_run(500);
-        latch = 1, hr_key_down(20), hr_key_up(20), hr_run(20);
-        for (n = 0; n < 128; n++)
-            if (latched[n])
-                a = n;
-        CHECK(a < 128 && sounding[a] && !latch_pend, "latch: not sounding while running");
+        hr_key_down(20), hr_key_up(20), hr_run(20);
+        a = hold_first();
+        CHECK(a < 128 && sounding[a], "hold: not sounding while running");
         play_stop(), hr_run(20);
-        CHECK(!ui.running && !sounding[a] && latched[a] && latch_pend, "stop: the latch not pending (%u %u %u)",
-              sounding[a], latched[a], latch_pend);
+        CHECK(!ui.running && !sounding[a] && hold_has(a), "stop: hold's set not silent and kept (%u %u)", sounding[a], hold_has(a));
         play_stop(), hr_run(20);
-        CHECK(ui.running && sounding[a] && !latch_pend, "start: the latch not back");
+        CHECK(ui.running && sounding[a], "start: hold's set not back");
         play_stop(), hr_run(20);
-        hr_key_down(22), hr_key_up(22), hr_run(20);     /* stopped, played by hand: sounds at once */
-        for (n = 0; n < 128; n++)
-            if (latched[n])
-                b = n;
-        CHECK(b < 128 && b != a && !latched[a] && sounding[b] && !latch_pend, "stopped: a new chord not sounding");
+        hr_key_down(22), hr_run(20);        /* stopped, played by hand: sounds while held */
+        b = hold_first();
+        CHECK(b < 128 && b != a && !hold_has(a) && sounding[b], "stopped: a new chord not sounding");
+        hr_key_up(22), hr_run(20);
         play_stop(), hr_run(20);   /* running */
+        CHECK(sounding[b], "started: the new chord not sounding");
         s = scene;
         scene_store(scene);                 /* chord b kept (a tweak reaches a state only by KEEP) */
         {                                   /* SAVE held + an empty state's key: a copy there, then go */
@@ -10024,17 +9973,17 @@ int main(int argc, char **argv)
             kj = 8 * ((5 + j) % 5) + 5 + (5 + j) / 5;   /* black 6 + j */
             hr_down(B_TRACKS), hr_down(B_KEEP), hr_key_down(kj), hr_key_up(kj), hr_up(B_KEEP);
             hr_key_down(kj), hr_key_up(kj), hr_key_down(kj), hr_key_up(kj), hr_up(B_TRACKS), hr_run(20);   /* twice: now */
-            CHECK(scene == j && scene != s && scenes[scene].used && latched[b] && sounding[b],
+            CHECK(scene == j && scene != s && scenes[scene].used && hold_has(b) && sounding[b],
                   "SAVE + black %u: not a copy (%s)", 6 + j, status);
         }
         k = scene;
         hr_key_down(20), hr_key_up(20), hr_run(20);     /* the new state's chord: a */
-        CHECK(latched[a] && !latched[b] && sounding[a], "the new state's chord");
+        CHECK(hold_has(a) && !hold_has(b) && sounding[a], "the new state's chord");
         scene_store(scene);                 /* chord a kept */
         scene_go(s, 0), hr_run(20);
-        CHECK(latched[b] && !latched[a] && sounding[b] && !sounding[a], "back: the first state's chord");
+        CHECK(hold_has(b) && !hold_has(a) && sounding[b] && !sounding[a], "back: the first state's chord");
         scene_go(k, 0), hr_run(20);
-        CHECK(latched[a] && !latched[b] && sounding[a] && !sounding[b], "again: the second state's chord");
+        CHECK(hold_has(a) && !hold_has(b) && sounding[a] && !sounding[b], "again: the second state's chord");
         for (n = 0; n < 5; n++) {           /* SAVE + black 11-15: the scenes stored */
             unsigned kn = 8 * ((10 + n) % 5) + 5 + (10 + n) / 5;
             hr_down(B_TRACKS), hr_down(B_KEEP), hr_key_down(kn), hr_key_up(kn), hr_up(B_KEEP), hr_up(B_TRACKS), hr_run(5);
@@ -10043,29 +9992,26 @@ int main(int argc, char **argv)
             CHECK(sets[n].used && sets[n].state[0] == scene, "SAVE + black %u: scene %u not stored (%s)", 11 + n, n + 1, status);
         }
         scene_go(k, 0), hr_run(20);
-        CHECK(cfg_write("1:/LATCH.CFG", 0), "latch: save");
+        CHECK(cfg_write("1:/HOLD.CFG", 0), "hold: save");
         {
             static char txt[CFG_MAX];
             unsigned len = cfg_text(txt, sizeof txt, 0, 0, ~0u, 0, 0);
             txt[len < sizeof txt ? len : sizeof txt - 1] = 0;
-            CHECK(strstr(txt, "\nH "), "latch: no H line");
+            CHECK(!strstr(txt, "\nH ") && strstr(txt, "\n0 hold"), "hold: an H line, or no hold line");
         }
         play_stop(), hr_run(20);   /* stopped */
-        latch = 0, memset(latched, 0, sizeof latched), latch_pend = 0;
-        CHECK(cfg_load("1:/LATCH.CFG"), "latch: load");
+        CHECK(cfg_load("1:/HOLD.CFG"), "hold: load");
         load_all(), hr_run(20);
         track_use(0);
-        CHECK(latch && latched[a] && !latched[b] && latch_pend && !sounding[a], "loaded: the latch not pending");
+        CHECK(hold_has(a) && !hold_has(b) && !sounding[a], "loaded: hold's set not kept, or sounding stopped");
         play_stop(), hr_run(20);
         track_use(0);
-        CHECK(sounding[a] && !latch_pend, "loaded, started: the latch not sounding");
+        CHECK(sounding[a], "loaded, started: hold's set not sounding");
         scene_go(s, 0), hr_run(20);
-        CHECK(latched[b] && sounding[b] && !sounding[a], "loaded: the first state's chord");
-        f_unlink("1:/LATCH.CFG");
+        CHECK(hold_has(b) && sounding[b] && !sounding[a], "loaded: the first state's chord");
+        f_unlink("1:/HOLD.CFG");
         play_stop(), hr_run(20);
-        for (n = 0; n < 128; n++)
-            latched[n] = 0;
-        latch = 0, latch_pend = 0, route(0xB0, 123, 0), hr_run(20);
+        matrix_load(S_MIDI, 0), route(0xB0, 123, 0), hr_run(20);
         slots[S_ENGINE].file = -1, swap_slot(S_ENGINE), status[0] = 0;
     }
     {   /* a track's state leaves the set's alone: tempo, master, send B's return */
@@ -10127,8 +10073,6 @@ int main(int argc, char **argv)
         stage(0);
         if (slots[S_MIDI].mem)
             slots[S_MIDI].file = -1, swap_slot(S_MIDI);
-        if (latch)
-            hr_press(B_OK), hr_run(5);
         if (!ui.running)
             play_stop(), hr_run(50);
         bar = (host_time.meter ? host_time.meter : 4) * beat_ticks();
@@ -10264,6 +10208,6 @@ int main(int argc, char **argv)
     }
     CHECK(!sc_msg_over, "a status text runs off the screen (%u times; the first: \"%s\", %d of %d px)", sc_msg_over,
           sc_msg_long, fb_text_width(sc_msg_long, 1), W - 8);   /* (the review 2026-11-27 C17) */
-    printf("PASS: shuttle (app/main.c on tools/hostrack, the grammar of docs/ux/PLAN.md): held notes through FX/VOICE swaps and no engine, MIDI FX list and slot, TYPE guard (TYPE then OK loads), scenes and CC 85, scene glide, KEEP (a name assigned), a new song from the set's SONG, Program Change in and out, LFOs, disk owner, song format 2 (an old song refused, untouched), a module grown since the song, bend / wheel / aftertouch, per-note pressure and release velocity, MPE, midi channel, MIDI out, voice limit, CC 123, tracks, the SET face and its levels, mutes on the grid, states and scenes on TRACKS + black, key group, the set (TRACKS + OK: SONG page 1 tempo, key, scale, grid, its name page two words on encoders 1 and 2; the sends; INSERT the master section; MIX the master level first), SET.CFG as R (an older S not read), estimate, governor, aux, the looper on the record seam (REC: a free take, played, overdubbed; a take of whole bars; KEEP + REC the last bars; BACK its last layer; `from` another track), relaunch (track held + PLAY), a second track (saved and loaded, its MIDI channel, its MIDI in the MPE zone, muted and back, on the bar, double tap, OK), effects asleep, a stage held + TYPE its pages, set list, BACK (one copy: a swap, a state, a scene, a song loaded; again forward; on the grid), over the budget asked (NO calls it off), the latch (keys + OK) pending and per state, the next free state and scene, the record seam on seq (REC armed, on the grid, OK now, PLAY or the first key starting it, a first take's bar, an overdub, stopping ends it, NO held wipes, its tap, NO + a key, the latch kept out, the count-in), step entry on the step page with REC (a key, a chord, a tie, a rest by moving past, audition unlit), KEEP + REC a capture, BACK a take, the parameter flags and cost_m, values by name, the state block, NO + OK quiets every track and the drones, the downbeat's peak looked ahead to, MIX's knob page and list (one LFO, the wiring and the stage levels on the list, scrolled by TYPE; a track held in SET turns its VOICE page 1), the set's list, scenes launched on release and morphed by hand, a send kept through a song change and its tail heard through the switch, a bounce of two drones to a loop on T5 (saved with the song to a USB stick's LOOPS/ and read back, asked with no stick or no room; fed and baked sends, no jump at the swap, again on its bars, called off by a stop; by the panel: TRACKS + a black key (group), KEEP + black in place on the group's highest track, BACK to before it, NO off), Shuttle's folder (1:/SHUTTLE reads its own modules only; a Shuttle started from a stick's 0:/SHUTTLE reads its modules and keeps its settings there, its modules kept when it goes)\n");
+    printf("PASS: shuttle (app/main.c on tools/hostrack, the grammar of docs/ux/PLAN.md): held notes through FX/VOICE swaps and no engine, MIDI FX list and slot, TYPE guard (TYPE then OK loads), scenes and CC 85, scene glide, KEEP (a name assigned), a new song from the set's SONG, Program Change in and out, LFOs, disk owner, song format 2 (an old song refused, untouched), a module grown since the song, bend / wheel / aftertouch, per-note pressure and release velocity, MPE, midi channel, MIDI out, voice limit, CC 123, tracks, the SET face and its levels, mutes on the grid, states and scenes on TRACKS + black, key group, the set (TRACKS + OK: SONG page 1 tempo, key, scale, grid, its name page two words on encoders 1 and 2; the sends; INSERT the master section; MIX the master level first), SET.CFG as R (an older S not read), estimate, governor, aux, the looper on the record seam (REC: a free take, played, overdubbed; a take of whole bars; KEEP + REC the last bars; BACK its last layer; `from` another track), relaunch (track held + PLAY), a second track (saved and loaded, its MIDI channel, its MIDI in the MPE zone, muted and back, on the bar, double tap, OK), effects asleep, a stage held + TYPE its pages, set list, BACK (one copy: a swap, a state, a scene, a song loaded; again forward; on the grid), over the budget asked (NO calls it off), hold (latching, silent while stopped, its own set in each state, saved), keys + OK free, the next free state and scene, the record seam on seq (REC armed, on the grid, OK now, PLAY or the first key starting it, a first take's bar, an overdub, stopping ends it, NO held wipes, its tap, NO + a key, the count-in), step entry on the step page with REC (a key, a chord, a tie, a rest by moving past, audition unlit), KEEP + REC a capture, BACK a take, the parameter flags and cost_m, values by name, the state block, NO + OK quiets every track and the drones, the downbeat's peak looked ahead to, MIX's knob page and list (one LFO, the wiring and the stage levels on the list, scrolled by TYPE; a track held in SET turns its VOICE page 1), the set's list, scenes launched on release and morphed by hand, a send kept through a song change and its tail heard through the switch, a bounce of two drones to a loop on T5 (saved with the song to a USB stick's LOOPS/ and read back, asked with no stick or no room; fed and baked sends, no jump at the swap, again on its bars, called off by a stop; by the panel: TRACKS + a black key (group), KEEP + black in place on the group's highest track, BACK to before it, NO off), Shuttle's folder (1:/SHUTTLE reads its own modules only; a Shuttle started from a stick's 0:/SHUTTLE reads its modules and keeps its settings there, its modules kept when it goes)\n");
     return 0;
 }

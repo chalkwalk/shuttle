@@ -37,7 +37,7 @@ class Vocab:
         self.used, self.unmatched = {}, {}
         self.held, self.moved, self.since = [], set(), {}
         self.face, self.focus, self.last = "SOUND", None, (None, 0.0)
-        self.keys = 0                                   # keys held down (a chord, for the latch)
+        self.keys = 0                                   # keys held down (a chord: keys + OK)
 
     # what the script did
     def down(self, b):
@@ -156,9 +156,9 @@ class Vocab:
                 self.focus = b
             return
         if b == "OK" and self.keys:
-            self.use("OK", "latch the keys held")
+            self.use("OK", "OK if something is asked; else free")
             return
-        mean = {"OK": "yes; else all that waits, now; else let the latch go", "NO": "call off all that waits or is asked",
+        mean = {"OK": "yes; else all that waits, now", "NO": "call off all that waits or is asked",
                 "REC": "record on the focused track", "PLAY": "play / stop", "KEEP": "says to hold it",
                 "UP": "octave", "DOWN": "octave"}.get(b)
         if b == "TRACKS":                               # latch: twice; let go: once; once on SOUND: the hint
@@ -226,11 +226,11 @@ def test():
     v.notes([0, 5])
     v.down("REC"), v.turn("TYPE"), v.up("REC")          # a gesture the table doesn't have
     want = {"focus the stage", "the focused one again: its next page", "the focused stage's pages (empty: its module, OK loads)",
-            "yes; else all that waits, now; else let the latch go", "focus that track", "low five: that track's mute, on the grid",
+            "yes; else all that waits, now", "focus that track", "low five: that track's mute, on the grid",
             "middle five: keep a state there", "middle five: a state, on the grid", "middle five: the state now", "says to tap it twice",
             "latch the SET face", "focus that track (latched: as with TRACKS held)", "the grid, as with TRACKS held (low: mutes)",
             "back to the SOUND face", "the set: in (on SONG page 1), or out", "levels of tracks 2-5", "BACK: the last destructive act undone (again: redone)",
-            "wipe what passes while held", "the tempo", "latch the keys held", "notes"}
+            "wipe what passes while held", "the tempo", "OK if something is asked; else free", "notes"}
     got = {v.rows[i]["meaning"] for i in v.used}
     print(v.report())
     assert got == want, (sorted(got - want), sorted(want - got))

@@ -1330,7 +1330,7 @@ int main(int argc, char **argv)
             CHECK(fb[202 * W + i] == S_BG && fb[203 * W + i] == S_BG, "the stage left under the columns");
         /* the columns under the strip's (screen v2, stage 3): the same 48 px pitch and 47 px cells,
          * the same marks: focus framed white on the lighter cell, mute a red line where the level
-         * is, the level green then amber at the strip's split, latch a cyan top edge */
+         * is, the level green then amber at the strip's split */
         CHECK(fb[48 * W + 1 * 48 + 40] == S_LINE, "the focused head isn't the strip's lit cell (%04x)", fb[48 * W + 1 * 48 + 40]);
         CHECK(fb[88 * W + 1 * 48] == S_TEXT && fb[88 * W + 1 * 48 + 46] == S_TEXT && fb[189 * W + 1 * 48 + 30] == S_TEXT,
               "the focused column isn't framed white");
@@ -1338,7 +1338,7 @@ int main(int argc, char **argv)
         CHECK(fb[88 * W + 2 * 48] != S_TEXT, "an unfocused column framed");
         CHECK(fb[48 * W + 2 * 48 + 46] == S_CELL && fb[48 * W + 2 * 48 + 47] == S_BG,
               "a head isn't the strip's 47 px cell (%04x %04x)", fb[48 * W + 2 * 48 + 46], fb[48 * W + 2 * 48 + 47]);
-        CHECK(fb[48 * W + 0 * 48 + 40] == S_CELL, "a grouped head filled (cyan is the latch's edge now)");
+        CHECK(fb[48 * W + 0 * 48 + 40] == S_CELL, "a grouped head filled");
         for (px = 0, i = 0; i < W * 10; i++)  /* no level bar in the columns: the strip has it */
             px += fb[(93 + i / W) * W + i % W] == SR(R_LEVEL_HOT) && i % W < 3 * 48;
         CHECK(px == 0, "a level bar in the columns (%u)", px);
@@ -1364,12 +1364,6 @@ int main(int argc, char **argv)
                 ;
             flush_all();
         }
-        tv.col[0].held = 3;              /* the latch, on a column */
-        CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "the latch: one column");
-        flush_all();
-        for (px = 0, i = 0; i < 48 * 14; i++)
-            px += fb[(123 + i / 48) * W + i % 48] == SR(R_LATCH);
-        CHECK(px > 10, "no LAT on the column: %u", px);
         tv.col[1].wait = 2;
         before = writes;
         CHECK(screen_draw(&tv) == 12 && !screen_draw(&tv), "a countdown: one column");
@@ -1399,7 +1393,7 @@ int main(int argc, char **argv)
     }
 
     v.pending = 0, v.focus = 4, v.mod_name = "mix", v.licence = 0, v.view = VIEW_MIX, v.params = saw_p;
-    v.latch_on = 1, v.octave = 1, v.transpose = -2, v.patch_shown = 8;
+    v.octave = 1, v.transpose = -2, v.patch_shown = 8;
     screen_draw_all(&v);
     flush_all();
     CHECK(!memcmp(lcd_shadow, fb, sizeof fb), "MIX");
@@ -1427,7 +1421,7 @@ int main(int argc, char **argv)
     }
 
     /* choosing the MIDI effect: SOURCE's box split, the TYPE hint, what the module does */
-    v.latch_on = 0, v.octave = 0, v.transpose = 0;
+    v.octave = 0, v.transpose = 0;
     v.focus = 1, v.pending = "scale", v.stage_label = "MIDI FX";
     v.mod_name = "-", v.view = VIEW_EMPTY, v.params = saw_p, v.nparams = 4;
     v.info = "Scale quantiser: moves notes into a key (or drops the others), then shifts by degrees.";
@@ -1718,12 +1712,12 @@ int main(int argc, char **argv)
         CHECK(sc_bot_x(2, 4) + 7 <= W, "bottom bar: the last cell off the screen");
     }
     {                                       /* the track strip (screen v2): a column a track, its level,
-                                             * mute, focus and latch, under the top bar */
+                                             * mute and focus, under the top bar */
         struct shuttle_view s;
         unsigned calls2, col;
         memset(&s, 0, sizeof s);
         s.track = 2, s.trk_used = 0x0F, s.tpeak[0] = 0.5f, s.tpeak[1] = 0.9f, s.tpeak[2] = 0.6f;
-        s.mute_mask = 1u << 2, s.latch_mask = 1u << 3;
+        s.mute_mask = 1u << 2;
         for (calls2 = 0; sc_strip(&s) && calls2 < 4; calls2++)
             ;
         col = 1 * SC_STRIP_COL;
@@ -1731,7 +1725,7 @@ int main(int argc, char **argv)
               "the focused track (T2) not framed white");
         CHECK(fb[2 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] == SR(R_MUTE), "T3 muted: no red line (%04x)",
               fb[2 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W]);
-        CHECK(fb[3 * SC_STRIP_COL + 20 + SC_STRIP_Y * W] == SR(R_LATCH), "T4 latched: no cyan edge");
+        CHECK(fb[3 * SC_STRIP_COL + 20 + SC_STRIP_Y * W] == S_CELL, "T4: its top edge marked (the latch's went to hold)");
         CHECK(fb[0 * SC_STRIP_COL + 6 + (SC_STRIP_Y + 3) * W] == SR(R_LEVEL), "T1 at 0.5: not green");
         CHECK(fb[1 * SC_STRIP_COL + 3 + 34 + (SC_STRIP_Y + 3) * W] == SR(R_LEVEL_HOT), "T2 at 0.9: not amber near its top");
         CHECK(fb[4 * SC_STRIP_COL + 20 + (SC_STRIP_Y + 3) * W] != SR(R_LEVEL), "T5 silent: a level");

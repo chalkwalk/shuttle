@@ -154,9 +154,6 @@ static void cfg_begin_track(unsigned t)
          * send effect loaded */
         trk->level = 100, trk->pan = 0, trk->send = 0, trk->send2 = 0, mix[X_INCH] = trk->midi_ch = t + 1;
         trk->state_due = -1, trk->deviated = 0, trk->changed = 0;
-        if (latch && !latch_pend)           /* a track going back keeps its modules: its chord ends */
-            latch_sound(0);
-        latch = 0, latch_pend = 0, memset(latched, 0, sizeof latched);
         mix[X_VOICES] = mix_params[X_VOICES].def;
         mix[X_MOUT] = mix_params[X_MOUT].def, mix[X_MOUT_CH] = t + 1;   /* as MIDI in: its number */
         mix[X_PGM] = 0, trk->pgm_sent = 0;
@@ -205,7 +202,7 @@ static int cfg_load_begin(const char *text, unsigned n)
 }
 
 /* Up to max of the song's lines (from cfg_load_begin): 1 while more are left; with the last, the
- * song is read whole (its MIX in range, each track's latch). */
+ * song is read whole (its MIX in range). */
 static int cfg_load_lines(unsigned max)
 {
     char *p, *e, *next;
@@ -393,22 +390,8 @@ static int cfg_load_lines(unsigned max)
             }
             continue;
         }
-        if (*p == 'H') {                    /* a state's latch: "H j note note ..." */
-            unsigned j;
-            int used;
-            char *q;
-            if (cfg_uints(p, &j, 1, &used, 0) < 1 || j >= NSCENES)
-                continue;
-            scenes[j].latch_on = 1;
-            for (p += used; p < e; p = q) {
-                long v = strtol(p, &q, 10);
-                if (q == p)
-                    break;
-                if (v >= 0 && v < 128)
-                    scenes[j].lnotes[v >> 3] |= (uint8_t)(1u << (v & 7));
-            }
-            continue;
-        }
+        if (*p == 'H')                      /* a state's latch, before hold (2026-12-03): */
+            continue;                       /* dropped (tools/latch_to_hold.py converts one) */
         if (*p == 'C' || *p == 'c') {       /* a scene's values */
             unsigned j, sl2, k2 = 0, max, u2[2];
             int used;
@@ -495,13 +478,6 @@ static int cfg_load_lines(unsigned max)
     for (s = 0; s < NMIX; s++)              /* MIX's, kept in range (a NaN: the default) */
         if (!(mix[s] >= mix_params[s].min && mix[s] <= mix_params[s].max))
             mix[s] = mix[s] > mix_params[s].max ? mix_params[s].max : mix[s] < mix_params[s].min ? mix_params[s].min : mix_params[s].def;
-    for (t = 0; t < NTRACKS; t++) {         /* each track's latch: its state's, pending */
-        if (cfg_track >= 0 && t != (unsigned)cfg_track)
-            continue;
-        track_use(t);
-        if (scenes[scene].used)
-            latch_recall(&scenes[scene]);
-    }
     if (cfg_track < 0) {                    /* a scene with no mix (an older song): the song's */
         unsigned j;
         for (j = 0; j < NSETS; j++)

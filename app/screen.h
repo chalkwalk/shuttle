@@ -1,7 +1,7 @@
 /* Shuttle's screen (docs/ux/PLAN.md 2.2): drawn into sdk/fb.h's framebuffer from a
  * struct shuttle_view, so it builds on the host too (tests/host/screen_test.c renders it).
  *
- *     0  status bar: patch, latch, octave/transpose, tempo, clock, transport and bar.beat, CPU
+ *     0  status bar: patch, octave/transpose, tempo, clock, transport and bar.beat, CPU
  *    26  the chain: five boxes, as the five stage buttons
  *    60  the focused stage: its name, module, licence
  *    98  its picture: Euclid rings, the notes sounding, levels
@@ -45,7 +45,8 @@ enum sc_role {
     R_METER,             /* a setting's meter (MIX's levels, GR, OUT) */
     R_ROUTE,             /* where sound or notes go (sends, MIDI out) */
     R_MUTE,              /* muted */
-    R_LATCH,             /* held by the latch */
+    R_LATCH,             /* (unused since the latch went to hold: kept, the roles' numbers are the
+                          * modules', msdk/modview.h MOD_R_*) */
     R_GROUP,             /* played with the focused track */
     R_STATE,             /* a state on, voices sounding */
     R_SCENE,             /* a scene on */
@@ -222,7 +223,6 @@ struct track_col {                          /* a column of the track scope's scr
     unsigned cost;                          /* tenths of a % */
     const char *due;                        /* what waits for the grid, or 0 */
     unsigned wait;                          /* beats until it lands (0: now, or stopped) */
-    unsigned held;                          /* notes the latch holds */
     unsigned midi, out_ch;                  /* no voice (an external synth's); MIDI out's channel, 0 off */
     unsigned changed;                       /* played with since its state was kept: "*" */
     unsigned mute_dev;                      /* mute differs from the active scene: "+" */
@@ -264,11 +264,10 @@ struct sc_list {
                                              * shows again (dimmer) only the numbered lines past its end */
 };
 struct shuttle_view {
-    unsigned patch, patch_shown, bpm10, running, cpu, latch_on;
+    unsigned patch, patch_shown, bpm10, running, cpu;
     char song[16];                          /* the song heard's short form (names.h): FaWi; BACKGROUND FaWi */
     char setst[24];                         /* the set: the list's place, the song behind (C2/5~ >MeQu60%!) */
     uint8_t battery;                        /* 0: AC (hidden), 1: BAT!, 2: B1, 3: B2, 4: B3 */
-    unsigned latch_mask;                    /* bit t: track t + 1 holds a latch (the strip's cyan edge) */
     unsigned mute_mask;                     /* bit t: track t + 1 muted (the strip's red line) */
     float tpeak[5];                         /* each track's output peak now, 0-1 (the strip's meters) */
     unsigned mixer;                         /* track scope: a mixer page (TYPE is track 1) */
@@ -638,7 +637,7 @@ static void sc_cap(int x, int y, char c, uint16_t fg)
  * fixed places so nothing moves: REC's circle, PLAY's icon, bar.beat, the tempo, the clock (its
  * letter left of a small clock; lost: crossed red), the battery on batteries. The fill is the
  * load's colour; until the CPU's side strip (stage 4) a line along the foot says the CPU. The
- * track, the latch, the octave, the state and the scene left it (the strip; the bottom bar). */
+ * track, the octave, the state and the scene left it (the strip; the bottom bar). */
 #define SC_TOP_H        16
 #define SC_REC_X        121                 /* REC's circle: its centre */
 #define SC_REC_Y        7
@@ -741,7 +740,7 @@ static int sc_status(const struct shuttle_view *v)
 
 /* The track strip (screen v2): under the top bar, a column a track over its button, its level
  * now (green, amber near the top), muted a red line in its place, the focused track framed
- * white, a latch a cyan edge along its top. A live readout: rate limited as the master's meters. */
+ * white. A live readout: rate limited as the master's meters. */
 /* The strip sits under the top bar, over the stage buttons: the screen goes from the song to
  * all tracks to the focused track to its page (2026-12-02: tried under the buttons, where it
  * joined TRACKS' columns, but it cut the buttons from the page they pick; the owner kept it here). */
@@ -762,7 +761,7 @@ static int sc_strip(const struct shuttle_view *v)
         float p = v->tpeak[t] > 1 ? 1 : v->tpeak[t] < 0 ? 0 : v->tpeak[t];
         lv[t] = v->mute_mask >> t & 1 ? -1 : (int)(p * 41 + 0.5f);
     }
-    snprintf(head, sizeof head, "%u|%x|%x|%x", v->track, v->mute_mask, v->latch_mask, v->trk_used);
+    snprintf(head, sizeof head, "%u|%x|%x", v->track, v->mute_mask, v->trk_used);
     snprintf(sig, sizeof sig, "%s|%d %d %d %d %d", head, lv[0], lv[1], lv[2], lv[3], lv[4]);
     n = strlen(head);                       /* only a level changed: it can wait its turn */
     if (sc_sig[SC_STRIP_SIG][0] && !strncmp(sc_sig[SC_STRIP_SIG], head, n) && sc_sig[SC_STRIP_SIG][n] == '|'
@@ -786,8 +785,6 @@ static int sc_strip(const struct shuttle_view *v)
         }
         if (foc)
             fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, S_TEXT);
-        if (v->latch_mask >> t & 1)
-            fb_rect(x, SC_STRIP_Y, SC_STRIP_COL - 1, 1, SR(R_LATCH));
     }
     return 1;
 }
@@ -1842,7 +1839,7 @@ static int sc_mgrid(const struct shuttle_view *v)
 static void sc_col(const struct track_col *c, unsigned t, unsigned half)
 {
     /* under the strip's column and in its marks (screen v2, stage 3): the same 47 px cell, focus
-     * the lighter cell framed white, latch a cyan top edge, mute a red line where the level is */
+     * the lighter cell framed white, mute a red line where the level is */
     int x = (int)t * SC_COL, mid = x + SC_COL / 2, w = SC_COL - 1, on = c->name[1] != 0;
     uint16_t head = c->focus ? (half ? S_HALF : S_LINE) : half ? S_HALF_DIM : S_CELL;   /* (half: violet) */
     char s[16];
@@ -1877,9 +1874,6 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
             snprintf(s, sizeof s, "%u", c->wait);
             fb_text_centre(mid - 1, 149 - 12, s, SR(R_DUE), FB_CLEAR, 1);
         }
-    } else if (c->held) {                /* held by the latch, muted or not: how many shows a loss */
-        snprintf(s, sizeof s, "LAT%u", c->held);
-        fb_text_centre(mid - 1, 135 - 12, s, SR(R_LATCH), FB_CLEAR, 1);
     }
     snprintf(s, sizeof s, "%u.%u%%", c->cost / 10, c->cost % 10);
     fb_text_centre(mid - 1, 186 - 12, s, S_MUTED, FB_CLEAR, 1);   /* (inside the focus frame, 46..189) */
@@ -1913,8 +1907,8 @@ static int sc_tracks(const struct shuttle_view *v)
     }
     for (t = 0; t < 5; t++) {
         const struct track_col *c = &v->col[t];
-        snprintf(sig, sizeof sig, "%s|%u|%u|%u|%u|%u%u|%u%u|%u|%u|%u|%s|%u|%u|%u|%u", c->name, c->voices, c->limit, c->level, c->state,
-                 c->deviated, c->changed, c->muted, c->mute_dev, c->focus, c->group, c->cost, c->due ? c->due : "", c->wait, c->held,
+        snprintf(sig, sizeof sig, "%s|%u|%u|%u|%u|%u%u|%u%u|%u|%u|%u|%s|%u|%u|%u", c->name, c->voices, c->limit, c->level, c->state,
+                 c->deviated, c->changed, c->muted, c->mute_dev, c->focus, c->group, c->cost, c->due ? c->due : "", c->wait,
                  c->midi ? c->out_ch + 1 : 0, v->half);
         if (sc_changed(13 + t, sig)) {
             sc_col(c, t, v->half);

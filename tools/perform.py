@@ -556,16 +556,16 @@ def new_set(u):
 
 
 def bells(u):
-    u.say("T5: focus, VOICE %s at two voices, SOURCE euclid, a chord latched" % BELLS)
+    u.say("T5: focus, VOICE %s at two voices, SOURCE hold, MIDI FX euclid, a chord held" % BELLS)
     u.focus(5)
     voice(u, BELLS)
     u.set("MIX", "voices", 2, tol=0.1)
-    u.load("SOURCE", "euclid")
+    u.load("SOURCE", "hold")
+    u.load("MFX", "euclid")
     chord = [KEYS[n] for n in (21, 24, 28)]
     u.notes_down(chord)
     time.sleep(0.2)
-    u.tap("OK")
-    u.notes_up(chord)
+    u.notes_up(chord)                                   # hold keeps them
     mix_track(u, level=6)
     u.shot("bells")
 

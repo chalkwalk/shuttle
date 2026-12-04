@@ -85,10 +85,11 @@ enum {
     UI_KEEP_CUR,    /* KEEP held + OK: update the current scene in place */
     UI_BOUNCE,      /* KEEP held + low black: track k kept as audio (the bounce in place) */
     UI_KEEP_LAST,   /* KEEP held + REC: keep the last bars just played */
-    UI_OK,          /* yes; else all that waits, now; else let the latch go */
+    UI_OK,          /* yes; else all that waits, now */
     UI_BYPASS,      /* SOUND: a stage held + OK: bypass it */
     UI_SOLO,        /* SET: a track held + OK: solo it */
-    UI_LATCH,       /* note keys held + OK: latch them */
+    UI_KEYS_OK,     /* note keys held + OK: OK if something is asked, else nothing (free:
+                     * the latch it was is the hold module now, 2026-12-03) */
     UI_PANIC,       /* NO held + OK: all notes off */
     UI_NO,          /* NO tapped alone: call off all that waits or is asked; and what its press
                      * wiped since `at` comes back (D22: a tap wipes nothing) */
@@ -169,10 +170,10 @@ static const struct ui_rule ui_grammar[] = {
     { "black keys", "shift:KEEP", "any", "hold + press", "high five: keep what is heard as a scene", "", "key", UI_KEEP_SCENE },
     { "black keys", "shift:KEEP", "any", "hold + press", "low five: the track kept as audio", "", "key", UI_BOUNCE },
     { "white keys", "", "any", "tap", "notes", "", "", UI_NOTE_ON },
-    { "OK", "", "any", "tap", "yes; else all that waits, now; else let the latch go", "", "", UI_OK },
+    { "OK", "", "any", "tap", "yes; else all that waits, now", "", "", UI_OK },
     { "OK", "a stage", "SOUND", "hold + press", "bypass the stage", "", "", UI_BYPASS },
     { "OK", "a track", "SET", "hold + press", "solo the track", "", "", UI_SOLO },
-    { "OK", "keys", "any", "hold + press", "latch the keys held", "", "", UI_LATCH },
+    { "OK", "keys", "any", "hold + press", "OK if something is asked; else free", "", "", UI_KEYS_OK },
     { "OK", "NO", "any", "hold + press", "panic: all notes off", "", "", UI_PANIC },
     { "OK", "shift:TRACKS", "any", "hold + press", "the set: in (on SONG page 1), or out", "", "", UI_SET },
     { "OK", "shift:KEEP", "any", "hold + press", "update the current scene", "", "", UI_KEEP_CUR },
@@ -528,7 +529,7 @@ static int ui_down(const struct event *e, struct ui_action *a)
             return 1;
         }
         ui_used();
-        a->type = ui.notes_down ? UI_LATCH : UI_OK;
+        a->type = ui.notes_down ? UI_KEYS_OK : UI_OK;
         return 1;
     case UI_BTN_REC:
         if (ui.no_down) {                   /* NO held + REC: replace or dub (its wipe given back) */

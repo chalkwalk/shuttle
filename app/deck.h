@@ -17,8 +17,7 @@
  * ui.bypass/octave/transpose, the focused track's), and the sends kept at the pool's bottom
  * (send_mem, send_desc, send_pmark, send_kept, send_bottom), and the module pool's room
  * (msdk/modload.h mod_pool_state: on the unit the instances' room is split in two at deck_init).
- * Not a deck's: the settings, the clock, the UI, the module files, the AUX ring, the latch (the
- * player's hands). */
+ * Not a deck's: the settings, the clock, the UI, the module files, the AUX ring. */
 #ifndef SHUTTLE_DECK_H
 #define SHUTTLE_DECK_H
 

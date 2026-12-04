@@ -367,7 +367,7 @@ static void governor(void)
 }
 
 /* Each block: a voice limit the governor lowered comes back one voice every GOV_BACK without
- * another cut on that track, and with it one note it ended that is still held: a latched drone
+ * another cut on that track, and with it one note it ended that is still held: a held drone
  * has no next note to take its place, so it went silent for good (the user, 2026-11-30). */
 static void gov_back(void)
 {

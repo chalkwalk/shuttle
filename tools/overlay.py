@@ -273,7 +273,7 @@ CARD = [  # the reference card: what the sheet has no room for (README "The gram
     ("The grammar", None),
     ("1. tap a thing", "go to it, or toggle it: a stage (again: its next page), a mute, a state, a scene"),
     ("2. hold a thing + turn", "its knobs: a stage (the peek), a track (its sound), a scene (morph), PLAY (tempo)"),
-    ("3. hold a thing + OK", "switch it: a stage bypassed, a track soloed, the keys latched"),
+    ("3. hold a thing + OK", "switch it: a stage bypassed, a track soloed"),
     ("4. a track + REC / PLAY", "that button, for that track (record there, relaunch)"),
     ("5. KEEP + a target", "keep it there: a state, a scene; a track kept as audio; REC: the last bars"),
     ("6. on the grid", "what changes the music waits and blinks; double tap: now; OK: all now"),

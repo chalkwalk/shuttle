@@ -677,8 +677,8 @@ static void text_global(unsigned part)
         break;
     }
     case 2:
-        snprintf(line, sizeof line, "oct %+d tr %+d %s v%u T%u%s m%u%u%u%u%u%s    ", ui.octave, ui.transpose,
-                 latch ? "L" : "", ninst, focus_track + 1, ui_tscope() ? "S" : "", tracks[0].muted, tracks[1].muted,
+        snprintf(line, sizeof line, "oct %+d tr %+d v%u T%u%s m%u%u%u%u%u%s    ", ui.octave, ui.transpose,
+                 ninst, focus_track + 1, ui_tscope() ? "S" : "", tracks[0].muted, tracks[1].muted,
                  tracks[2].muted, tracks[3].muted, tracks[4].muted, set_focus ? " set" : "");  /* (lab: in the set) */
         con_line(12, line, C_WHITE);
         break;
@@ -912,7 +912,7 @@ static int show(void)
         unsigned tpb = host_time.unit == 8 ? CLOCK_PPQN / 2 : CLOCK_PPQN, m = host_time.meter ? host_time.meter : 4;
         v.bar = host_time.pos / (tpb * m) + 1, v.beat = host_time.pos / tpb % m + 1;
     }
-    v.cpu = busy_pct > cpu_peak ? busy_pct : cpu_peak, v.tcpu = tcpu_peak,   /* the real total (the audio: lab row 15) */ v.latch_on = latch, v.latch_mask = latch_mask(), v.mute_mask = view_mutes(v.tpeak), v.octave = ui.octave, v.transpose = ui.transpose, v.clock = clk.lost ? "LOST" : clock_name[clk.source];
+    v.cpu = busy_pct > cpu_peak ? busy_pct : cpu_peak, v.tcpu = tcpu_peak,   /* the real total (the audio: lab row 15) */ v.mute_mask = view_mutes(v.tpeak), v.octave = ui.octave, v.transpose = ui.transpose, v.clock = clk.lost ? "LOST" : clock_name[clk.source];
 #ifdef _TMS320C6X
     {
         int bat = controls_battery();
@@ -1193,7 +1193,7 @@ text:
             snprintf(line, sizeof line, "%-33s", "");
         con_line(7 + s, line, C_WHITE);
     }
-    /* short words: the row is cut at 33 columns, and the mutes at its end must fit with LATCH on */
+    /* short words: the row is cut at 33 columns, and the mutes at its end must fit */
     }
     if (parts & 2)
         text_global(2);

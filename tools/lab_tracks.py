@@ -165,14 +165,14 @@ class Unit:
         # say so, so a loss that comes back often is seen.
         for attempt in range(3):
             r = self.rows()
-            m = re.search(r"oct ([+-]\d+) tr ([+-]\d+) (L)? *v\d+ T(\d)(S?) m(\d{5})( set)?", r.get(12, ""))
+            m = re.search(r"oct ([+-]\d+) tr ([+-]\d+) *v\d+ T(\d)(S?) m(\d{5})( set)?", r.get(12, ""))
             h = re.match(r"(\S+?)\*? ([\d.]+) (PLAY|STOP) St(\d+) (?:cpu )?\d+% late (\d+)", r.get(0, ""))
             if m and h:
                 break
             print("(console read without row %s: again)" % ("0" if not h else "12"), flush=True)
         else:
             raise SystemExit("can't read the console: %r / %r" % (r.get(0), r.get(12)))
-        return dict(oct=int(m[1]), trans=int(m[2]), focus=int(m[4]), scope=bool(m[5]), mutes=m[6], in_set=bool(m[7]),
+        return dict(oct=int(m[1]), trans=int(m[2]), focus=int(m[3]), scope=bool(m[4]), mutes=m[5], in_set=bool(m[6]),
                     patch=h[1],                         # (the song's short form: FaWi)
                     bpm=float(h[2]), running=h[3] == "PLAY", late=int(h[5]), state=int(h[4]),
                     msg=r.get(14, ""))

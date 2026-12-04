@@ -121,10 +121,10 @@ int main(void)
     CHECK(kup(kw0) && a.type == UI_NOTE_OFF && a.k == UI_LOWEST + 12, "the note off is the note that started");
     tap(UI_BTN_UP);
 
-    /* OK: yes; with note keys held, latch them */
+    /* OK: yes; with note keys held, keys + OK (free: OK when something is asked) */
     CHECK(press(OK) && a.type == UI_OK && !release(OK), "OK: yes, now, on its press");
     kdown(kw0);
-    CHECK(press(OK) && a.type == UI_LATCH, "a key held + OK: latch");
+    CHECK(press(OK) && a.type == UI_KEYS_OK, "a key held + OK: keys + OK");
     release(OK), kup(kw0);
     CHECK(press(OK) && a.type == UI_OK, "keys let go: OK again");
     release(OK);

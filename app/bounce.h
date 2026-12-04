@@ -716,7 +716,7 @@ static void track_clear_quiet(unsigned t)
             lanes_drop(&scenes[j].lanes, st[k]);
     }
     memset(sounding, 0, sizeof sounding), memset(sound_vel, 0, sizeof sound_vel);
-    memset(keys_vel, 0, sizeof keys_vel), memset(latched, 0, sizeof latched);
+    memset(keys_vel, 0, sizeof keys_vel);
     lanes_clear(&trk->lanes_), lanes_rt_clear(trk);     /* (its knobs' moves were the modules') */
 }
 

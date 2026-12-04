@@ -657,7 +657,6 @@ struct lanes {
 };
 struct scene_set {
     uint8_t used;
-    uint8_t latch_on, lnotes[16];              /* the latch, its chord (a bit a note) */
     uint8_t nv[NSLOTS];                     /* values kept for each slot's module (0: none) */
     unsigned bypass;
     float mix[NSCENE_MIX];
@@ -938,9 +937,6 @@ struct track {
     struct scene_set scenes_[NSCENES];
     unsigned scene_;                         /* the scene playing */
     struct glide morph_;
-    unsigned latch_, keys_held_;
-    unsigned latch_pend_;                   /* the latched chord kept, not sounding (stopped) */
-    uint8_t latched_[128], key_kept_[128];   /* key_kept: a key not let through (a muted latch) */
     uint8_t key_on_[128];                    /* a key down whose press this track took: only its
                                               * release ends it here (the focus may have moved) */
     float mout_, mout_ch_, pgm_;             /* MIX midi out, out ch, program: each track's */
@@ -960,7 +956,9 @@ struct track {
     uint8_t poly_order_[VOICES_MAX];         /* a polyphonic engine's notes on, oldest first */
     unsigned poly_n_;
     uint8_t sound_vel_[128];                 /* notes into VOICE (engine or none), velocities: a new engine plays them */
-    uint8_t keys_vel_[128];                  /* notes held into the chain (keys, USB, latch) */
+    uint8_t keys_vel_[128];                  /* notes held into the chain (keys, USB) */
+    uint8_t emit_[1 + NMFX][128];            /* what SOURCE (0) and each MIDI FX slot (1 + n) has
+                                             * sounding: its note-ons not yet ended (swap_slot) */
     void *vmem_[MAXVOICES];                 /* the engine's instances (vmem[0] its slot's mem) */
     unsigned ninst_;
     struct voices vs_;
@@ -1273,10 +1271,6 @@ static int mfx_shown_slot(void)
 #define scene           (trk->scene_)
 static void track_changed(unsigned t) { if (t < NTRACKS) tracks[t].changed = 1; }
 #define morph           (trk->morph_)
-#define latch           (trk->latch_)
-#define latch_pend      (trk->latch_pend_)
-#define keys_held       (trk->keys_held_)
-#define latched         (trk->latched_)
 #define out_on          (trk->out_on_)
 #define sounding        (trk->sounding_)
 #define poly_order      (trk->poly_order_)
@@ -1357,6 +1351,13 @@ static void host_midi_out(void *ctx, unsigned st, unsigned d1, unsigned d2)
         && !(slots[S_ENGINE].mem && (slots[S_ENGINE].desc->flags & MOD_F_ONESHOT))) {
         int n = (int)d1 + decks[deck_on].xpose;    /* the key matched at the cut: not drums, not slices */
         d1 = n < 0 ? 0 : n > 127 ? 127 : (unsigned)n;
+    }
+    {                                       /* what it has sounding (swap_slot plays it again) */
+        uint8_t *row = ctx == (void *)&slots[S_MIDI] ? trk->emit_[0]
+                       : (struct slot *)ctx >= &slots[S_MFX] && (struct slot *)ctx < &slots[S_MFX + NMFX]
+                       ? trk->emit_[1 + ((struct slot *)ctx - &slots[S_MFX])] : 0;
+        if (row && (st & 0xE0) == 0x80)
+            row[d1] = (st & 0xF0) == 0x90 ? (uint8_t)d2 : 0;
     }
     if (ctx == (void *)&slots[S_MIDI])      /* from the source: through the MIDI effects */
         mfx_input(st, d1, d2);
@@ -1563,7 +1564,7 @@ static int keys_pass(void)                  /* a live key: a mute lets it throug
 {
     /* (was only with a source playing: live drums on a muted wavedrum track were silent, the user
      * 2026-11-23. A track played from the keys alone is muted for what it plays by itself: a
-     * looper's take, a latch, MIDI in) */
+     * looper's take, MIDI in) */
     return live_key_in;
 }
 static void track_gate(unsigned on);
@@ -1789,53 +1790,6 @@ static void key_in(uint8_t st, uint8_t n, uint8_t v)
         midi_input(st, n, v);
 }
 
-/* The latch (docs/PERFORM.md): a chord the track's own, in each state. Stopped, it is kept but
- * silent (pending): the transport stopping ends it (an arp or euclid on its own clock would
- * play on), starting brings it back; a chord played while stopped sounds at once. A song loads
- * stopped, so its latches wait for the start like any other. */
-/* The tracks holding a latch, bit t for track t + 1 (the status bar's block: a latch survives a
- * focus change, so it must show from any track, the user 2026-11-18) */
-static unsigned latch_mask(void)
-{
-    unsigned t, m = 0;
-    for (t = 0; t < NTRACKS; t++)
-        if (tracks[t].latch_)
-            m |= 1u << t;
-    return m;
-}
-
-static int latch_any(void)
-{
-    unsigned n;
-    for (n = 0; n < 128; n++)
-        if (latched[n])
-            return 1;
-    return 0;
-}
-
-/* The latched chord into the chain (on) or out of it. */
-static void latch_sound(int on)
-{
-    unsigned n;
-    for (n = 0; n < 128; n++)
-        if (latched[n])
-            key_in(on ? 0x90 : 0x80, (uint8_t)n, on ? 100 : 0);
-    latch_pend = !on;
-}
-
-/* The latch ends: its chord out of the chain (the current track's). */
-static void latch_off(void)
-{
-    unsigned n;
-    for (n = 0; n < 128; n++)
-        if (latched[n]) {
-            latched[n] = 0;
-            if (!latch_pend)
-                key_in(0x80, (uint8_t)n, 0);
-        }
-    latch = 0, latch_pend = 0;
-}
-
 /* The record seam (msdk/module.h, docs/ux/PLAN.md 2.4). Track t's recorder: its SOURCE's module
  * if it records notes, else its VOICE's if it records audio (the looper, phase 7), and not
  * bypassed: the slot, or -1. */
@@ -1968,8 +1922,7 @@ static void rec_go(unsigned t, unsigned verb)
         rec_words(t, 0);
 }
 
-/* Track t's source records the keys now (a take): a latched key would record as held for
- * ever, a sustained acid note on every pass (the user, 2026-11-08), so no latch then. */
+/* Track t's source records the keys now (a take) */
 static int track_records(unsigned t)
 {
     return rec_state(t) >= MOD_RS_RECORDING;
@@ -2003,20 +1956,13 @@ static uint32_t rec_most(unsigned t)
         return 128u * 6u;
     return 0;
 }
-/* Each block: a track whose source starts recording lets its latch go (a state recalled
- * with one while it records: the same); a take that ended by itself (a first take at its bar,
- * or at 64 steps) is said. Shuttle owns the status line (PLAN 2.4). */
-static void latch_records(void)
+/* Each block: a take that ended by itself (a first take at its bar, or at 64 steps) is said.
+ * Shuttle owns the status line (PLAN 2.4). */
+static void rec_block(void)
 {
-    unsigned t, any = 0;
+    unsigned t;
     for (t = 0; t < NTRACKS; t++) {
         unsigned st = rec_state(t);
-        if (st >= MOD_RS_RECORDING && tracks[t].latch_) {
-            track_use(t);
-            latch_off();
-            snprintf(status, sizeof status, "T%u latch off: it records", t + 1);
-            any = 1;
-        }
         if (tracks[t].rec_was >= MOD_RS_RECORDING && st < MOD_RS_RECORDING && rec_k(t) == S_ENGINE)
             loop_gen[t] = ++bk_gen_n;       /* a looper's take or layer ended: BACK's, if latest */
         if (st == MOD_RS_RECORDING && tracks[t].rec_was != MOD_RS_RECORDING)
@@ -2044,47 +1990,6 @@ static void latch_records(void)
         }
         tracks[t].rec_was = st;
     }
-    if (any)
-        track_use(focus_track);
-}
-
-/* Each block: stopping makes every sounding latch pending; running, a pending one sounds. */
-static void latch_block(void)
-{
-    static unsigned was;
-    unsigned t, stopped = was && !clk.running;
-    was = clk.running;
-    if (!stopped && !clk.running)
-        return;
-    for (t = 0; t < NTRACKS; t++) {
-        if (!tracks[t].latch_ || (clk.running ? !tracks[t].latch_pend_ : tracks[t].latch_pend_))
-            continue;
-        track_use(t);
-        if (latch_any())
-            latch_sound(clk.running);
-        else
-            latch_pend = 0;
-    }
-    track_use(focus_track);
-}
-
-/* A state's latch, in place of the one now: the sounding chord ends; the new one waits as
- * pending (latch_block sounds it if the transport runs). The same chord: left as it is. */
-static void latch_recall(const struct scene_set *c)
-{
-    unsigned n, same = c->latch_on == latch;
-    for (n = 0; same && n < 128; n++)
-        same = !!latched[n] == (c->lnotes[n >> 3] >> (n & 7) & 1);
-    if (same)
-        return;
-    if (latch && !latch_pend)
-        latch_sound(0);
-    latch = c->latch_on;
-    for (n = 0; n < 128; n++)
-        latched[n] = c->lnotes[n >> 3] >> (n & 7) & 1;
-    latch_pend = latch && latch_any();
-    if (!latch)
-        memset(latched, 0, sizeof latched);
 }
 
 /* Nothing on it: no source, no voice, no MIDI effect. */
@@ -2095,8 +2000,6 @@ static int track_empty(unsigned t)
            && !q->slots_[S_MFX3].mem;
 }
 
-/* A latched chord with no source or MIDI effect has no off coming, so it ends here, and comes
- * back with the track. (With either, it feeds them: they keep counting, the gate does the rest.) */
 static void track_mute(unsigned t, unsigned on);
 static int solo_t = -1;                     /* the track soloed (a stage button held + OK in the scope), -1 none */
 /* the heard mute from the layers and the solo */
@@ -2114,19 +2017,11 @@ static void mute_flip(unsigned t)
         q->live_mute = q->scene_mute = 0;
     mute_apply(t);
 }
-/* the notes' gate (track t worked on): shut, what is latched ends; open, it plays again */
+/* the notes' gate (track t worked on): shut or open (what holds notes, a source or hold, keeps
+ * counting; the gate does the rest) */
 static void track_gate(unsigned on)
 {
-    unsigned n, free_, s;
-    if (trk->gated == on)
-        return;
-    free_ = !(slots[S_MIDI].mem && !(ui.bypass >> S_MIDI & 1));
-    for (s = S_MFX; s < S_MFX + NMFX; s++)
-        free_ = free_ && !(slots[s].mem && !(ui.bypass & slot_bypass_bit(s)));
     trk->gated = (uint8_t)on;
-    for (n = 0; free_ && !local_remote() && !latch_pend && n < 128; n++)
-        if (latched[n])
-            route(on ? 0x80 : 0x90, n, on ? 0 : keys_vel[n] ? keys_vel[n] : 100);
 }
 
 static void track_mute(unsigned t, unsigned on)
@@ -2232,19 +2127,41 @@ static void replay(const uint8_t *keys, const uint8_t *notes)
             route(0x90, n, notes[n]);
 }
 
+/* MIDI FX slot s's place in the order (NMFX: not in it), and into feed what the stage before it
+ * has sounding (none: nothing) */
+static unsigned mfx_feed(unsigned s, uint8_t *feed)
+{
+    unsigned l[NMFX], c = mfx_list(trk, l), at;
+    for (at = 0; at < c && l[at] != s; at++)
+        ;
+    memset(feed, 0, 128);
+    if (at == c)
+        return NMFX;
+    if (at > 0)
+        memcpy(feed, trk->emit_[1 + (l[at - 1] - S_MFX)], 128);
+    else if (slots[S_MIDI].mem)
+        memcpy(feed, trk->emit_[0], 128);
+    return at;
+}
+
 /* One slot's module changed (TYPE, OK): only it is made again, at the pool's free end, so
  * the rest play on (a full pool: everything afresh). Held notes are kept: a new engine
  * plays the sounding notes again; a new MIDI module gets the held keys again (they leave
- * the old one first). A generator's own notes end here: it never comes back to end them.
- * A performance machine: nothing is lost, and nothing hangs. */
+ * the old one first), and a new MIDI FX what the stage before it has sounding (hold's chord
+ * would end there, and nothing would start it again). A generator's own notes end here: it
+ * never comes back to end them. A performance machine: nothing is lost, and nothing hangs. */
 static void swap_slot(unsigned s)
 {
-    uint8_t keys[128], notes[128];
-    unsigned n;
+    uint8_t keys[128], notes[128], feed[128];
+    unsigned n, at = 0, mfx = is_mfx(s);
     changes++;
     memcpy(keys, keys_vel, sizeof keys);
     for (n = 0; n < 128; n++)
         notes[n] = sound_vel[n];
+    if (mfx)                                /* its place in the order, what feeds it (it goes: the next) */
+        at = mfx_feed(s, feed), memset(trk->emit_[1 + (s - S_MFX)], 0, sizeof feed);   /* (its own end below) */
+    else if (s == S_MIDI)
+        memset(trk->emit_[0], 0, sizeof feed);
     if (slot_kind[s] == MOD_MIDI)
         for (n = 0; n < 128; n++)
             if (keys[n])
@@ -2267,7 +2184,7 @@ static void swap_slot(unsigned s)
         audio_drain();
         load_all();
         memset(sounding, 0, sizeof sounding), memset(sound_vel, 0, sizeof sound_vel);
-        memset(keys_vel, 0, sizeof keys_vel);
+        memset(keys_vel, 0, sizeof keys_vel), memset(trk->emit_, 0, sizeof trk->emit_);
         replay(keys, 0);
         return;
     }
@@ -2275,6 +2192,15 @@ static void swap_slot(unsigned s)
         replay(0, notes);
     else if (slot_kind[s] == MOD_MIDI)
         replay(keys, 0);
+    if (mfx) {                              /* in its place now (a new one): fed from there */
+        uint8_t now[128];
+        unsigned a = mfx_feed(s, now);
+        if (a < NMFX)
+            at = a, memcpy(feed, now, sizeof feed);
+    }
+    for (n = 0; mfx && n < 128; n++)
+        if (feed[n])
+            mfx_from(at, 0x90, (uint8_t)n, feed[n]);
 }
 
 /* As load_all, keeping the held keys (a patch, the voices count, new module files): they
@@ -2289,7 +2215,7 @@ static void reload_all(void)
     for (t = 0; t < NTRACKS; t++) {
         track_use(t);
         memset(sounding, 0, sizeof sounding), memset(sound_vel, 0, sizeof sound_vel);
-        memset(keys_vel, 0, sizeof keys_vel);
+        memset(keys_vel, 0, sizeof keys_vel), memset(trk->emit_, 0, sizeof trk->emit_);
         replay(keys[t], 0);
     }
     track_use(focus_track);
@@ -2790,11 +2716,6 @@ static void scene_take(struct scene_set *c)
     unsigned s, i;
     c->used = 1;
     c->bypass = ui.bypass & STATE_BYPASS;
-    c->latch_on = (uint8_t)(latch != 0);
-    memset(c->lnotes, 0, sizeof c->lnotes);
-    for (s = 0; latch && s < 128; s++)
-        if (latched[s])
-            c->lnotes[s >> 3] |= (uint8_t)(1u << (s & 7));
     for (i = 0; i < NSCENE_MIX; i++)
         c->mix[i] = mix[scene_mix[i]];
     for (s = 0; s < NSLOTS; s++) {
@@ -2838,7 +2759,6 @@ static void scene_recall_from(const struct scene_set *c)
         if (!SCENE_SET_WIDE(scene_mix[i]))
             mix[scene_mix[i]] = c->mix[i];
     ui.bypass = (ui.bypass & ~STATE_BYPASS) | (c->bypass & STATE_BYPASS);
-    latch_recall(c);
     trk->lanes_ = c->lanes, lanes_rt_clear(trk);
     trk->changed = 0;                       /* after slot_set: a module's clamp during recall isn't a tweak */
 }
@@ -2865,7 +2785,6 @@ static void morph_begin(unsigned j)
     morph.to = j, morph.at = 0, morph.len = glide_frames();
     morph.on = 1;
     trk->changed = 0;                       /* heading for the state as kept */
-    latch_recall(&scenes[j]);               /* the chord changes at once, as the bypasses */
 }
 
 static void morph_apply(float f)
@@ -2983,8 +2902,7 @@ static void hand_apply(void)
         if (morph.hand) {
             morph_apply(hand_f);
             ui.bypass = (ui.bypass & ~STATE_BYPASS) | ((half ? scenes[morph.to].bypass : morph.from_bypass) & STATE_BYPASS);
-            if (half != morph.half)         /* the chord: the scene's past the half, back below it */
-                morph.half = half, latch_recall(&scenes[half ? morph.to : scene]);
+            morph.half = half;
         }
         if (tracks[t].scene_mute != hand_mute[t][half])
             tracks[t].scene_mute = hand_mute[t][half], mute_apply(t);
@@ -3951,7 +3869,7 @@ static const char *back_held_text(void)
     return t;
 }
 
-/* All notes off: the source's held notes, the engine's voices, the latch. */
+/* All notes off: the source's held notes, the engine's voices. */
 /* The other tracks' notes still to end after OK held or CC 123 (bits): one track a pass, as
  * each is 128 offs into its modules, and all five in one pass took 2.5 ms of a 1.33 ms block on
  * the unit (2026-11-11 22:30, a late block at each OK held: tools/latelog.py, part u). */
@@ -3965,10 +3883,8 @@ static void panic(void)
         midi_input(0x80, n, 0);
         mfx_input(0x80, n, 0);
         route(0x80, n, 0);
-        latched[n] = 0;
     }
-    latch_pend = 0;
-    memset(trk->key_on_, 0, sizeof trk->key_on_), keys_held = 0;   /* keys still down: ended */
+    memset(trk->key_on_, 0, sizeof trk->key_on_);   /* keys still down: ended */
     out_off();
 }
 
@@ -4212,7 +4128,7 @@ static void phrase_steps(const char *what)
 {
     static const unsigned infer[3] = { 13, 14, 15 };    /* 1/16, 1/16T, 1/32: steprate.h's indexes */
     float step_frames;
-    unsigned g = 0, gt, ri, i, k, len, vel = 0, nv = 0, acc, unlatched;
+    unsigned g = 0, gt, ri, i, k, len, vel = 0, nv = 0, acc;
     int f = find_file("seq", MOD_MIDI);
     for (k = 0; k < 3 && !g; k++) {         /* the coarsest grid every note is on */
         for (i = 0; i < prt.n && prt.note[i].at % step_len_ticks[infer[k]] == 0; i++)
@@ -4229,8 +4145,6 @@ static void phrase_steps(const char *what)
         vel += prt.note[i].vel, nv++;
     vel = nv ? (vel + nv / 2) / nv : 90;
     acc = vel + 16;
-    unlatched = latch;                      /* what was played from: let go, so */
-    latch_off();                            /* seq's steps sound alone, not under the chord */
     for (i = 0; i < 128; i++)               /* (seq plays held keys through) */
         if (keys_vel[i])
             midi_input(0x80, (uint8_t)i, 0), keys_vel[i] = 0;
@@ -4276,7 +4190,7 @@ static void phrase_steps(const char *what)
             seq_set(SEQ_CHORD + k, (float)chord);
     }
     snprintf(status, sizeof status, "T%u %s: %u x %s%s", (unsigned)(trk - tracks) + 1, what, len,
-             step_len_name[ri], unlatched ? ", latch off" : "");
+             step_len_name[ri], "");
     song_edit(), track_changed((unsigned)(trk - tracks));
 }
 
@@ -4915,10 +4829,9 @@ static void turn(unsigned st, unsigned k, int d, unsigned step)
                     for (n = 0; n < 128; n++)
                         if (sounding[n] || sound_vel[n])
                             route(0x80, n, 0);
-                if (remote) {               /* the keys out, and a latch, meant the other way */
+                if (remote) {               /* the keys out, meant the other way */
                     out_off();
-                    memset(latched, 0, sizeof latched), latch_pend = 0;
-                    keys_held = 0, memset(trk->key_on_, 0, sizeof trk->key_on_);
+                    memset(trk->key_on_, 0, sizeof trk->key_on_);
                 }
             }
             track_use(focus_track);
@@ -5394,26 +5307,18 @@ static void track_block(const struct clock_ev *ev_in, unsigned nev_in, float *l,
     }
 }
 
-/* The notes the keys hold, ended on every track they play (not the latched: they stay). A key
- * still down on a latched track joins its chord, as its release would have made it: its release
- * comes to another track, so left out, it sounded on outside the chord, LATCH could not end it,
- * and every song played it again (reload_all: 2026-11-06). */
+/* The notes the keys hold, ended on every track they play: a release would come to another
+ * track, so left out, a note sounded on (reload_all: 2026-11-06). */
 static void keys_end(void)
 {
     unsigned t, n;
     for (t = 0; t < NTRACKS; t++)
         if ((key_group ? key_group : 1u << focus_track) >> t & 1) {
             track_use(t);
-            for (n = 0; latch && n < 128; n++)
-                if (trk->key_on_[n])
-                    latched[n] = 1;
             memset(trk->key_on_, 0, sizeof trk->key_on_);
-            if (!latch)
-                for (n = 0; n < 128; n++)
-                    if (keys_vel[n])
-                        midi_input(0x80, n, 0);
-            keys_held = 0;
-            memset(trk->key_kept_, 0, sizeof trk->key_kept_);
+            for (n = 0; n < 128; n++)
+                if (keys_vel[n])
+                    midi_input(0x80, n, 0);
         }
     track_use(focus_track);
 }
@@ -5536,9 +5441,6 @@ static void view_cols(struct shuttle_view *v)
         o->cost = est_trk[t];               /* (twice a second: 5 of them were most of the scope's view) */
         o->due = q->mute_due ? (q->muted ? "on" : "mute") : q->state_due >= 0 ? "state" : q->relaunch_due ? "again" : 0;
         o->wait = o->due ? wait : 0;
-        o->held = 0;
-        for (c = 0; c < 128; c++)
-            o->held += q->latched_[c] != 0;
         o->midi = !e->mem && (q->slots_[S_MIDI].mem || q->slots_[S_MFX].mem || q->slots_[S_MFX2].mem || q->slots_[S_MFX3].mem);
         o->out_ch = (unsigned)((q == trk ? mix[X_MOUT] : q->mout_) + 0.5f) == MOUT_OFF ? 0
                   : (unsigned)((q == trk ? mix[X_MOUT_CH] : q->mout_ch_) + 0.5f);
@@ -6062,8 +5964,7 @@ static void shuttle_block(void)
     nev = clock_block(ev, 32);
     bar_at = -1;
     ui.running = clk.running;
-    latch_records();
-    latch_block();
+    rec_block();
     host_time.running = clk.running, host_time.pos = clk.pos;
     block_at += BLOCK_FRAMES;               /* (swing's time line: this block's first frame) */
     host_time.tick_len = clk.tick_len, host_time.bpm = CLOCK_RATE * 60.0f / (clk.tick_len * CLOCK_PPQN);

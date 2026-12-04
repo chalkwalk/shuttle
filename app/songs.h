@@ -224,13 +224,6 @@ the_tracks:
                     n += cfg_val(CB, CR, scenes[j].mix[i]);
                 n += snprintf(CB, CR, "\n");
             }
-            if (scenes[j].latch_on && CFG_LINE) {  /* "H j": the state's latch and its notes */
-                n += snprintf(CB, CR, "H %u", j);
-                for (i = 0; i < 128; i++)
-                    if (scenes[j].lnotes[i >> 3] >> (i & 7) & 1)
-                        n += snprintf(CB, CR, " %u", i);
-                n += snprintf(CB, CR, "\n");
-            }
             for (s = 0; s < NSLOTS; s++) {
                 if (!scenes[j].nv[s] || !CFG_LINE)
                     continue;

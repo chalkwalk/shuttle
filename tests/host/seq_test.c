@@ -579,7 +579,7 @@ int main(void)
         CHECK(rec(MOD_REC_START) == MOD_RS_DUBBING && value[param("length")] == -1, "length 8 set, empty: a dub in 8 (%d, %g)",
               rs(), value[param("length")]);
     }
-    {                                       /* the state, asked (Shuttle's LED, its box, its latch) */
+    {                                       /* the state, asked (Shuttle's LED, its box) */
         fresh();
         CHECK(rs() == MOD_RS_IDLE && rec(MOD_REC_END) == MOD_RS_IDLE, "idle; END idle: nothing");
         CHECK(rec(MOD_REC_ARM) == MOD_RS_ARMED && rs() == MOD_RS_ARMED, "armed");

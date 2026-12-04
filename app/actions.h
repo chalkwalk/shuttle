@@ -889,7 +889,7 @@ static void act(const struct ui_action *a)
 {
     struct ui_action yes;
     int aimed;
-    if (a->type == UI_LATCH && (anything_asked() || chop_st)) {
+    if (a->type == UI_KEYS_OK && (anything_asked() || chop_st)) {
         yes = *a, yes.type = UI_OK;         /* keys held while something is asked: OK answers it */
         a = &yes;                           /* (a module chosen with a chord held, U1; a chop ended with
                                              * its last cut's key still down) */
@@ -1290,7 +1290,7 @@ static void act(const struct ui_action *a)
             capture_now();
         song_edit(), track_changed((unsigned)(trk - tracks));
         break;
-    case UI_OK:                             /* yes; else all that waits, now; else the latch goes */
+    case UI_OK:                             /* yes; else all that waits, now */
         if (chop_st)                        /* the chop: ends, its cuts kept */
             chop_end(1);
         else if (!anything_asked() && src_page())   /* the SOURCE page: its line done */
@@ -1401,12 +1401,6 @@ static void act(const struct ui_action *a)
             if (deck_cut_due())             /* a cut cued, built or not: now (a double tap; A7's "again") */
                 song_go = 1, song_at = clk.pos;
             launch_pos = clk.pos, launch();
-        } else if (latch) {                 /* nothing else: the latch goes */
-            for (t = 0; t < NTRACKS; t++)
-                if ((key_group ? key_group : 1u << focus_track) >> t & 1)
-                    track_use(t), latch_off();
-            track_use(focus_track);
-            snprintf(status, sizeof status, "latch off");
         } else if (list_next_song && list_next_song != patch && patch_exists(list_next_song)) {
             ok_song(list_next_song);        /* nothing else: the running list's next (the review, A3) */
         } else if (set_focus && set_stage == 0 && ui.running && patch)
@@ -1429,22 +1423,9 @@ static void act(const struct ui_action *a)
         else
             set_enter();
         break;
-    case UI_LATCH: {                        /* note keys held + OK: they stay on (the keys' tracks) */
-        unsigned rec = 0;
-        for (t = 0; t < NTRACKS; t++)
-            if ((key_group ? key_group : 1u << focus_track) >> t & 1 && track_records(t))
-                rec = t + 1;
-        if (rec) {
-            snprintf(status, sizeof status, "T%u seq records: no latch", rec);
-            break;
-        }
-        for (t = 0; t < NTRACKS; t++)
-            if ((key_group ? key_group : 1u << focus_track) >> t & 1)
-                track_use(t), latch = 1, track_changed(t);
-        track_use(focus_track);
-        snprintf(status, sizeof status, "latched  OK: let go");
+    case UI_KEYS_OK:                        /* note keys held + OK, nothing asked: free (the latch
+                                             * it was is the hold module now, 2026-12-03) */
         break;
-    }
     case UI_BYPASS: {                       /* SOUND: a stage held + OK */
         int sl = stage_slot(a->stage), midi = sl >= 0 && slot_kind[sl] == MOD_MIDI;
         if (hold_pick >= 0) {               /* held for SELECT: OK loads the one chosen now, the list
@@ -1491,7 +1472,7 @@ static void act(const struct ui_action *a)
          * and the waits below, its 128 offs here made a late block now and then (the unit suite,
          * 2026-11-17: lab_tracks' panic step) */
         panic_rest = (1u << NTRACKS) - 1, panic_first = focus_track + 1u, panic_skip = 1;
-        for (t = 0; t < NTRACKS; t++) {     /* every track's notes and latch; a drone, which sounds
+        for (t = 0; t < NTRACKS; t++) {     /* every track's notes; a drone, which sounds
                                              * with no notes, muted (the review 2.5, 2026-11-11) */
             track_use(t);
             if (slots[S_ENGINE].mem && (slots[S_ENGINE].desc->flags & MOD_F_DRONE) && !tracks[t].muted) {
@@ -1774,25 +1755,6 @@ static void key_note(const struct ui_action *a)
 {
     switch (a->type) {
     case UI_NOTE_ON:
-        if (latch && !keys_held) {          /* a new chord: the latched one ends */
-            unsigned n, held = 0;
-            for (n = 0; n < 128; n++)
-                held += latched[n];
-            if (held && trk->muted) {       /* unheard: it would be found only on coming back */
-                trk->key_kept_[a->k] = 1;
-                snprintf(status, sizeof status, "T%u muted: latch kept", (unsigned)(trk - tracks) + 1);
-                return;
-            }
-            for (n = 0; n < 128; n++)
-                if (latched[n]) {
-                    latched[n] = 0;
-                    if (!latch_pend)        /* (pending: not sounding, nothing to end) */
-                        key_in(0x80, n, 0);
-                }
-            latch_pend = 0;                 /* played by hand: it sounds, stopped or not */
-            track_changed((unsigned)(trk - tracks));    /* (a state keeps its chord) */
-        }
-        keys_held++;
         trk->key_on_[a->k] = 1;
         src_key(a->k);                      /* a sample module: this key's slice on the knobs */
         if (!local_remote()) {
@@ -1804,22 +1766,13 @@ static void key_note(const struct ui_action *a)
             out_send(0x90, a->k, 100);
         break;
     case UI_NOTE_OFF:
-        if (trk->key_kept_[a->k]) {         /* its press did nothing */
-            trk->key_kept_[a->k] = 0;
-            return;
-        }
-        if (mout() == MOUT_KEYS && !(latch && local_remote()))  /* latched: the note holds out there */
+        if (mout() == MOUT_KEYS)
             out_send(0x80, a->k, 0);
         if (!trk->key_on_[a->k])            /* pressed on another track (the focus moved since), or
-                                             * ended here (keys_end, panic): not this track's. A latch
-                                             * here took it as a note never played (2026-11-06) */
+                                             * ended here (keys_end, panic): not this track's */
             break;
         trk->key_on_[a->k] = 0;
-        if (keys_held)
-            keys_held--;
-        if (latch)
-            latched[a->k] = 1;
-        else if (!local_remote()) {
+        if (!local_remote()) {
             live_key_in = 1;
             midi_input(0x80, a->k, 0);
             live_key_in = 0;
