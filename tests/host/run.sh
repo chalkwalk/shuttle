@@ -237,6 +237,9 @@ gcc -O1 -Wall -Wno-unused-function $SDK -o "$out/chord_test" "$here/chord_test.c
 # the Euclidean arpeggiator (modules/euclid)
 gcc -O1 -Wall -Wno-unused-function $SDK -o "$out/euclid_test" "$here/euclid_test.c"
 "$out/euclid_test"
+# the notes held: latch, freeze, pass, restart (modules/hold)
+gcc -O1 -Wall -Wno-unused-function $SDK -o "$out/hold_test" "$here/hold_test.c"
+"$out/hold_test"
 # Euclidean drum lanes (modules/lanes)
 gcc -O1 -Wall -Wno-unused-function $SDK -o "$out/lanes_test" "$here/lanes_test.c"
 "$out/lanes_test"
