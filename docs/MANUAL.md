@@ -74,7 +74,8 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   stops the rest of that flick. Past a list's end its top shows again after a thin line, and
   encoders 2-4 on MIX's list go round with it; in a short list only the numbered lines show
   again, dimmer. The module list shows what the lit one does right under it, in the lit row's
-  highlight; the lit row opens third, rises a row a detent as you turn on (to the second) and
+  highlight, then the memory it takes and what is left for the song's modules (`Takes 563 KB;
+  12.0 MB left.`, or `too big` when it won't fit); the lit row opens third, rises a row a detent as you turn on (to the second) and
   drops a row a detent as you turn back (to the fourth), so more of where you are going shows.
   It marks the one
   loaded (`> fm`: letting go or OK there loads nothing), shows at once on an empty stage, and

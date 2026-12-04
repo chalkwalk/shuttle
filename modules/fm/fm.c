@@ -8,6 +8,6 @@
 #define FMX_OPS         4
 #define FMX_NAME        "fm"
 #define FMX_TRIM        0.45f                   /* 0.58 less 2.2 dB: as the old fm4, docs/LEVELS.md */
-#define FMX_INFO        "Matrix FM, 6 voices, up to four operators: any into any, either way, " \
+#define FMX_INFO        "Matrix FM, 6 voices, up to four operators: any into any, " \
                         "an envelope each; only those in use cost. Bells, keys, basses, brass."
 #include "fmx.h"

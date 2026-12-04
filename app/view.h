@@ -294,6 +294,41 @@ static const char *pick_none_info(void)
     return st >= 0 && slots[st].file < 0 ? "no module yet: SELECT chooses one, OK loads it"
          : "no module: loading it empties the stage";
 }
+/* A size as the picker says it: KB, or MB with a tenth (integers: a %g is 50 us on the unit) */
+static void pick_size(char *b, size_t n, uint32_t x)
+{
+    if (x < (1u << 20))
+        snprintf(b, n, "%u KB", (unsigned)((x + 1023u) >> 10));
+    else
+    {
+        unsigned t = (unsigned)(((uint64_t)x * 10u + (1u << 19)) >> 20);   /* tenths, rounded */
+        snprintf(b, n, "%u.%u MB", t / 10, t % 10);
+    }
+}
+/* What module f does, then the room it takes and what is left for the song's modules (the
+ * owner, 2026-12-04: the room is spent as modules are added, so it shows where they are).
+ * Two buffers, taken in turn when the text changes: the screen redraws on a new pointer. */
+static const char *pick_info(int f)
+{
+    static char buf[2][320];
+    static unsigned which;
+    static int was_f = -3;
+    static uint32_t was_need, was_free;
+    const struct mod_desc *d = f >= 0 ? files[f].desc : 0;
+    int st = stage_slot(ui.focus);
+    uint32_t need, left = mod_pool_free();
+    char a[16], b[16];
+    if (!d)
+        return f >= 0 ? files[f].info : 0;
+    need = (d->state_size + 64u) * (st == S_ENGINE && (d->flags & MOD_F_MONO) ? (unsigned)(mix[X_VOICES] + 0.5f) : 1u);
+    if (f == was_f && need == was_need && left >> 10 == was_free >> 10)
+        return buf[which];
+    was_f = f, was_need = need, was_free = left, which ^= 1u;
+    pick_size(a, sizeof a, need), pick_size(b, sizeof b, left);
+    snprintf(buf[which], sizeof buf[which], need > left ? "%s%sTakes %s: too big for the %s left."
+             : "%s%sTakes %s; %s left.", files[f].info ? files[f].info : "", files[f].info ? " " : "", a, b);
+    return buf[which];
+}
 /* An empty stage shows its list at once, on "-" (the owner, 2026-12-03); a stage with a module
  * shows it only while held + SELECT. MIDI FX's "+ add" page (effects there already) is a held one. */
 static void picker_auto(struct shuttle_view *v)
@@ -938,7 +973,7 @@ static int show(void)
     v.dropped = gov_flash && (int32_t)(gov_flash - ui.now) > 0;
     v.rec = ui.rec, v.blink = ui.now / (UI_RATE / 2) % 2 == 0;   /* (armed: as REC's LED blinks) */
     v.rec_mode = rec_mark(focus_track);
-    v.info = pending >= 0 ? files[pending].info : pending == -1 ? pick_none_info() : 0;
+    v.info = pending >= 0 ? pick_info(pending) : pending == -1 ? pick_none_info() : 0;
     v.stage_label = st == ST_SEND ? (send_sel ? "SEND B" : "SEND A") : st == ST_MFX ? mfx_label() : 0;
     v.focus = st;
     for (s = 0; s < 5; s++)

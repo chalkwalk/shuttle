@@ -574,7 +574,7 @@ A fire with no notes: a low roar, crackles in runs, now and then a deep pop. Low
 
 ### fm
 
-Matrix FM, 6 voices, up to four operators: any into any, either way, an envelope each; only those in use cost. Bells, keys, basses, brass.
+Matrix FM, 6 voices, up to four operators: any into any, an envelope each; only those in use cost. Bells, keys, basses, brass.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 overall, 5-8 matrix, 9-12 ops, 13-16 env, 17-20 play
@@ -642,7 +642,7 @@ Matrix FM, 6 voices, up to four operators: any into any, either way, an envelope
 
 ### fm2
 
-Two-operator matrix FM, 6 voices: each into the other and itself, an envelope each. Shelved: fm with two operators in use costs the same.
+Two-operator matrix FM, 6 voices: each into the other and itself. Shelved: fm with two operators costs the same.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 overall, 5-8 matrix, 9-12 ops, 13-16 env, 17-20 play
@@ -1114,7 +1114,7 @@ A drum kit of wavetable sweeps, noise and clicks, a drum a key as drums'. A prot
 
 ### wavetable
 
-Wavetable, 8 voices: 7 drawn banks of 16 frames and 5 of 64 from the GM font, scanned by position, an envelope and an LFO, into a filter.
+Wavetable, 8 voices: 7 drawn banks and 5 from the GM font, scanned by an envelope and an LFO, into a filter.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 sound, 5-8 scan, 9-12 env, 13-16 osc, 17-20 play
@@ -1207,7 +1207,7 @@ Stereo chorus, ensemble or flanger: delayed copies moved by slow LFOs, free or s
 
 ### delay
 
-Stereo delay up to 1.5 s: ping-pong from left or right, stereo or mono; darker each repeat; sync sets it in note values; hold keeps the repeats; warp bends them by their own sound.
+Stereo delay up to 1.5 s, ping-pong or not, darker each repeat; hold keeps the repeats, warp bends them.
 
 - MIT, ELZ_1 platform
 

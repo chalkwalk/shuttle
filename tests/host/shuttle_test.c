@@ -6042,6 +6042,31 @@ int main(int argc, char **argv)
                 nm = rv.lst.row(&rv, k, &d);
             CHECK(!strcmp(nm, "aux") && d && !strcmp(d, "MIT"), "picker: a built-in's licence too ('%s' '%s')",
                   nm, d ? d : "");
+            {                               /* the room: what the lit one takes and what is left, after
+                                             * what it does (the owner, 2026-12-04: a resource seen as it's
+                                             * spent); too big, said so */
+                const struct mod_desc *dd = files[next].desc;
+                const char *pi = pick_info(next);
+                uint32_t left = hr_pool_left;
+                size_t li = strlen(files[next].info);
+                CHECK(dd && pi && !strncmp(pi, files[next].info, li) && strstr(pi + li, " Takes ") && strstr(pi + li, " left."),
+                      "picker: the room not said after what %s does ('%s')", files[next].title, pi ? pi : "");
+                hr_pool_left = 1u << 10;
+                pi = pick_info(next);
+                CHECK(pi && strstr(pi, "too big for the 1 KB left"), "picker: no room not said ('%s')", pi ? pi : "");
+                hr_pool_left = (5u << 20) + (3u << 20) / 10;
+                pi = pick_info(next);
+                CHECK(pi && strstr(pi, "5.3 MB left"), "picker: MB not said as such ('%s')", pi ? pi : "");
+                hr_pool_left = (12u << 20);     /* every module's words and the room in the picker's lines */
+                {
+                    unsigned over = 0;
+                    for (k = 0; k < nfiles; k++)
+                        if (files[k].desc && sc_wrap_n(pi = pick_info((int)k), W - 12, 99) > SC_PICK_LINES)
+                            printf("  picker: %s's words and room run to %u lines\n", files[k].title, sc_wrap_n(pi, W - 12, 99)), over++;
+                    CHECK(!over, "picker: %u modules' words and room run past %u lines", over, SC_PICK_LINES);
+                }
+                hr_pool_left = left;
+            }
             {                               /* its shape: soft box (the owner, 2026-12-03; the screen
                                              * test's), the lit row third as it opens */
                 unsigned dn = sc_wrap_n(files[next].info, W - 12, SC_PICK_LINES);
@@ -9566,7 +9591,7 @@ int main(int argc, char **argv)
             static const unsigned keys[5] = { 0, 8, 16, 24, 32 };
 #define DISTINCT(what, want) do { unsigned from = (hr_nout = 0), c = 0; memset(seen, 0, sizeof seen); hr_run(6000); \
                 for (e = from; e < hr_nout; e++) if ((hr_out[e][0] & 0xF0) == 0x90 && hr_out[e][2]) seen[hr_out[e][1]] = 1; \
-                for (e = 0; e < 128; e++) c += seen[e]; printf("  %s: %u distinct notes, %u held, muted %u\n", what, c, hold_count(), tracks[0].muted); \
+                for (e = 0; e < 128; e++) { c += seen[e]; } printf("  %s: %u distinct notes, %u held, muted %u\n", what, c, hold_count(), tracks[0].muted); \
                 CHECK(c >= want, what ": %u distinct notes", c); } while (0)
             for (e = 0; e < nfiles && strcmp(files[e].title, "drums"); e++)
                 ;

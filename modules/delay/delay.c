@@ -192,5 +192,5 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, label, 0,
-    "Stereo delay up to 1.5 s: ping-pong from left or right, stereo or mono; darker each repeat; sync sets it in note values; hold keeps the repeats; warp bends them by their own sound.",
+    "Stereo delay up to 1.5 s, ping-pong or not, darker each repeat; hold keeps the repeats, warp bends them.",
 };

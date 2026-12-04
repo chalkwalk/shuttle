@@ -5,6 +5,6 @@
 #define FMX_OPS         2
 #define FMX_NAME        "fm2"
 #define FMX_TRIM        0.358f                  // 0.58 less 4.2 dB: as the old fm2, docs/LEVELS.md
-#define FMX_INFO        "Two-operator matrix FM, 6 voices: each into the other and itself, " \
-                        "an envelope each. Shelved: fm with two operators in use costs the same."
+#define FMX_INFO        "Two-operator matrix FM, 6 voices: each into the other and itself. " \
+                        "Shelved: fm with two operators costs the same."
 #include "../fm/fmx.h"
