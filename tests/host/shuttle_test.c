@@ -1231,14 +1231,15 @@ static void state_modules(void)
             CHECK(mod_pool_mark() == m, "modules in states: the first switch after a load took from the pool");
         }
         CHECK(slots[S_ENGINE].file == ff, "modules in states: read back, state 2 doesn't bring fm");
-        {                                   /* the estimate: the dearest state's VOICE */
+        {                                   /* the estimate: the modules playing, not a waiting state's
+                                             * (the owner, 2026-12-04: a dearest-state sum told little) */
             unsigned c_fm, c_pl, c_all, h0 = scenes[0].has_file, h1 = scenes[1].has_file;
             scenes[0].has_file = scenes[1].has_file = 0, c_fm = cost_table(0, 1);
             scenes[0].has_file = (uint8_t)h0, scene = 0, scene_recall(0), hr_run(2);
             scenes[0].has_file = 0, c_pl = cost_table(0, 1);
             scenes[0].has_file = (uint8_t)h0, scenes[1].has_file = (uint8_t)h1, c_all = cost_table(0, 1);
             CHECK(c_fm != c_pl, "modules in states: fm and pluck cost the same (%u): the estimate test can't tell", c_fm);
-            CHECK(c_all == (c_fm > c_pl ? c_fm : c_pl), "modules in states: estimate %u, fm alone %u, pluck alone %u", c_all, c_fm, c_pl);
+            CHECK(c_all == c_pl, "modules in states: estimate %u with pluck playing (pluck %u, fm waiting %u)", c_all, c_pl, c_fm);
         }
         {                                   /* no room: the live module plays on, said */
             uint32_t left = hr_pool_left;
@@ -1311,6 +1312,38 @@ static void state_modules(void)
         scenes[1].has_file |= 1u << S_FX2, scenes[1].file[S_FX2] = (int16_t)fx;
         scene = 1, scene_recall(1), hr_run(2);
         CHECK(slots[S_FX2].file == sf, "modules in states: a state switched T1's send");
+    }
+    /* the five states the panel reaches, five VOICEs, and a sixth by hand: the park holds them all,
+     * so launching round and round takes nothing more (the owner, 2026-12-04: no limit to mention) */
+    {
+        static const char *const nm[6] = { "pluck", "fm", "wavetable", "polysaw", "fm2", "mallet" };
+        __typeof__(scenes[0]) k5[5];
+        int f6[6];
+        unsigned j, r;
+        uint32_t m;
+        for (j = 0; j < 6; j++)
+            f6[j] = file_of(nm[j]);
+        CHECK(f6[2] >= 0 && f6[3] >= 0 && f6[4] >= 0 && f6[5] >= 0, "modules in states: no six engines for the park test");
+        for (j = 0; j < 5; j++)
+            k5[j] = scenes[j];
+        for (j = 0; j < 5; j++) {
+            slot_change(S_ENGINE, f6[j]), hr_run(2);
+            scene = j, scene_store(j);
+        }
+        slot_change(S_ENGINE, f6[5]), hr_run(2);    /* by hand, kept in no state */
+        for (r = 0; r < 2; r++)
+            for (j = 0; j < 5; j++)
+                scene = j, scene_recall(j), hr_run(2);
+        m = mod_pool_mark();
+        for (r = 0; r < 10; r++)
+            for (j = 0; j < 5; j++) {
+                scene = j, scene_recall(j), hr_run(2);
+                CHECK(slots[S_ENGINE].file == f6[j], "modules in states: state %u didn't bring %s", j + 1, nm[j]);
+            }
+        CHECK(mod_pool_mark() == m, "modules in states: five states and one by hand: the pool grew %u bytes",
+              (unsigned)(mod_pool_mark() - m));
+        for (j = 2; j < 5; j++)
+            scenes[j] = k5[j];
     }
     scenes[0] = keep[0], scenes[1] = keep[1], scene = 0;
     slots[S_ENGINE].file = was_f, slots[S_ENGINE].nvalues = 0;

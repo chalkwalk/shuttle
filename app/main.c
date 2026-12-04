@@ -630,7 +630,8 @@ static int slot_cell(const struct slot *sl, unsigned k)
  * audio stages' bypasses too), switched at once by shift + MEMORY -/+: only set_param, no
  * reload, so nothing sounding stops. A scene not yet used starts as a copy of the one left. */
 #define NSCENES         7                   /* a track's states, the name from before tracks */
-#define NPARK           4                   /* a slot's parked modules: a state's other ones (slot_park) */
+#define NPARK           5                   /* a slot's parked modules: the panel's five states' and one by
+                                             * hand, so a set never runs out of them (slot_park) */
 #define NSETS           8                   /* the song's scenes */
 #define SCENE_BYPASS    0x1Eu               /* VOICE, FX A, FX B, MIX (a MIDI slot's would end notes) */
 /* what a state of the track in hand keeps: on T1 and T2 FX B is a send, whose bypass is the set's

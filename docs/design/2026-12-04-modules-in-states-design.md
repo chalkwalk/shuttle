@@ -25,7 +25,8 @@ and another in the chorus on the same track, without spending a second track.
   - At a switch, held notes move to the new module, and a parked effect comes back without its
     old tail.
   - A glide between two modules switches at the half.
-  - The estimate counts each track's dearest state.
+  - ~~The estimate counts each track's dearest state.~~ Dropped (the owner, 2026-12-04: it told
+    little; the estimate counts the modules playing).
   - Cueing a song loads all of its modules behind.
 - **Non-goals**: parameter locks (the owner rejects them); morphing *between* two modules'
   sounds; more than one module a stage at once.
@@ -90,11 +91,12 @@ VOICE's sounding notes, the keys, the per-stage `emit_` feed). The steps:
 A VOICE switch also moves sample sources as the hand swap does (`smp_park`). An empty target
 (-1) parks the live module and leaves the slot empty.
 
-**The park table (my call): per track, per slot, up to 4 entries** (`NPARK`). That allows seven
-states with up to five distinct modules in a stage. A fifth distinct module in a stage reuses the
-least recently used entry's memory only if it is big enough. Otherwise the switch takes new
-memory, and a full pool says `no module room` and keeps the live module (no reload, no silence).
-Memory is reclaimed only at `load_all` (a song load), as today.
+**The park table: per track, per slot, 5 entries** (`NPARK`; 4 at first, my call). The panel
+reaches five states, so a stage holds at most five modules in states and one more by hand: one
+plays, five wait. The limit can't be reached from the panel, so it is never shown (the owner,
+2026-12-04). (States 6 and 7, from older songs, could pass it: the oldest entry is then reused,
+and its module made anew at its switch.) A full pool says `no module room` and keeps the live
+module (no reload, no silence). Memory is reclaimed only at `load_all` (a song load), as today.
 
 **A swap by hand** changes only the live slot, the track becomes `changed` (`*`), and the states
 are left alone. Their values for other modules stay theirs. KEEP stores the new module into the
@@ -122,9 +124,9 @@ state slot whose module differs: memory allocated and created, parked. A song th
 loads what fits. The states that need more say `no module room` when launched (as today's load
 failure does).
 
-**The estimate** (`cost.h`): a track's engine cost is the dearest of its states' VOICE modules,
-at the voice limit. **(my call)** Only VOICE and the inserts are counted this way. MIDI modules'
-costs are small and already counted as they are.
+**The estimate** (`cost.h`): the modules playing, as before. (Built first as the dearest of each
+track's states; the owner dropped it on 2026-12-04: summed per stage it told little, and the song
+is heard as it is made.)
 
 **The screen.** No new field: the chain row shows the live modules, so a switch is seen there.
 **(my call)** The song page's room line (the ROADMAP's "shown on the song page") is left for
