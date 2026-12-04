@@ -90,7 +90,7 @@ two octave LEDs put to better use. Chosen by the user (D20):
 | Name | Job | Its LED |
 |---|---|---|
 | **TRACKS** | the one shift: tapped, flips the face; held, the buttons pick tracks, the encoders are the other face's, the black keys targets | lit: the SET face (the one latched mode, readable without the screen) |
-| **OK** | yes; now; latch | blinks: something waits for the grid or a question is asked, so OK will act |
+| **OK** | yes; now | blinks: something waits for the grid or a question is asked, so OK will act |
 | **REC** | record on the focused track | the beat while playing; quick blinks armed; lit recording |
 | **PLAY** | play / stop (stop returns to bar 1; pause goes). Held + turn, or + REC tapped: tempo | (the beat on REC's LED says it plays) |
 | **NO** | calls off what is asked or waits. Held + a thing: not that one. With TRACKS: BACK | |
@@ -134,7 +134,8 @@ The screen's top line says the face and the focus, large, always (CUJ rule 5).
    (D34; a stage held + SELECT is its module list, let go loads).
 2. **Hold a thing and turn: its knobs.** A stage: its page, from anywhere (the peek). A track button:
    its sound (the VOICE's page 1). A scene key: morph toward it. PLAY: the tempo (or tap REC with it held).
-3. **Hold a thing and press OK: switch it.** A stage: bypass. A track: solo. Keys: latch them.
+3. **Hold a thing and press OK: switch it.** A stage: bypass. A track: solo. (Keys + OK is free
+   since 2026-12-03: a held chord is the `hold` module's.)
 4. **Hold a track and press REC or PLAY: that button, for that track.** REC: record there without
    focusing it. PLAY: start its sequencers again.
 5. **Hold KEEP and press a target: keep it there.** A state key, a scene key. A track key: that
@@ -213,7 +214,7 @@ song's name is two words picked with encoders 1 and 2 (no keys as letters).
 | 1-4 | SOUND: the page. SET: levels 2-5 | stage: peek. track: its sound. scene key: morph. PLAY: tempo | the other face | |
 | black keys | notes | | mutes, states, scenes (double tap: now) | store a state or a scene; a track: bounce in place |
 | white keys | notes | | notes | |
-| OK | yes; else now; else let the latch go | switch it (bypass, solo, latch) | | |
+| OK | yes; else all that waits, now | switch it (bypass, solo; keys: free) | | |
 | NO | call off all; held + a waiting target: that one off | recording: wipe (+ a key: that note) | BACK; + a waiting target: that one off | |
 | REC | record | a track: there. PLAY: tap the tempo | | keep the last bars |
 | PLAY | play / stop | a track: relaunch | | |
@@ -282,7 +283,7 @@ moves to a knob page and something else moves out.
 | the `capture` detent on TYPE | now KEEP + REC |
 | the second LFO and second targets; the octave LEDs as octave | D17; the LEDs show the face and what waits (2.1) |
 | the undo ring, redo, track as saved, snapshots on MEMORY + | D3; a state is the snapshot |
-| MENU twice within 2 s; "press again: call off"; every double tap but "now" (the latch, the looper's keep); OK held for panic; SAVE held | one window, one meaning (2.3) |
+| MENU twice within 2 s; "press again: call off"; every double tap but "now" (the looper's keep); OK held for panic; SAVE held | one window, one meaning (2.3) |
 | the aim gesture, aimed controls as knobs, `~` marks, touch-then-turn | D11; 4.2 |
 | the peek page memory | at most 4 pages |
 | a held stage's turn of SELECT as paging | D34: SELECT alone pages; a held stage + SELECT chooses its module |
@@ -431,7 +432,7 @@ same six lines:
 | B2 | Store a state of a track; launch states | U |
 | B3 | Store a scene; launch scenes; morph toward one | U |
 | B4 | Queue several changes; take one off; fire the rest now | U |
-| B5 | Play two or more tracks from the keys (a key group); latch a chord and let it go | |
+| B5 | Play two or more tracks from the keys (a key group); keys + OK free (a chord held: `hold`) | |
 | B6 | Reach another track's sound without leaving mine (track held + turn; the peek) | |
 | B7 | Solo a track; bypass a stage | |
 | B8 | Wipe part of a phrase while it plays; one note out of it | U |

@@ -38,7 +38,7 @@ One program, `app/main.c`, with the headers beside it (`screen.h`, `voices.h`, `
 
 - **Tracks**: `struct track tracks[5]`. Each is a chain of slots -- SOURCE (MIDI), MIDI FX
   (up to three: slots 4-6, chained in the order added, `mfx_ord`), VOICE (engine), INSERT (FX A), and the send effects on the set -- with its scenes (= the track's *states*), held keys,
-  latch, voice state, level, pan, send, MIDI channel, mute, voice limit. `trk` points at the
+  voice state, level, pan, send, MIDI channel, mute, voice limit. `trk` points at the
   one being worked on; macros make the old single-chain code read `trk`'s fields;
   `track_use(t)` switches, swapping the per-track parts of `ui` and `mix`.
 - **The audio block** (`rack_block`): clock events (internal / USB / SYNC) once; the launch
@@ -100,7 +100,7 @@ One program, `app/main.c`, with the headers beside it (`screen.h`, `voices.h`, `
 - **The screen** (`screen.h`, from the `shuttle_view` that `view.h` fills; screen v2,
   docs/design/2026-12-02-screen-v2-design.md): fixed regions, top to bottom: the top bar (the
   song and the set's place, REC's circle, PLAY, bar.beat, tempo, clock, battery; its colour the
-  load), the track strip (a level a track, mute, focus, latch), the chain row, the body (the
+  load), the track strip (a level a track, mute, focus), the chain row, the body (the
   module's picture, the master's and the CPU's side strips, a hint line at its foot, the message
   band over it while there is something to say), the page row (the pages by name, the module's
   status word), four knob cells, and the bottom bar (the keyboard: key, scale, octave; mutes,

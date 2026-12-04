@@ -85,8 +85,8 @@ Words used (the button block is in the [README](../README.md#panel-names)):
 20. Tap TRACKS: the SET face. Tap buttons 1 and 2: drums and bass mute on the next bar (their
     buttons blink while they wait). KEEP + black 12: this breakdown is scene 2.
 21. Track 5: TRACKS (back to SOUND), TRACKS held + button 5. VOICE: bells (`mallet`), OK; on MIX's
-    list, `voices` 2. SOURCE, `euclid`, OK. Hold A, C and E an octave up and press **OK**: latched;
-    the euclid plays the chord. MIX: its level down a little.
+    list, `voices` 2. SOURCE, `hold`, OK; MIDI FX, `euclid`, OK. Play A, C and E
+    together an octave up and let go: `hold` keeps them, and the euclid plays the chord. MIX: its level down a little.
 22. T3's VOICE: turn `cutoff` up slowly over a few bars, a sweep.
 23. **The drop**: TRACKS held + black 11: scene 1, on the bar.
 24. A variation of the bass: TRACKS held + button 2 (focus T2), then TRACKS held + black 7: T2's
@@ -138,7 +138,8 @@ does not play this part. Press PLAY first: several exercises need the clock runn
 31. UP / DOWN: the octave. TRACKS held + UP / DOWN: transpose. Each track keeps its own.
 32. **A key group**: TRACKS held, hold button 3 (the focused track's), tap button 4: the keys play the
     pad and the lead together. TRACKS held + a tap on button 3: the keys follow the focus again.
-33. The latch of step 21: **OK** with nothing waiting lets it go; keys held + OK latches again.
+33. The chord of step 21: T5's SOURCE, `freeze` on: no key changes it now; `pass` on lets the keys
+    sound over it while held. Hold a new chord and turn `freeze` off: that chord is the one held.
 
 ## The SET face
 

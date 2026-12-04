@@ -36,7 +36,7 @@ Two inputs, kept here in our own words:
 short stereo loops (sampled textures, nature sounds); a hold for drones and pads; an engine that
 blends between waves so the tone undulates; reverb and shimmer sends per layer; three LFOs and a
 small matrix; line in through the noise layer, so its filters and LFOs treat outside sound.
-- Ours already: layers are our tracks (five); hold is latch; shimmer is in the reverb; slow LFOs.
+- Ours already: layers are our tracks (five); hold is the `hold` module; shimmer is in the reverb; slow LFOs.
 - Missing: **short loops of a texture played as a layer** (needs the WAV loader from the disk,
   docs/SUCCESS.md item 3). (Line in into a track we have: `aux` as a track's VOICE plays AUX IN
   through its insert, level and sends.)

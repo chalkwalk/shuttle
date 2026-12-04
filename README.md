@@ -122,7 +122,7 @@ names in brackets:
 | Button | Job | LED |
 |---|---|---|
 | **TRACKS** | the one shift: held, the SET face (the buttons pick tracks, the black keys the grid); tapped twice, the same latched; once, back | lit: the SET face |
-| **OK** | yes; now; latch | blinks: something waits, or a question is asked |
+| **OK** | yes; now | blinks: something waits, or a question is asked |
 | **REC** | record on the focused track | the beat while playing; quick blinks armed; lit recording |
 | **PLAY** | play / stop (stop goes back to bar 1). Held + turn, or + REC tapped: the tempo | |
 | **NO** | calls off what is asked or waits. Held + a thing: not that one. With TRACKS: BACK | |
@@ -138,7 +138,7 @@ What each control means, complete (docs/ux/PLAN.md 2.7):
 | 1-4 | SOUND: the page. SET: levels of tracks 2-5 | a stage: peek. A track: its sound (VOICE page 1). A scene key: morph. PLAY: tempo | the SET face's | |
 | black keys | notes (SET latched or half select: as with TRACKS held) | | low five: that track's mute, on the grid (double tap: now); middle: its states; high: scenes | store a state or a scene; a track: bounce it in place |
 | white keys | notes (half select: the song's scale) | NO, on the song list: the song out of that key's list | on the song list: show only that key's list (again: all) | the song into that key's list (A-V) |
-| OK | yes; else now; else let the latch go | switch it (a stage: bypass; a track: solo; keys: latch) | the set, in (SONG page 1) or out | update the current scene |
+| OK | yes; else all that waits, now | switch it (a stage: bypass; a track: solo; keys: free) | the set, in (SONG page 1) or out | update the current scene |
 | NO | call off all that waits | recording: wipe (+ a key: that note) | BACK; + a waiting target: that one off | |
 | REC | record | a track: there. PLAY: tap the tempo. NO: clear the track's sequence | | keep the last bars |
 | PLAY | play / stop | a track: relaunch | the song behind's view (again: out) | |
@@ -184,7 +184,8 @@ No control means more than four things. Panic is NO held + OK.
    by itself (its source, a take, a latch).
 2. **Hold a thing and turn: its knobs.** A stage: its page from anywhere (the peek). A track: its
    sound. A scene key: morph toward it. PLAY: the tempo.
-3. **Hold a thing and press OK: switch it.** A stage: bypass. A track: solo. Keys: latch them.
+3. **Hold a thing and press OK: switch it.** A stage: bypass. A track: solo. (Keys + OK is free:
+   a held chord is the `hold` module's.)
 4. **Hold a track and press REC or PLAY: that button, for that track.**
 5. **Hold KEEP and press a target: keep it there.** A state, a scene; a track: kept as audio (the
    bounce in place). KEEP + REC: keep what was just played.
@@ -215,7 +216,7 @@ for the grid. There is no long press.
 | TRACKS held + black keys | low five: that track's mute, on the grid (double tap: now); middle: the focused track's states; high: scenes |
 | KEEP + a black key | store a state or a scene; a track: bounce it to audio in place |
 | a track held + 1-4 (SET) | its VOICE's page 1: the module's four most playable knobs |
-| OK | yes; all that waits, now; keys held + OK: latch |
+| OK | yes; all that waits, now |
 | PLAY | play / stop; held + turn: tempo; held + REC taps: tap tempo |
 | KEEP held 0.4 s | save the song (a new one is named: two words, renamed on the set's SONG); BACK right after: the file as before |
 | NO held + OK | panic: every note off, the drones quiet |

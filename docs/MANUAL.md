@@ -22,8 +22,7 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   from 85 %; red for a second after a late block or the governor's cut. A tick along its foot
   marks the estimate.
 - **The track strip**, under it: a column a track, over its button: the track's level now (green,
-  amber near the top), a red line in its place when muted, the focused track framed white, a
-  latch a cyan edge along its top.
+  amber near the top), a red line in its place when muted, the focused track framed white.
 - **The chain row**: the focused track's five stages as boxes, each named by its module (`>` the
   focused stage, lit amber; cyan while SELECT chooses), one over each stage button.
 - **The side strips**, down the body's edges (not in track scope): on the left `M`, the master's
@@ -110,10 +109,20 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
 - **Two tracks from the keys (a key group)**: TRACKS held + the focused track's key held, tap
   others. The next focus (TRACKS + a track key) ends it, the keys following the focus again; the
   focused track's own key only ends it (it doesn't open the set then).
-- **Latch**: keys held + OK. The chord plays on until the next; OK with nothing waiting lets it go.
-  The latch is the track's (or the group's); each state has its own. Not while the track records
-  (a latched key would record as held for ever). A muted track keeps its chord: a new one would
-  change it unheard. Stopping the transport makes a latch pending, back on the start.
+- **Hold a chord: the `hold` module** (in SOURCE; or in MIDI FX, holding what the stage before it
+  plays). It shows as a stage, saves with the song, and each state keeps its own chord and settings.
+  - **freeze** off, it **latches**: the first key after all were up starts a new chord, keys
+    pressed while others are held add to it, letting go changes nothing (16 notes at most).
+  - **freeze** on, the chord is locked: no key changes it. **pass** on, keys sound over it while
+    held; off, they are ignored. Turning freeze off with keys held makes them the chord (take it
+    over by hand); with none held, it stays.
+  - **restart** (on): a key on a note already sounding plays it again; off, it goes on. Only a key
+    restarts a note: turning a setting never does, and only what changes is played.
+  - Stopped, the chord is silent (keys still sound while held); started, it sounds again. To hold
+    a chord for `euclid` or `arp`, put `hold` in SOURCE and the arp in MIDI FX. A seq after `hold`
+    records what it plays.
+  - Songs made before `hold` had a latch (keys + OK); `tools/latch_to_hold.py SONG.CFG` turns
+    theirs into `hold`, frozen with pass on. keys + OK now does nothing.
 
 ## Recording
 
@@ -184,7 +193,7 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
 ## Generators
 
 - **A generator as the source**: SOURCE, SELECT to `melody`, `turing`, `euclid`, `arp`..., OK.
-  `arp` and `euclid` play the keys held (latch them to free the hands).
+  `arp` and `euclid` play the keys held (to free the hands, `hold` in SOURCE and them in MIDI FX).
 - **A processor of what you play**: MIDI FX, SELECT to `arp`, `chord`, `scale`, `metric`..., OK.
 - **Up to three, in a chain**: MIDI FX again runs through its effect's pages, then on to the
   next effect's, then to `+ add` (while there are fewer than three; SELECT pages there too): hold MIDI FX
@@ -264,8 +273,8 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   one target (or TRACKS + NO + it): that one off. Stopped, everything is immediate.
 - **States** (the focused track's, five): TRACKS held + black keys 6-10 launch one; **KEEP + the
   key** stores the track there, switches to it, clears `*`, and marks `+` if it differs from the
-  active scene. A state holds every parameter of the track's modules, its levels, its bypasses, its
-  latch, its seq steps and its loop's take. An empty one starts as a copy of the one playing.
+  active scene. A state holds every parameter of the track's modules, its levels, its bypasses,
+  its seq steps (and a `hold`'s chord: it is parameters) and its loop's take. An empty one starts as a copy of the one playing.
   Switching only sets values, so nothing sounding stops. **A tweak reaches a state only by KEEP**:
   launching a state or scene (even the same one) recalls it as kept, and BACK brings the tweaks back.
   (A state never kept keeps what played.)

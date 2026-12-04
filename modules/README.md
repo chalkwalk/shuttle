@@ -14,7 +14,7 @@ ranges, notes, CCs, expression, the host's clock and timeline.
 
 | Kind | Modules |
 |---|---|
-| sources / MIDI | `euclid`, `lanes`, `seq`, `turing`, `melody`, `chord`, `arp`, `scale`, `metric`, `vary`, `accent` |
+| sources / MIDI | `euclid`, `lanes`, `seq`, `turing`, `melody`, `chord`, `arp`, `scale`, `metric`, `vary`, `accent`, `hold` |
 | engines | `sampler` (tier 2: slices of samples from a USB stick, `modules/sampler/README.md`), `wavetable`, `fm`, `acid`, `modal`, `drums`, `wavedrum` (a prototype: docs/ux/WAVE_DRUMS.md), `drone`, `gm`, `pd`, `fold`, `speech`, `chiptune`, `terrain`, `mallet`, `pluck`, `blow` (sax, trumpet, whistle, recorder, pan pipes: waveguides played with expression from notes alone), `organism`, `weather` (wind, rain, surf and fire in one, each its own level); on the shelf (docs/CURATION.md): `polysaw`, `fm2`, `macro`, and `wind`, `rain`, `surf`, `fire` alone (weather has them) |
 | effects | `reverb`, `delay`, `chorus`, `drive`, `filter`, `tape`, `grains`; on the shelf: `tremolo`, the template to copy (its README) |
 

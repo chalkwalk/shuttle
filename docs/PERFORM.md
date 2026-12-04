@@ -105,12 +105,13 @@ the focused track's), a place 0-100 turned here, and works on any track. They ar
 `Q` line; states don't hold them. With an LFO on the same parameter of the focused track, the LFO wins.
 
 Outside track scope MEMORY - / + still choose songs (a song is the whole set), SAVE saves
-it, TAP is tap tempo and held TAP the transport, OK the latch.
+it, TAP is tap tempo and held TAP the transport, OK all that waits, now (it was the latch until
+2026-12-03: a held chord is now the `hold` module's).
 
 **Muting** is a gate on notes after the MIDI effect, so MIDI tracks work the same way: no new
 notes start, and notes already started get their offs, so nothing hangs on a synth. Tails ring
 out (OK twice stops everything at once). CCs still pass, and sources and generators keep
-counting, so unmuting rejoins in time. A latched chord with no source or MIDI effect has no
+counting, so unmuting rejoins in time. A chord held by `hold` has no
 off coming: it ends with the mute and comes back on unmute. `aux` has no notes, so it fades.
 
 **Key group**: by default the focused track. A group stays until you pick another, also when
@@ -121,7 +122,7 @@ with differently set euclids from one chord is the case for a group of two.
 
 ## States and scenes
 
-- A **track state** holds that track's parameters, bypasses, transpose and latched chord (not
+- A **track state** holds that track's parameters, bypasses and transpose (a `hold`'s chord is parameters too; not
   the set's: tempo, master and send B's return stay as they are):
   today's per-song scenes become per-track states (7 a track), glide included.
 - A **scene** holds a state number and the mute for each track.
@@ -133,9 +134,9 @@ with differently set euclids from one chord is the case for a group of two.
 - Making a song: play a section, store it as a scene (MENU + SAVE + an empty black 11-15);
   then for each track to change, MENU + SAVE + an empty black 6-10 (a copy) and edit;
   store the next scene; and so on. Nothing to pick by number until you navigate.
-- A state's latch (on/off and the chord) is part of it. A latch is **pending** while the
-  transport is stopped (after a stop, after a load): kept, silent, sounding on the start; a
-  chord played by hand while stopped sounds at once.
+- A `hold`'s chord and settings are part of a state. Its chord is silent while the transport is
+  stopped (after a stop, after a load) and sounds on the start; a chord played by hand while
+  stopped sounds at once.
 
 ## LEDs and screen
 
@@ -237,8 +238,8 @@ this is what that steering opens, in order. Each is proposed, not agreed in deta
    detents, looks at the screen; `human.md`, dearest first, with rough seconds), not the script's
    time. First pass: a new song took 15 presses past the saved songs, now **MEMORY - and +
    together** (the first free number). Left, dearest first: a pad's shape (wavetable: attack,
-   release, cutoff, ~120 detents), the key and mode (Setup, 5 pages down), a latched euclid
-   chord on mallet (voices on MIX, the chord + OK). Not counted, and what a person pays most:
+   release, cutoff, ~120 detents), the key and mode (Setup, 5 pages down), a held euclid
+   chord on mallet (voices on MIX, the chord into `hold`). Not counted, and what a person pays most:
    the gestures to remember (21 holds in a take: MENU + SAVE + a key stores a scene, three at
    once; buttons 4 + 5 the send; TAP + SAVE the transport), and the user's own (2026-11-07): the
    key group's pin / group / unpin / ungroup flow is awkward (to come back to). Scored again by

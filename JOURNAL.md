@@ -71,3 +71,24 @@ the principles followed, in this commit:
   violet in half, is what makes that honest.
 - **§13** names the screen: a module's picture is a view kind it declares (module ABI 2.3),
   since the host's checks of module names went in stage 5.
+
+## 2026-12-03: the latch became a module
+
+Play testing a euclid arp on a latched chord, the owner found the latch nearly invisible on
+screen v2 (a 1-pixel cyan edge) and one stray key from lost. A latched chord is often the
+track's sequence (an arp's input, a drone's notes), so it moved into the chain as a MIDI module,
+`hold` (docs/design/2026-12-03-hold-design.md): seen as a stage, saved with the song, each
+state with its own chord, and lockable (`freeze`, with or without the keys passing over it).
+The host's latch went entirely, with its special cases in mutes, states, recording and the
+screen, and keys + OK was freed. Its rule, "what sounds is a function of now; only the
+difference is played", came from the owner's question of what each change of setting should
+do: a note that should go on is never cut or restarted by a setting, only by a key.
+
+Two things the host had to learn: a MIDI FX added or removed behind `hold` must be fed what
+sounds before it (the per-stage note table, `emit_`), or the chord is lost on a swap; and a
+state's chord is parameters, as seq's steps are, because states keep only parameters. Songs
+with a latch convert by `tools/latch_to_hold.py` (a generator in SOURCE moves to MIDI FX behind
+`hold`; a seq can't have `hold` before it, so its latch is dropped and said). `hold`'s chord is
+silent while stopped, as a latch was after a stop; but a chord latched while stopped sounded at
+once and one in `hold` waits for the start, so a scenario that recorded a latched chord while
+stopped (tests/unit/looper_from.py) now uses `drone`, which sounds with no keys.

@@ -36,7 +36,7 @@ USABILITY-REVIEW §4 access-cost audit) where they add to them:
    out, and the screen says which. Here: NO calls off, TRACKS + NO is BACK.
 4. **Nothing happens by accident without a visible undo.** A gesture easy to make by mistake
    either needs a firmer gesture or shows what it did and how to take it back.
-5. **No silent modes.** A face, a latch, a group, a record arm, something waiting: shown, loudly.
+5. **No silent modes.** A face, a group, a record arm, something waiting: shown, loudly.
    More chrome for a beginner, never less grammar (Lockstep).
 6. **Navigation is visible.** Where you are among pages, and that there are more, is on the
    screen while you move, not only on the first page.
@@ -88,7 +88,7 @@ detent and a fast turn stops on `a new song`, so a flick lands there.
 | B2 | Store a state of a track; launch states | KEEP + a middle black key (6-10): the track kept there and switched to it (`S2*`, changed since kept, loses its `*`; `+` if it differs from the scene playing); TRACKS held + it launches, on the grid (double tap: now), as kept (tweaks not kept: BACK brings them) | 2 | OK blinks while it waits; the `T / st / sc` bar while TRACKS or KEEP is held | BACK (a store overwritten); NO calls off a launch | q lab_tracks, f scene_keep |
 | B3 | Store a scene; launch scenes; morph toward one | KEEP + a high black key (11-15): what is heard (changed or never-kept tracks get states of their own; the status names them, `scene 2 stored: T1 S2, T4 S3 new`); over another scene it asks (`again/OK: yes`); TRACKS held + it launches every track's state and mute; TRACKS and the scene key held + turn: morph | 2 (3 for a morph) | as B2 | one BACK: the scene and its states; NO on the question: nothing kept; the morph turned back | q lab_tracks, f scene_keep |
 | B4 | Queue several changes; take one off; fire the rest now | launches and mutes while playing, each waits; TRACKS + NO + one of them: that one off; OK: the rest now | 3 to take one off | OK blinks; the waiting targets blink | NO: all off | q lab_tracks |
-| B5 | Two tracks from the keys; latch a chord and let it go | TRACKS held + a track's button held, tap others (a key group); keys held + OK: latch; OK (nothing waiting): let go | 2 | - | the group: a focus | f keys_lists |
+| B5 | Two tracks from the keys; a chord held | TRACKS held + a track's button held, tap others (a key group); a chord held: the `hold` module in SOURCE (keys + OK is free since 2026-12-03) | 2 | - | the group: a focus | f keys_lists |
 | B6 | Another track's sound without leaving mine | the SET face: a track held + 1-4 (its VOICE page 1); SOUND: a stage held + 1-4 (the peek) | 1 (2 from the other face) | - | turn back | q lab_tracks |
 | B7 | Solo a track; bypass a stage | SET: a track held + OK; SOUND: a stage held + OK | 2 | - | the same again | f set_face |
 | B8 | Wipe part of a phrase while it plays; one note out; clear the track | NO held while recording (or armed: from the start); + a key: that note only. NO held through a dub's loop: the track cleared. NO then REC: replace or dub for every take (the top bar's circle: red or blue); REC again ends a take, a double tap ends it now | 2 | REC lit | a tap of NO: nothing wiped; BACK (the clear too) | q rec_gesture |

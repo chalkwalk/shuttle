@@ -193,8 +193,7 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
     take at the end of its bar; armed: not after all), `WIPE` and `WIPE_END` (NO held: what
     passes is wiped; a note played meanwhile takes only that note), `KEEP_LAST` (keep what was
     just played) and `RESTORE` (wiping: what the wipe took comes back; else the last take
-    undone). A verb that doesn't apply is ignored. No button reaches a module; Shuttle keeps
-    its key latch off a track whose recorder is recording. `modules/seq` is the example.
+    undone). A verb that doesn't apply is ignored. No button reaches a module. `modules/seq` is the example.
   - Shuttle has two MIDI stages: SOURCE, which plays (`euclid`, `melody`), and MIDI FX
     after it, which changes what it plays (`scale`; up to three in a chain, each one's output
     the next one's input). Any MIDI module may be the source;
