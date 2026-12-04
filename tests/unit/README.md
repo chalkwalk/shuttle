@@ -53,6 +53,7 @@ project's `tools/scenarios/`. A few stayed there: one-off measurement rounds (`a
 | `undo_load.py` | **pass/fail**: BACK across a song load (PLAN 2.5): a new song with wavetable on T1, another song loaded (the set's SONG, TYPE, OK), BACK (TRACKS + NO) brings the new one back under its number with wavetable; BACK again: forward, the other song; no late block |
 | `crash_back.py` | **pass/fail** (T4): lab.py hang mid-set; the launcher by itself; the same build again (UNIT_APP) or SHUTTLE: "the set is back after a crash", song, tempo, modules |
 | `state_modules.py` | **pass/fail**: a state keeps its VOICE (wavetable / fm), launched now six times over a chord held by `hold`: the module switches, no gap under -50 dBFS, no late block |
+| `scene_modules.py` | **pass/fail**: three tracks' VOICEs (wavetable / fm) switched by a scene, launched now six times over chords held by `hold`: no gap under -50 dBFS, no late block, none at the panic after |
 | `step_entry.py` | **pass/fail** (E1, E3, E4): a note, a chord, a rest, a note on seq's step page; read back from MIDI out (source): the notes in order, the auditioned key not written; the edit page's length doubled and halved back |
 | `midi_out.py` | **pass/fail** (R1, R2): midi out keys / source / off on a channel; clk out USB: start, 24 clocks a beat, stop. Only off <-> USB: never SYNC (the headphones' jack, HANDOFF 4) |
 | `held_gestures.py` | **pass/fail** (T2): a chord held through the W and B gestures, heard on inputs 1-2; nothing hangs after; the focus ends the keys' notes on purpose (keys_end) |
