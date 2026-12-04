@@ -326,6 +326,7 @@ echo "PASS: rename: no RACK path or rack_ name in the sources, none on the scree
 python3 -I "$here/convert_test.py" > "$out/convert.log" || { cat "$out/convert.log"; exit 1; }
 echo "PASS: convert: the rack's data to SHUTTLE/DATA, the source untouched, a second run the same, newer files kept"
 python3 -I "$here/songs_test.py"                # tools/songs.py on a folder
+python3 -I "$here/latch_to_hold_test.py"        # tools/latch_to_hold.py: a latch to hold
 python3 -I "$here/overlay.py" > "$out/overlay.log" || { cat "$out/overlay.log"; exit 1; }
 echo "PASS: overlay: five pieces, each control's hole and legends in one, apart on one Letter page; the sheet over two"
 if ! skipping release; then                     # tools/release.py: the zip and the catalogue
