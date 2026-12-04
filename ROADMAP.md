@@ -21,7 +21,7 @@ the work stands today is [HANDOFF.md](HANDOFF.md).
   from with its chains and sounds, its phrases, loops, states and scenes emptied, and no new file
   format. (A proposal, not yet confirmed by the owner.)
 - **Modules in states, what is left** (built 2026-12-04, docs/design/2026-12-04-modules-in-states-design.md):
-  the song's module room shown on the song page; a parked module's values matched by name (today by
+  a parked module's values matched by name (today by
   place: a module that gains or moves a parameter would misplace a state's values). (A big effect's switch was measured on
   2026-12-04: delay's 576 KB zeroed at a launch makes no late block, tests/unit/state_fx.py.)
 - **The panel's velocity** (GOALS P12): a velocity you set for the panel's keys, in place of the
