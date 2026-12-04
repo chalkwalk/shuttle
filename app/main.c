@@ -663,6 +663,7 @@ struct scene_set {
                                              * switches to file[s] (docs/design/2026-12-04-modules-
                                              * in-states-design.md); one not kept follows the live */
     int16_t file[NSLOTS];                   /* those modules (files[], -1 none) */
+    char mname[NSLOTS][16];                 /* -1 for a module the disk hasn't: its name (kept, saved) */
     unsigned bypass;
     float mix[NSCENE_MIX];
     float v[NSLOTS][MAX_VALUES];
@@ -2234,14 +2235,19 @@ static void slot_park(unsigned s)
     unsigned k, i, n, nb = 0;
     if (!sl->mem || sl->file < 0 || !slot_stated(s))
         return;
-    for (k = 0; k < NPARK; k++) {           /* a free place, else the oldest (its memory is then */
-        if (!p[k].file1) {                  /* the pool's until the song loads again: a fifth */
-            o = &p[k];                      /* module in one stage) */
-            break;
+    for (k = 0; k < NPARK && p[k].file1 != sl->file + 1; k++)
+        ;                                   /* its own place (a song's block for it), */
+    if (k < NPARK)
+        o = &p[k];
+    else
+        for (k = 0; k < NPARK; k++) {       /* else a free one, else the oldest (whose memory is */
+            if (!p[k].file1) {              /* then the pool's until the song loads again: a */
+                o = &p[k];                  /* fifth module in one stage) */
+                break;
+            }
+            if (p[k].used < o->used)
+                o = &p[k];
         }
-        if (p[k].used < o->used)
-            o = &p[k];
-    }
     n = s == S_ENGINE ? ninst : 1;
     o->file1 = (int16_t)(sl->file + 1), o->nmem = (uint8_t)n, o->used = ++park_clock;
     for (i = 0; i < n; i++)
@@ -2265,7 +2271,7 @@ static int slot_unpark(unsigned s, int file)
         ;
     if (k == NPARK)
         return 0;
-    for (i = 0; i < p[k].nmem; i++)
+    for (i = 0; i < p[k].nmem; i++)         /* (none: a song's block only, no memory yet) */
         mod_zero(p[k].mem[i], d->state_size), load_mem[i] = p[k].mem[i];
     load_nmem = p[k].nmem;
     if (!slots[s].nblk)
@@ -2298,6 +2304,8 @@ static void state_switch(unsigned s, const struct scene_set *c)
     if (is_mfx(s) && c->file[s] >= 0 && !sl->mem)
         mfx_append(trk, s);                 /* (after the others, as `+ add`) */
     slot_change(s, c->file[s]);
+    if (c->file[s] < 0 && c->mname[s][0])   /* a module the disk hasn't: kept by name, as a song's */
+        memcpy(sl->missing, c->mname[s], sizeof sl->missing);
     if (slot_kind[s] == MOD_MIDI)
         set_tempo(mix[X_TEMPO]);
 }
@@ -2819,8 +2827,10 @@ static void scene_take(struct scene_set *c)
         c->mix[i] = mix[scene_mix[i]];
     c->has_file = 0;
     for (s = 0; s < NSLOTS; s++) {
-        if (slot_stated(s) && !(slots[s].file < 0 && slots[s].missing[0]))  /* (a missing one: */
-            c->has_file |= (uint8_t)(1u << s), c->file[s] = (int16_t)slots[s].file;  /* it stays) */
+        if (slot_stated(s)) {
+            c->has_file |= (uint8_t)(1u << s), c->file[s] = (int16_t)slots[s].file;
+            memcpy(c->mname[s], slots[s].file < 0 ? slots[s].missing : "", slots[s].file < 0 ? sizeof c->mname[s] : 1);
+        }
         c->nv[s] = slots[s].mem ? (uint8_t)slots[s].nvalues : 0;
         for (i = 0; i < c->nv[s]; i++)
             c->v[s][i] = slots[s].value[i];
@@ -2842,7 +2852,8 @@ static void scene_recall_from(const struct scene_set *c)
     unsigned s, i;
     changes++, recall_sets = 0;
     for (s = 0; s < NSLOTS; s++)            /* its modules first, then the values */
-        if ((c->has_file >> s & 1) && c->file[s] != slots[s].file && slot_stated(s))
+        if ((c->has_file >> s & 1) && slot_stated(s) && (c->file[s] != slots[s].file
+                || (c->file[s] < 0 && strcmp(c->mname[s], slots[s].missing))))
             state_switch(s, c);
     for (s = 0; s < NSLOTS; s++)
         if (slots[s].mem && c->nv[s] && c->nv[s] <= slots[s].nvalues)     /* (fewer: the rest at */

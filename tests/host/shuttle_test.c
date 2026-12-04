@@ -1175,6 +1175,75 @@ static void state_modules(void)
         scene = k & 1, scene_recall(k & 1), hr_run(1);
     CHECK(mod_pool_mark() == mark && slots[S_ENGINE].mem, "modules in states: 200 switches took %u bytes from the pool",
           (unsigned)(mod_pool_mark() - mark));
+    /* saved: only the state with a module of its own says so; read back, the same */
+    {
+        static char t1[CFG_MAX], t2[CFG_MAX], line[48];
+        unsigned n1, n2;
+        char *at;
+        scene = 0, scene_recall(0), hr_run(2);  /* live pluck (state 1); state 2 keeps fm */
+        n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+        snprintf(line, sizeof line, "\nm 1 %u fm\n", S_ENGINE);
+        CHECK(strstr(t1, line) != 0, "modules in states: no m line for state 2's fm");
+        snprintf(line, sizeof line, "\nm 0 %u ", S_ENGINE);
+        CHECK(!strstr(t1, line), "modules in states: an m line for state 1 (it plays the live module)");
+        cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+        track_use(0);
+        CHECK(scenes[1].has_file >> S_ENGINE & 1 && scenes[1].file[S_ENGINE] == ff && scenes[0].file[S_ENGINE] == fp,
+              "modules in states: read back, states keep %d %d", scenes[0].file[S_ENGINE], scenes[1].file[S_ENGINE]);
+        n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+        CHECK(n1 == n2 && !memcmp(t1, t2, n1), "modules in states: saved again, not the same");
+        scene = 1, scene_recall(1), hr_run(2);
+        CHECK(slots[S_ENGINE].file == ff, "modules in states: read back, state 2 doesn't bring fm");
+        {                                   /* a parked module's block: "y", read back to the park */
+            struct park *pk;
+            unsigned q, got = 0;
+            scene = 0, scene_recall(0), hr_run(2);
+            for (q = 0; q < NPARK; q++)
+                if (trk->park_[S_ENGINE][q].file1 == ff + 1)
+                    pk = &trk->park_[S_ENGINE][q], memcpy(pk->blk, "\x01\xab", 2), pk->nblk = 2, got = 1;
+            CHECK(got, "modules in states: fm not parked");
+            n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+            snprintf(line, sizeof line, "\ny 1 %u 01ab\n", S_ENGINE);
+            CHECK(strstr(t1, line) != 0, "modules in states: no y line for the parked fm's block");
+            cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+            track_use(0);
+            for (q = 0, got = 0; q < NPARK; q++)
+                got |= trk->park_[S_ENGINE][q].file1 == ff + 1 && trk->park_[S_ENGINE][q].nblk == 2
+                       && !memcmp(trk->park_[S_ENGINE][q].blk, "\x01\xab", 2);
+            CHECK(got, "modules in states: the y line not read back into the park");
+            n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+            CHECK(n1 == n2 && !memcmp(t1, t2, n1), "modules in states: with a y line, saved again not the same");
+        }
+        /* a song from before (no m lines) saves without any */
+        for (at = t1; (at = strstr(at, "\nm ")) != 0; )
+            memset(at + 1, '#', strcspn(at + 1, "\n")), at++;   /* ("#...": a line the loader skips) */
+        cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+        track_use(0);
+        n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+        CHECK(!strstr(t2, "\nm "), "modules in states: a song with no m lines gained one");
+        CHECK(scenes[1].file[S_ENGINE] == slots[S_ENGINE].file, "modules in states: an old song's state isn't on the live module");
+        /* a state's module the disk hasn't: kept by name, saved again */
+        snprintf(line, sizeof line, "\nm 1 %u fm\n", S_ENGINE);
+        n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+        scenes[1].file[S_ENGINE] = ff, scene_recall(0);
+        n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+        at = strstr(t1, line);
+        CHECK(at != 0, "modules in states: no m line to make missing");
+        if (at) {
+            memcpy(at + 7 + (S_ENGINE > 9), "zz", 2);   /* "\nm 1 1 fm" -> "\nm 1 1 zz" */
+            cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+            track_use(0);
+            CHECK(scenes[1].file[S_ENGINE] == -1 && !strcmp(scenes[1].mname[S_ENGINE], "zz"), "modules in states: a missing one not kept (%d %s)",
+                  scenes[1].file[S_ENGINE], scenes[1].mname[S_ENGINE]);
+            n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+            snprintf(line, sizeof line, "\nm 1 %u zz\n", S_ENGINE);
+            CHECK(strstr(t2, line) != 0, "modules in states: a missing one not saved again");
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(!slots[S_ENGINE].mem && !strcmp(slots[S_ENGINE].missing, "zz"), "modules in states: a missing one's state didn't say so");
+            scene = 0, scene_recall(0), hr_run(2);
+            CHECK(slots[S_ENGINE].file == fp, "modules in states: back from a missing one");
+        }
+    }
     /* a send isn't a state's */
     fx = file_of("chorus");
     if (fx >= 0) {

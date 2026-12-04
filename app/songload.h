@@ -146,6 +146,7 @@ static void cfg_begin_track(unsigned t)
             slots[s].file = -1, slots[s].nvalues = 0, slots[s].param_page = 0, slots[s].missing[0] = 0, slots[s].nfname = 0,
             slots[s].nblk = 0;
         memset(scenes, 0, sizeof scenes);
+        memset(trk->park_, 0, sizeof trk->park_);   /* (its memory: load_all's pool from empty) */
         lanes_clear(&trk->lanes_), lanes_rt_clear(trk), trk->lane_step = -1;
         scene = 0, morph.on = 0;
         ui.bypass = 0;
@@ -390,6 +391,45 @@ static int cfg_load_lines(unsigned max)
             }
             continue;
         }
+        if (p[0] == 'm' && p[1] == ' ') {   /* "m j s name": state j's own module in slot s ("-": none) */
+            unsigned u3[2];
+            int used, l = 0;
+            if (cfg_uints(p, u3, 2, &used, 1) < 2 || u3[0] >= NSCENES || u3[1] >= NSLOTS)
+                continue;
+            while (l < 15 && p[used + l] && p[used + l] != ' ' && p[used + l] != '\r' && p[used + l] != '\n')
+                name[l] = p[used + l], l++;
+            name[l] = 0;
+            {
+                struct scene_set *c = &scenes[u3[0]];
+                int f = !strcmp(name, "-") ? -1 : find_file(name, slot_kind[u3[1]]);
+                c->has_file |= (uint8_t)(1u << u3[1]), c->file[u3[1]] = (int16_t)f;
+                snprintf(c->mname[u3[1]], sizeof c->mname[u3[1]], "%s", f < 0 && strcmp(name, "-") ? name : "");
+                if (f < 0 && c->mname[u3[1]][0] && !cfg_missing++)
+                    snprintf(status, sizeof status, "T%u %.12s: not on disk, kept", (unsigned)(trk - tracks) + 1, name);
+            }
+            continue;
+        }
+        if (p[0] == 'y' && p[1] == ' ') {   /* "y j s hex": that module's block, parked for it */
+            unsigned u3[2], k3 = 0, q;
+            int used, f;
+            struct park *pk = 0;
+            if (cfg_uints(p, u3, 2, &used, 1) < 2 || u3[0] >= NSCENES || u3[1] >= NSLOTS
+                    || (f = scenes[u3[0]].file[u3[1]]) < 0)
+                continue;
+            for (q = 0; q < NPARK && !pk; q++)
+                if (!trk->park_[u3[1]][q].file1 || trk->park_[u3[1]][q].file1 == f + 1)
+                    pk = &trk->park_[u3[1]][q];
+            if (!pk)
+                continue;
+            for (p += used; p + 1 < e && k3 < MOD_STATE_MAX; p += 2) {
+                int hi = hexval(p[0]), lo = hexval(p[1]);
+                if (hi < 0 || lo < 0)
+                    break;
+                pk->blk[k3++] = (uint8_t)(hi << 4 | lo);
+            }
+            pk->file1 = (int16_t)(f + 1), pk->nmem = 0, pk->nblk = k3;
+            continue;
+        }
         if (*p == 'H')                      /* a state's latch, before hold (2026-12-03): */
             continue;                       /* dropped (tools/latch_to_hold.py converts one) */
         if (*p == 'C' || *p == 'c') {       /* a scene's values */
@@ -505,6 +545,18 @@ static int cfg_load_lines(unsigned max)
                 break;
             }
         }
+    }
+    for (t = 0; t < NTRACKS; t++) {         /* a state with no "m" for a slot: the live module (as */
+        unsigned j;                         /* every state was before modules in states) */
+        if (cfg_track >= 0 && t != (unsigned)cfg_track)
+            continue;
+        track_use(t);
+        for (j = 0; j < NSCENES; j++)
+            for (s = 0; s < NSLOTS; s++)
+                if (scenes[j].used && slot_stated(s) && !(scenes[j].has_file >> s & 1)) {
+                    scenes[j].has_file |= (uint8_t)(1u << s), scenes[j].file[s] = (int16_t)slots[s].file;
+                    memcpy(scenes[j].mname[s], slots[s].file < 0 ? slots[s].missing : "", slots[s].file < 0 ? 16 : 1);
+                }
     }
     if (cfg_missing > 1)
         snprintf(status, sizeof status, "%u modules not on the disk, kept", cfg_missing);

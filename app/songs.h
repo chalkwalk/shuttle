@@ -224,6 +224,34 @@ the_tracks:
                     n += cfg_val(CB, CR, scenes[j].mix[i]);
                 n += snprintf(CB, CR, "\n");
             }
+            for (s = 0; s < NSLOTS; s++) {  /* "m j s name": its own module (only where it isn't the
+                                             * live one: songs from before stay as they were), and
+                                             * "y j s hex" that module's block, as it was parked */
+                const struct scene_set *c = &scenes[j];
+                const struct park *pk = 0;
+                unsigned q;
+                if (!(c->has_file >> s & 1) || (c->file[s] == slots[s].file
+                        && (c->file[s] >= 0 || !strcmp(c->mname[s], slots[s].missing))))
+                    continue;
+                if (CFG_LINE)
+                    n += snprintf(CB, CR, "m %u %u %s\n", j, s, c->file[s] >= 0 ? files[c->file[s]].title
+                                                                : c->mname[s][0] ? c->mname[s] : "-");
+                for (q = 0; q < NPARK && c->file[s] >= 0; q++)
+                    if (trk->park_[s][q].file1 == c->file[s] + 1 && trk->park_[s][q].nblk)
+                        pk = &trk->park_[s][q];
+                if (pk && CFG_LINE) {
+                    static const char hx[] = "0123456789abcdef";
+                    n += snprintf(CB, CR, "y %u %u ", j, s);
+                    for (i = 0; i < pk->nblk; i++, n += 2)
+                        if (n + 2 < size)
+                            buf[n] = hx[pk->blk[i] >> 4], buf[n + 1] = hx[pk->blk[i] & 15];
+                    if (n < size)
+                        buf[n] = '\n';
+                    n++;
+                    if (n < size)
+                        buf[n] = 0;
+                }
+            }
             for (s = 0; s < NSLOTS; s++) {
                 if (!scenes[j].nv[s] || !CFG_LINE)
                     continue;
