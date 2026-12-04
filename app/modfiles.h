@@ -679,6 +679,8 @@ static unsigned send_kept;                  /* which sends the last load_all kep
 static void load_prep(unsigned *keep)      /* which sends stay, the pool from there */
 {
     unsigned i;
+    for (i = 0; i < NTRACKS; i++)           /* the pool from empty: nothing parked in it */
+        memset(tracks[i].park_, 0, sizeof tracks[i].park_);
     {
         int top = -1;
         *keep = 0;

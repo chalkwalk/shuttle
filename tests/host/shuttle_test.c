@@ -1124,6 +1124,71 @@ static void send_tail_test(void)
 /* The hand morph (item 19; the user, 2026-11-12; the review 2.2): a scene key launches on its
  * release; held, an encoder moves the set from where it is toward that scene, letting go leaves
  * it there, OK takes it. The state that was playing keeps its own values. */
+/* Modules in states (docs/design/2026-12-04-modules-in-states-design.md): a state keeps the module
+ * of each slot; a recall switches to it, the notes held going across; switching back and forth
+ * takes nothing new from the pool (the park); a send is the set's, never a state's. */
+static int file_of(const char *name)
+{
+    unsigned f;
+    for (f = 0; f < nfiles && strcmp(files[f].title, name); f++)
+        ;
+    return f < nfiles ? (int)f : -1;
+}
+static void state_modules(void)
+{
+    int fp = file_of("pluck"), ff = file_of("fm"), was_f, fx;
+    unsigned k, n, held;
+    uint32_t mark;
+    __typeof__(scenes[0]) keep[2];
+    focus_track = 0, track_use(0);
+    keep[0] = scenes[0], keep[1] = scenes[1];
+    was_f = slots[S_ENGINE].file;
+    if (ui.running)
+        play_stop(), hr_run(50);
+    CHECK(fp >= 0 && ff >= 0, "modules in states: no pluck or fm");
+    slots[S_ENGINE].file = fp, slots[S_ENGINE].nvalues = 0;
+    reload_all(), hr_run(5);
+    track_use(0);
+    scene = 0, scene_store(0);
+    CHECK(scenes[0].has_file >> S_ENGINE & 1 && scenes[0].file[S_ENGINE] == fp, "modules in states: state 1 didn't keep pluck");
+    CHECK(!(scenes[0].has_file >> S_FX2 & 1), "modules in states: T1's send kept by a state");
+    slots[S_ENGINE].nvalues = 0;
+    slot_change(S_ENGINE, ff), hr_run(2);
+    slots[S_ENGINE].value[0] = slots[S_ENGINE].desc->params[0].max, slot_set(S_ENGINE, 0, slots[S_ENGINE].value[0]);
+    scene = 1, scene_store(1);
+    scene = 0, scene_recall(0), hr_run(2);
+    CHECK(slots[S_ENGINE].mem && slots[S_ENGINE].file == fp, "modules in states: state 1 didn't bring pluck back (%s)",
+          slots[S_ENGINE].desc ? slots[S_ENGINE].desc->name : "none");
+    scene = 1, scene_recall(1), hr_run(2);
+    CHECK(slots[S_ENGINE].mem && slots[S_ENGINE].file == ff && slots[S_ENGINE].value[0] == slots[S_ENGINE].desc->params[0].max,
+          "modules in states: state 2 didn't bring fm back with its value");
+    /* a chord held goes across */
+    midi_input(0x90, 60, 100), midi_input(0x90, 64, 100), hr_run(2);
+    scene = 0, scene_recall(0), hr_run(4);
+    for (n = 0, held = 0; n < 128; n++)
+        held += sound_vel[n] != 0;
+    CHECK(slots[S_ENGINE].file == fp && held == 2 && sound_vel[60] && sound_vel[64], "modules in states: the chord didn't go across (%u)", held);
+    midi_input(0x80, 60, 0), midi_input(0x80, 64, 0), hr_run(2);
+    /* back and forth: the pool doesn't grow */
+    mark = mod_pool_mark();
+    for (k = 0; k < 200; k++)
+        scene = k & 1, scene_recall(k & 1), hr_run(1);
+    CHECK(mod_pool_mark() == mark && slots[S_ENGINE].mem, "modules in states: 200 switches took %u bytes from the pool",
+          (unsigned)(mod_pool_mark() - mark));
+    /* a send isn't a state's */
+    fx = file_of("chorus");
+    if (fx >= 0) {
+        int sf = slots[S_FX2].file;
+        scenes[1].has_file |= 1u << S_FX2, scenes[1].file[S_FX2] = (int16_t)fx;
+        scene = 1, scene_recall(1), hr_run(2);
+        CHECK(slots[S_FX2].file == sf, "modules in states: a state switched T1's send");
+    }
+    scenes[0] = keep[0], scenes[1] = keep[1], scene = 0;
+    slots[S_ENGINE].file = was_f, slots[S_ENGINE].nvalues = 0;
+    reload_all(), hr_run(5);
+    track_use(focus_track);
+}
+
 static void hand_morph(void)
 {
     struct slot *sl;
@@ -10135,6 +10200,7 @@ int main(int argc, char **argv)
     peak_steps();
     wiring_in_setup();
     hand_morph();
+    state_modules();
     send_kept_test();
     send_tail_test();
     bounce_test();
