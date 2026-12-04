@@ -29,4 +29,5 @@ sympathy.py
 acoustic_wt.py
 state_modules.py
 scene_modules.py
+state_fx.py
 crash_back.py
