@@ -37,8 +37,9 @@ it fails on main already).
   SHUTTLE.APP is still main's. The 11 songs are backed up in work/song-backups/20261204-012732.
   Only the unit's old copies of two demos have a latch (a question in PLAN.md).
 - **Next**: the owner tries modules in states (a scene that changes a track's VOICE), answers
-  PLAN.md's questions, and merges `hold`, then `states`. Later: a full unit suite with perf_check,
-  the webkeys fix, separate send costs.
+  PLAN.md's questions, and merges `hold`, then `states`. The full unit suite and perf_check passed
+  on the states build (02:35; state_fx.py added since: a delay switched in by a state). Later: the
+  webkeys fix, separate send costs.
 
 ## Overnight 2026-12-01 (autonomous, branch feedback-2026-11-30; .autonomy/PLAN.md has the log)
 
