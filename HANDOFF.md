@@ -71,8 +71,9 @@ ordered, P8, P12 velocity, P13 the screen; MIDI-only tracks and themes non-goals
 from `tools/lab_screen.py --host`), TUTORIAL, CUJ, MODULES to the new screen. **For the owner:**
 the song list no longer names the list it shows (`all songs`, `list C`): that was the old
 header's right, gone in stage 4; it needs a place (the manual says nothing of it now).
-The work goes on in /home/programming/shuttle (main) from here; the worktree
-build-chalkwalk/wt (branch feedback-2026-11-30) is merged and may be removed.
+The work goes on in /home/programming/shuttle (main) from here; the worktree and its branch
+(feedback-2026-11-30) are removed. Its ledgers are in `.superpowers/sdd/` (untracked), and its
+compiler build with `gcc-sms.patch` in `work/gcc/inst` (the only one with that patch so far).
 
 Stages 1-5 done and accepted by the owner's blind rounds (stage 5: 11/11). **Installed on the unit**
 (2026-12-02 evening): SHUTTLE.APP from 729cff8, every module rebuilt at ABI 2.3, GM.FNT.
