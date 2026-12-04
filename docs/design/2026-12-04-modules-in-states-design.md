@@ -108,9 +108,11 @@ stepped value does). Values of a slot whose module changes don't interpolate; th
 after the switch.
 
 **A song** writes, for each state, only the slots whose module differs from the live one:
-`m j slot name a|b|...` (the module, then the names its values follow, as an `n` line's), then
-that state's `c j slot values` (for that module) and, if it has a block of its own, `y j slot hex`
-(as a `z` line's). (`N` and `Z` were taken: `N` is the song's name.) **(my call)** Writing only the differences
+`m j slot name` (`-`: none), then that state's `c j slot values` (for that module) and, if its
+parked module has a block of its own, `y j slot hex` (as a `z` line's; the block is the module's in
+that slot, kept in the park, not each state's: as today's one block a slot). (`N` and `Z` were
+taken: `N` is the song's name.) **(built)** The values of a state's own module go by place, not by
+name: the names were left out (ROADMAP). **(my call)** Writing only the differences
 keeps every song made so far byte-for-byte the same on save, with no format version.
 Loading: an `m` line sets that state's file. Every other slot of every state takes the live
 module's file at the end of the load.
