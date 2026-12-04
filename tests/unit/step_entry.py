@@ -8,6 +8,7 @@ Then E3: the edit page's length (encoder 4) doubled and halved back, read from t
 Uses a new song; ends stopped.
 """
 import sys, time
+from perform import STAGE
 from shuttle import u, new_song, finish, row, playing, load, K, capture, messages, notes
 import perform
 
@@ -45,7 +46,11 @@ if len(on) == 5:
     check("C, then E G B together, then D", rel[0] == 0 and sorted(rel[1:4]) == [4, 7, 11] and rel[4] == 2, rel)
 check("the auditioned A not written", not any(p - (pitches[0] if pitches else 0) == 9 for p in pitches), pitches)
 # E3: the phrase's length on the edit page's encoder 4: up doubles (the steps copied on), down halves
-c = u.find("SOURCE", "length")
+c = u.find("SOURCE", "kind")                # (seq's own page has a length too, the take's (8302496):
+for _ in range(8):                          # the edit page is the one with kind beside it)
+    if "kind" in c and "length" in c:
+        break
+    u.tap(STAGE["SOURCE"]); time.sleep(0.15); c = u.cells()
 n0 = c["length"][1]
 u.turn(c["length"][0], 1); time.sleep(0.4)
 n1 = u.cells().get("length", ("", "?"))[1]

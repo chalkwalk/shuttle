@@ -295,6 +295,9 @@ static int deck_build_step(void)
                 load_nmem = 0, bld.roomed = 0, made = 1;
             }
         }
+        if (bld.piece == LOAD_PIECES)       /* the states' other modules: their rooms, parked */
+            while (park_make_next())        /* (taken, not zeroed: quick) */
+                ;
         deck_leave();
         if (bld.piece == LOAD_PIECES) {
             decks[bg].ready = 1, bld.phase = BD_SAMPLES;

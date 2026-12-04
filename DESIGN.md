@@ -41,6 +41,14 @@ One program, `app/main.c`, with the headers beside it (`screen.h`, `voices.h`, `
   voice state, level, pan, send, MIDI channel, mute, voice limit. `trk` points at the
   one being worked on; macros make the old single-chain code read `trk`'s fields;
   `track_use(t)` switches, swapping the per-track parts of `ui` and `mix`.
+- **Modules in states** (docs/design/2026-12-04-modules-in-states-design.md): a state
+  (`struct scene_set`) keeps each slot's module (`has_file`, `file[]`; the sends excepted) with its
+  values. A recall switches a slot whose module differs (`state_switch` -> `slot_to` ->
+  `slot_change`, swap_slot's note handling). The memory of a module switched away from is kept in
+  the track's park (`park_`, NPARK a slot) and made again in place on the way back, so switching
+  never takes from the pool, which only a song load empties; `park_make_next` makes the rooms of
+  every state's other modules at the load and behind for a cued song. Songs: `m j slot name` and
+  `y j slot hex` only where a state's module isn't the live one.
 - **The audio block** (`rack_block`): clock events (internal / USB / SYNC) once; the launch
   grid fires waiting changes on its ticks; the LFOs and controllers for the focused track;
   then each non-empty track: its MIDI slots, engine, FX A, its level/pan/mute fade, the dry

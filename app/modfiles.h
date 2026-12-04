@@ -679,6 +679,12 @@ static unsigned send_kept;                  /* which sends the last load_all kep
 static void load_prep(unsigned *keep)      /* which sends stay, the pool from there */
 {
     unsigned i;
+    for (i = 0; i < NTRACKS; i++) {         /* the pool from empty: no memory parked in it (a */
+        unsigned s, k;                      /* song's blocks stay: its y lines) */
+        for (s = 0; s < NSLOTS; s++)
+            for (k = 0; k < NPARK; k++)
+                tracks[i].park_[s][k].nmem = 0;
+    }
     {
         int top = -1;
         *keep = 0;
@@ -750,6 +756,8 @@ static void load_all(void)
     lfo_rng = seed_mix((uint32_t)(int32_t)mix[X_SEED] + 2u) | 1;
     out_all_off();                          /* a patch: what it sends may differ */
     load_all_deck();
+    while (park_make_next())                /* the states' other modules: their rooms, parked */
+        ;
 }
 
 #endif

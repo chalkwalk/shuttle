@@ -86,11 +86,13 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   are drawn together while one is shown, the row the knobs turn lit, positive amber, negative cyan.
 - **Swapping while notes sound** keeps them: only that slot is made again; a new VOICE plays the
   held notes at once, a new SOURCE or MIDI FX gets the held keys. TRACKS + NO takes the swap back.
-- **A module is the track's, not a state's**: a track has one module in each stage, in every state
-  and scene; a state keeps that module's settings, never which module it is. So swapping a module
-  changes it for the whole track, and every state's and scene's settings for the old one (and its
-  knob moves) are cleared: recalling a state then leaves the new module as it is. TRACKS + NO right
-  after brings the old module back with all of them. For two sounds in one song, use two tracks.
+- **A state keeps its modules**: which module each stage holds (all but the sends), with its
+  settings. Swapping a module changes the state you are in (`*`) until KEEP; the other states keep
+  theirs. Launching a state or a scene that holds another module switches to it at once, the notes
+  held going across; a glide switches it at the half. Every module the song's states hold is made
+  when the song loads (or behind, when it is cued), so a launch takes no new memory; with no room
+  left the launch says `no module room` and the module playing stays. TRACKS + NO right after a
+  swap brings the old module back. The estimate counts each track's dearest state.
 - **Freeze or hold** an effect (reverb's `freeze`, grains' `freeze`, delay's `hold`): a knob on its
   page.
 - **AUX IN as a track**: VOICE `aux` plays AUX IN (stereo) through `gain` and a 3-band tone: with

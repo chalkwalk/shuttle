@@ -317,13 +317,13 @@ def the_set(u):
     a = u.state()
     u.scoped(lambda: u.tap(TRACK[a["focus"] - 1]))
     s = u.settle(lambda s: s["msg"].startswith("T%d " % a["focus"]))
-    u.check("TRACKS + the focused track: its name, no set", "TYPE: songs" not in s["msg"] and s["msg"].startswith("T%d " % a["focus"]), s["msg"])
+    u.check("TRACKS + the focused track: its name, no set", "TYPE: songs" not in s["msg"] and "SELECT: songs" not in s["msg"] and s["msg"].startswith("T%d " % a["focus"]), s["msg"])
     u.set_door()
     s = u.state()
-    u.check("TRACKS + OK: the set, SONG", "TYPE: songs" in s["msg"] or "SONG" in s["msg"], s["msg"])
+    u.check("TRACKS + OK: the set, SONG", "SELECT: songs" in s["msg"] or "TYPE: songs" in s["msg"] or "SONG" in s["msg"], s["msg"])
     u.set_door()
     s = u.state()
-    u.check("again: out of the set, the focus kept", s["focus"] == a["focus"] and "TYPE: songs" not in s["msg"], s)
+    u.check("again: out of the set, the focus kept", s["focus"] == a["focus"] and "TYPE: songs" not in s["msg"] and "SELECT: songs" not in s["msg"], s)
 
 
 def grid(u):

@@ -20,14 +20,10 @@ the work stands today is [HANDOFF.md](HANDOFF.md).
 - **Templates** (GOALS P5; the screen v2 design left them for after it): any saved song started
   from with its chains and sounds, its phrases, loops, states and scenes emptied, and no new file
   format. (A proposal, not yet confirmed by the owner.)
-- **Modules in states** (the owner's play test, 2026-12-03): a state keeps which module each stage
-  holds, so a scene or state can change a track's VOICE (or any stage) instantly. Every module a
-  song uses stays loaded (code once a file; a parked one costs memory, not CPU); the ceiling is the
-  song's module room (3 MB a deck today), shown on the song page, not a count. A swap changes only
-  the state you are in until KEEP; at a switch held notes move to the new module and a parked
-  effect's tail is cleared; a glide between two modules switches at the half; the estimate counts
-  each track's dearest state; cueing loads them all behind. After `hold`
-  (docs/design/2026-12-03-hold-design.md), with its own design.
+- **Modules in states, what is left** (built 2026-12-04, docs/design/2026-12-04-modules-in-states-design.md):
+  the song's module room shown on the song page; a parked module's values matched by name (today by
+  place: a module that gains or moves a parameter would misplace a state's values). (A big effect's switch was measured on
+  2026-12-04: delay's 576 KB zeroed at a launch makes no late block, tests/unit/state_fx.py.)
 - **The panel's velocity** (GOALS P12): a velocity you set for the panel's keys, in place of the
   fixed 100, as one of Shuttle's settings (the owner's pick); `accent`, which shapes velocity from
   the music, play-tested with it.

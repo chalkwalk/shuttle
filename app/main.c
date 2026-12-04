@@ -630,6 +630,7 @@ static int slot_cell(const struct slot *sl, unsigned k)
  * audio stages' bypasses too), switched at once by shift + MEMORY -/+: only set_param, no
  * reload, so nothing sounding stops. A scene not yet used starts as a copy of the one left. */
 #define NSCENES         7                   /* a track's states, the name from before tracks */
+#define NPARK           4                   /* a slot's parked modules: a state's other ones (slot_park) */
 #define NSETS           8                   /* the song's scenes */
 #define SCENE_BYPASS    0x1Eu               /* VOICE, FX A, FX B, MIX (a MIDI slot's would end notes) */
 /* what a state of the track in hand keeps: on T1 and T2 FX B is a send, whose bypass is the set's
@@ -658,6 +659,11 @@ struct lanes {
 struct scene_set {
     uint8_t used;
     uint8_t nv[NSLOTS];                     /* values kept for each slot's module (0: none) */
+    uint8_t has_file;                       /* the slots whose module it keeps (bits): a recall
+                                             * switches to file[s] (docs/design/2026-12-04-modules-
+                                             * in-states-design.md); one not kept follows the live */
+    int16_t file[NSLOTS];                   /* those modules (files[], -1 none) */
+    char mname[NSLOTS][16];                 /* -1 for a module the disk hasn't: its name (kept, saved) */
     unsigned bypass;
     float mix[NSCENE_MIX];
     float v[NSLOTS][MAX_VALUES];
@@ -672,6 +678,8 @@ struct glide {                              /* a scene change gliding (MIX glide
                                              * the bypasses it came from */
     uint32_t at, len;                       /* frames */
     float from[NSLOTS][MAX_VALUES], from_mix[NSCENE_MIX];
+    int16_t from_file[NSLOTS];              /* the modules it came from, and their values' count: a */
+    uint8_t from_nv[NSLOTS];                /* slot whose module changes switches at the half, both ways */
 };
 static void morph_finish(void);
 static int hand_set = -1;                   /* a hand morph's scene (-1 none), how far (0-1), its */
@@ -957,6 +965,17 @@ struct track {
     unsigned poly_n_;
     uint8_t sound_vel_[128];                 /* notes into VOICE (engine or none), velocities: a new engine plays them */
     uint8_t keys_vel_[128];                  /* notes held into the chain (keys, USB) */
+    /* The memory made for modules a state switched away from, for each slot: a switch back
+     * makes the module again in it (re-created: a parked effect's tail is gone), so switching
+     * takes no new memory from the pool, which only a song load empties (slot_park). */
+    struct park {
+        int16_t file1;                      /* its module + 1 (files[]), 0 free (a deck starts zeroed) */
+        uint8_t nmem;                       /* instances: a mono engine's voices */
+        uint32_t used;                      /* when it was last parked (the oldest goes first) */
+        void *mem[VOICES_MAX];
+        uint8_t blk[MOD_STATE_MAX];         /* its own block (abi 16 save), as it was parked */
+        unsigned nblk;
+    } park_[NSLOTS][NPARK];
     uint8_t emit_[1 + NMFX][128];            /* what SOURCE (0) and each MIDI FX slot (1 + n) has
                                              * sounding: its note-ons not yet ended (swap_slot) */
     void *vmem_[MAXVOICES];                 /* the engine's instances (vmem[0] its slot's mem) */
@@ -2110,6 +2129,7 @@ static void add_builtins(void)
 static int stick_was;                    /* a stick was in (stick_watch) */
 static void stick_wait(void);
 static void stick_up(void);
+static int park_make_next(void);
 #include "modfiles.h"                    /* the module files: the disk scan, loading a slot, values matched by name */
 #include "deck.h"                        /* the two decks: the current one heard, a song loaded behind it */
 
@@ -2181,6 +2201,7 @@ static void swap_slot(unsigned s)
     if (s == S_ENGINE)
         memset(sounding, 0, sizeof sounding);
     if (!load_slot(s)) {                    /* the pool is full: all again, from empty */
+        load_nmem = 0;                      /* (a parked room, given for this slot only) */
         audio_drain();
         load_all();
         memset(sounding, 0, sizeof sounding), memset(sound_vel, 0, sizeof sound_vel);
@@ -2201,6 +2222,169 @@ static void swap_slot(unsigned s)
     for (n = 0; mfx && n < 128; n++)
         if (feed[n])
             mfx_from(at, 0x90, (uint8_t)n, feed[n]);
+}
+
+/* A state may keep the module of every slot but a send (T1's and T2's FX B: the set's). */
+static int slot_stated(unsigned s) { return !(s == S_FX2 && trk - tracks < 2); }
+
+/* The park (struct track's park_): slot s's live module's memory kept, to be made again in
+ * place when a state switches back to it, so a set switching states all night takes nothing
+ * new from the pool. Kept, not cleared: swap_slot still ends its notes through it. */
+static uint32_t park_clock;
+static void slot_park(unsigned s)
+{
+    struct slot *sl = &slots[s];
+    struct park *p = trk->park_[s], *o = p;
+    unsigned k, i, n, nb = 0;
+    if (!sl->mem || sl->file < 0 || !slot_stated(s))
+        return;
+    for (k = 0; k < NPARK && p[k].file1 != sl->file + 1; k++)
+        ;                                   /* its own place (a song's block for it), */
+    if (k < NPARK)
+        o = &p[k];
+    else
+        for (k = 0; k < NPARK; k++) {       /* else a free one, else the oldest (whose memory is */
+            if (!p[k].file1) {              /* then the pool's until the song loads again: a */
+                o = &p[k];                  /* fifth module in one stage) */
+                break;
+            }
+            if (p[k].used < o->used)
+                o = &p[k];
+        }
+    n = s == S_ENGINE ? ninst : 1;
+    o->file1 = (int16_t)(sl->file + 1), o->nmem = (uint8_t)n, o->used = ++park_clock;
+    for (i = 0; i < n; i++)
+        o->mem[i] = s == S_ENGINE ? vmem[i] : sl->mem;
+    if (sl->desc->save && sl->desc->load)   /* its block: a seq's steps come back with it */
+        IN_SLOT(s, nb = sl->desc->save(sl->mem, o->blk, sizeof o->blk));
+    o->nblk = nb > sizeof o->blk ? 0 : nb;
+}
+
+/* A parked room for slot s's module `file`, zeroed and given to the next load_slot (load_mem);
+ * its block too, unless the slot has one already (BACK's). 0: none parked. */
+static int slot_unpark(unsigned s, int file)
+{
+    struct park *p = trk->park_[s];
+    const struct mod_desc *d;
+    const char *err;
+    unsigned k, i;
+    if (file < 0 || !(d = file_desc(file, &err)))
+        return 0;
+    for (k = 0; k < NPARK && p[k].file1 != file + 1; k++)
+        ;
+    if (k == NPARK)
+        return 0;
+    for (i = 0; i < p[k].nmem; i++)         /* (none: a song's block only, no memory yet) */
+        mod_zero(p[k].mem[i], d->state_size), load_mem[i] = p[k].mem[i];
+    load_nmem = p[k].nmem;
+    if (!slots[s].nblk)
+        memcpy(slots[s].blk, p[k].blk, p[k].nblk), slots[s].nblk = p[k].nblk;
+    p[k].file1 = 0;
+    return 1;
+}
+
+/* Slot s to module `to`, as swap_slot, the live module parked first (under its own file: set
+ * the slot's file only here) and a parked room taken. */
+static void slot_change(unsigned s, int to)
+{
+    slot_park(s);
+    slots[s].file = to;
+    slot_unpark(s, to);
+    swap_slot(s);
+    load_nmem = 0;
+}
+
+static void set_tempo(float bpm);
+/* A parked room for slot s's module `file` on track q (memory made, not a song's block only). */
+static int park_has(const struct track *q, unsigned s, int file)
+{
+    unsigned k;
+    for (k = 0; k < NPARK; k++)
+        if (q->park_[s][k].file1 == file + 1 && q->park_[s][k].nmem)
+            return 1;
+    return 0;
+}
+
+/* The rooms of one module a state holds that is neither live nor parked yet, made and parked
+ * (not zeroed: a switch zeroes them): at a song's load, and behind for a cued one, so a launch
+ * later takes nothing from the pool. 1: one made; 0: none left, or no room (a switch to it then
+ * says so). */
+static int park_make_next(void)
+{
+    unsigned t, j, s, k, i, n, w = (unsigned)(trk - tracks);
+    for (t = 0; t < NTRACKS; t++)
+        for (s = 0; s < NSLOTS; s++)
+            for (j = 0; j < NSCENES; j++) {
+                struct track *q = &tracks[t];
+                const struct scene_set *c = &q->scenes_[j];
+                struct park *pk = 0;
+                const struct mod_desc *d;
+                const char *err;
+                int f = c->file[s];
+                if (!c->used || !(c->has_file >> s & 1) || f < 0 || f == q->slots_[s].file
+                        || (s == S_FX2 && t < 2) || park_has(q, s, f) || !(d = file_desc(f, &err)))
+                    continue;
+                for (k = 0; k < NPARK && !pk; k++)      /* its song block's place, or a free one */
+                    if (q->park_[s][k].file1 == f + 1)
+                        pk = &q->park_[s][k];
+                for (k = 0; k < NPARK && !pk; k++)
+                    if (!q->park_[s][k].file1)
+                        pk = &q->park_[s][k];
+                if (!pk)
+                    continue;                           /* (a fifth module: made at its switch) */
+                track_use(t);
+                n = s == S_ENGINE && (d->flags & MOD_F_MONO) ? (unsigned)(mix[X_VOICES] + 0.5f) : 1;
+                track_use(w);
+                if (n < 1 || n > VOICES_MAX)
+                    n = 1;
+                if (mod_pool_free() < (d->state_size + 64) * n)
+                    return 0;
+                for (i = 0; i < n; i++)
+                    if (!(pk->mem[i] = mod_room(d)))
+                        return 0;
+                if (pk->file1 != f + 1)
+                    pk->nblk = 0;
+                pk->file1 = (int16_t)(f + 1), pk->nmem = (uint8_t)n, pk->used = 0;
+                return 1;
+            }
+    return 0;
+}
+
+/* Slot s to module `file` with these values (a state's, or a glide's start): the notes go
+ * across; mname: a module the disk hasn't, kept by name as a song's (or 0). */
+static void slot_to(unsigned s, int file, const float *v, unsigned nv, const char *mname)
+{
+    struct slot *sl = &slots[s];
+    unsigned i;
+    const struct mod_desc *d;
+    const char *err;
+    if (file >= 0 && !park_has(trk, s, file) && (d = file_desc(file, &err))
+            && mod_pool_free() < (d->state_size + 64) * (s == S_ENGINE && (d->flags & MOD_F_MONO)
+                                                          ? (unsigned)(mix[X_VOICES] + 0.5f) : 1u)) {
+        snprintf(status, sizeof status, "T%u: no module room for %s", (unsigned)(trk - tracks) + 1, files[file].title);
+        return;                             /* the live one plays on: never a reload mid-set */
+    }
+    sl->nvalues = nv;
+    for (i = 0; i < nv; i++)
+        sl->value[i] = v[i];
+    sl->nblk = 0, sl->nfname = 0, sl->missing[0] = 0, sl->param_page = 0;
+    if (is_mfx(s) && file >= 0 && !sl->mem)
+        mfx_append(trk, s);                 /* (after the others, as `+ add`) */
+    slot_change(s, file);
+    if (file < 0 && mname && mname[0])
+        memcpy(sl->missing, mname, sizeof sl->missing);
+    if (slot_kind[s] == MOD_MIDI)
+        set_tempo(mix[X_TEMPO]);
+}
+/* A state's module for slot s, if it isn't the live one (a recall). */
+static int state_differs(const struct scene_set *c, unsigned s)
+{
+    return (c->has_file >> s & 1) && slot_stated(s) && (c->file[s] != slots[s].file
+            || (c->file[s] < 0 && strcmp(c->mname[s], slots[s].missing)));
+}
+static void state_switch(unsigned s, const struct scene_set *c)
+{
+    slot_to(s, c->file[s], c->v[s], c->nv[s], c->mname[s]);
 }
 
 /* As load_all, keeping the held keys (a patch, the voices count, new module files): they
@@ -2718,7 +2902,12 @@ static void scene_take(struct scene_set *c)
     c->bypass = ui.bypass & STATE_BYPASS;
     for (i = 0; i < NSCENE_MIX; i++)
         c->mix[i] = mix[scene_mix[i]];
+    c->has_file = 0;
     for (s = 0; s < NSLOTS; s++) {
+        if (slot_stated(s)) {
+            c->has_file |= (uint8_t)(1u << s), c->file[s] = (int16_t)slots[s].file;
+            memcpy(c->mname[s], slots[s].file < 0 ? slots[s].missing : "", slots[s].file < 0 ? sizeof c->mname[s] : 1);
+        }
         c->nv[s] = slots[s].mem ? (uint8_t)slots[s].nvalues : 0;
         for (i = 0; i < c->nv[s]; i++)
             c->v[s][i] = slots[s].value[i];
@@ -2739,6 +2928,9 @@ static void scene_recall_from(const struct scene_set *c)
 {
     unsigned s, i;
     changes++, recall_sets = 0;
+    for (s = 0; s < NSLOTS; s++)            /* its modules first, then the values */
+        if (state_differs(c, s))
+            state_switch(s, c);
     for (s = 0; s < NSLOTS; s++)
         if (slots[s].mem && c->nv[s] && c->nv[s] <= slots[s].nvalues)     /* (fewer: the rest at */
             for (i = 0; i < slots[s].nvalues; i++) {                        /* their defaults) */
@@ -2778,7 +2970,8 @@ static void morph_begin(unsigned j)
 {
     unsigned s, i;
     for (s = 0; s < NSLOTS; s++)
-        memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]);
+        memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]),
+        morph.from_file[s] = (int16_t)slots[s].file, morph.from_nv[s] = (uint8_t)slots[s].nvalues;
     for (i = 0; i < NSCENE_MIX; i++)
         morph.from_mix[i] = mix[scene_mix[i]];
     ui.bypass = (ui.bypass & ~STATE_BYPASS) | (scenes[j].bypass & STATE_BYPASS);
@@ -2793,7 +2986,15 @@ static void morph_apply(float f)
     unsigned s, i;
     changes++;
     for (s = 0; s < NSLOTS; s++) {
-        int ti = slot_kind[s] == MOD_MIDI ? slot_tempo(s) : -1;
+        int ti;
+        if ((c->has_file >> s & 1) && slot_stated(s) && c->file[s] != morph.from_file[s]) {
+            if (f >= 0.5f && state_differs(c, s))   /* another module: it switches at the half, */
+                state_switch(s, c);                 /* and back below it (a hand morph); no values */
+            else if (f < 0.5f && slots[s].file != morph.from_file[s])   /* move between two */
+                slot_to(s, morph.from_file[s], morph.from[s], morph.from_nv[s], 0);
+            continue;
+        }
+        ti = slot_kind[s] == MOD_MIDI ? slot_tempo(s) : -1;
         if (!slots[s].mem || !c->nv[s] || c->nv[s] > slots[s].nvalues)
             continue;
         for (i = 0; i < slots[s].nvalues; i++) {
@@ -2880,7 +3081,8 @@ static void hand_begin(unsigned k)
         else
             scene_store(scene);
         for (s = 0; s < NSLOTS; s++)
-            memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]);
+            memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]),
+            morph.from_file[s] = (int16_t)slots[s].file, morph.from_nv[s] = (uint8_t)slots[s].nvalues;
         for (i = 0; i < NSCENE_MIX; i++)
             morph.from_mix[i] = mix[scene_mix[i]];
         morph.to = st, morph.hand = 1, morph.half = 0, morph.from_bypass = ui.bypass & STATE_BYPASS;
@@ -3706,12 +3908,12 @@ static void bk_slot_swap(void)
         if (bk.sl.nblk && sl->desc->load)   /* its block as it was (the same module) */
             IN_TRACK(bk.t, bk.k, sl->desc->load(sl->mem, bk.sl.blk, bk.sl.nblk));
     } else {
-        sl->file = bk.sl.file, sl->nvalues = bk.sl.nvalues, sl->param_page = bk.sl.param_page;
+        sl->nvalues = bk.sl.nvalues, sl->param_page = bk.sl.param_page;
         memcpy(sl->value, bk.sl.value, sizeof sl->value);
         memcpy(sl->missing, bk.sl.missing, sizeof sl->missing);
         memcpy(sl->fname, bk.sl.fname, sizeof sl->fname), sl->nfname = bk.sl.nfname;
         memcpy(sl->blk, bk.sl.blk, sizeof sl->blk), sl->nblk = bk.sl.nblk;
-        swap_slot(bk.k);
+        slot_change(bk.k, bk.sl.file);
         if (slot_kind[bk.k] == MOD_MIDI)
             set_tempo(mix[X_TEMPO]);
         if (bk.t == focus_track)            /* its cost said now, so BACK's words stay after it */
@@ -4040,7 +4242,7 @@ static int over_check(int s)
 
 static void commit_pending(void)
 {
-    int s = stage_slot(ui.focus);
+    int s = stage_slot(ui.focus), to;
     unsigned t;
     struct slot *sl;
     if (s < 0)
@@ -4067,16 +4269,17 @@ static void commit_pending(void)
         smp_park(t);
     if (is_mfx((unsigned)s) && !sl->mem && pending >= 0)
         mfx_append(trk, (unsigned)s), trk->mfx_shown = (unsigned)s;   /* (`+ add`: after the others) */
-    sl->file = pending;
+    to = pending;                           /* (the file set by slot_change: the old one parked) */
     sl->nvalues = 0;                        /* defaults for the new one */
     pending = -2;
-    {                                       /* the scenes' values were the old module's */
-        unsigned j;
+    {                                       /* a state keeping its module keeps its values; */
+        unsigned j;                         /* one following the live: they were the old one's */
         for (j = 0; j < NSCENES; j++)
-            scenes[j].nv[s] = 0, lanes_drop(&scenes[j].lanes, (unsigned)s);
+            if (!(scenes[j].has_file >> s & 1))
+                scenes[j].nv[s] = 0, lanes_drop(&scenes[j].lanes, (unsigned)s);
         lanes_drop(&trk->lanes_, (unsigned)s);  /* and its knob moves (BACK has them) */
     }
-    swap_slot((unsigned)s);
+    slot_change((unsigned)s, to);
     if (slot_kind[s] == MOD_MIDI)
         set_tempo(mix[X_TEMPO]);
     if (sl->file < 0 || sl->mem)            /* (not loaded: load_slot's reason stays, "out of module memory") */

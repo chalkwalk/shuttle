@@ -1124,6 +1124,200 @@ static void send_tail_test(void)
 /* The hand morph (item 19; the user, 2026-11-12; the review 2.2): a scene key launches on its
  * release; held, an encoder moves the set from where it is toward that scene, letting go leaves
  * it there, OK takes it. The state that was playing keeps its own values. */
+/* Modules in states (docs/design/2026-12-04-modules-in-states-design.md): a state keeps the module
+ * of each slot; a recall switches to it, the notes held going across; switching back and forth
+ * takes nothing new from the pool (the park); a send is the set's, never a state's. */
+static int file_of(const char *name)
+{
+    unsigned f;
+    for (f = 0; f < nfiles && strcmp(files[f].title, name); f++)
+        ;
+    return f < nfiles ? (int)f : -1;
+}
+static void state_modules(void)
+{
+    int fp = file_of("pluck"), ff = file_of("fm"), was_f, fx;
+    unsigned k, n, held;
+    uint32_t mark;
+    __typeof__(scenes[0]) keep[2];
+    focus_track = 0, track_use(0);
+    keep[0] = scenes[0], keep[1] = scenes[1];
+    was_f = slots[S_ENGINE].file;
+    if (ui.running)
+        play_stop(), hr_run(50);
+    CHECK(fp >= 0 && ff >= 0, "modules in states: no pluck or fm");
+    slots[S_ENGINE].file = fp, slots[S_ENGINE].nvalues = 0;
+    reload_all(), hr_run(5);
+    track_use(0);
+    scene = 0, scene_store(0);
+    CHECK(scenes[0].has_file >> S_ENGINE & 1 && scenes[0].file[S_ENGINE] == fp, "modules in states: state 1 didn't keep pluck");
+    CHECK(!(scenes[0].has_file >> S_FX2 & 1), "modules in states: T1's send kept by a state");
+    slots[S_ENGINE].nvalues = 0;
+    slot_change(S_ENGINE, ff), hr_run(2);
+    slots[S_ENGINE].value[0] = slots[S_ENGINE].desc->params[0].max, slot_set(S_ENGINE, 0, slots[S_ENGINE].value[0]);
+    scene = 1, scene_store(1);
+    scene = 0, scene_recall(0), hr_run(2);
+    CHECK(slots[S_ENGINE].mem && slots[S_ENGINE].file == fp, "modules in states: state 1 didn't bring pluck back (%s)",
+          slots[S_ENGINE].desc ? slots[S_ENGINE].desc->name : "none");
+    scene = 1, scene_recall(1), hr_run(2);
+    CHECK(slots[S_ENGINE].mem && slots[S_ENGINE].file == ff && slots[S_ENGINE].value[0] == slots[S_ENGINE].desc->params[0].max,
+          "modules in states: state 2 didn't bring fm back with its value");
+    /* a glide: the module switches at the half (a hand morph back below it too) */
+    scene = 0, scene_recall(0), hr_run(2);
+    morph_begin(1);
+    morph_apply(0.3f);
+    CHECK(slots[S_ENGINE].file == fp, "modules in states: a glide switched before the half");
+    morph_apply(0.6f);
+    CHECK(slots[S_ENGINE].file == ff && slots[S_ENGINE].value[0] == slots[S_ENGINE].desc->params[0].max,
+          "modules in states: a glide didn't switch at the half");
+    morph_apply(0.4f);
+    CHECK(slots[S_ENGINE].file == fp, "modules in states: a morph back below the half kept the new module");
+    morph.on = 0, morph_apply(1.0f), scene = 1;
+    CHECK(slots[S_ENGINE].file == ff, "modules in states: a glide's end not on the new module");
+    /* by hand: a swap changes the live slot only; the other state keeps its module and values */
+    scene = 0, scene_recall(0), hr_run(2);
+    slot_change(S_ENGINE, file_of("wavetable")), hr_run(2);
+    CHECK(scenes[1].file[S_ENGINE] == ff && scenes[0].file[S_ENGINE] == fp && scenes[1].nv[S_ENGINE],
+          "modules in states: a swap by hand changed the states");
+    scene = 1, scene_recall(1), hr_run(2);
+    CHECK(slots[S_ENGINE].file == ff, "modules in states: after a swap by hand, state 2 didn't bring fm");
+    scene = 0, scene_recall(0), hr_run(2);
+    CHECK(slots[S_ENGINE].file == fp, "modules in states: the swap by hand wasn't kept: state 1 is pluck again");
+    /* the panel's swap (SELECT on VOICE), then BACK: the module as it was, the states untouched */
+    {
+        uint32_t m0;
+        stage(1), hr_run(3);
+        CHECK(load_named("wavetable") && slots[S_ENGINE].file == file_of("wavetable"), "modules in states: no wavetable by SELECT");
+        CHECK(scenes[1].file[S_ENGINE] == ff && scenes[1].nv[S_ENGINE], "modules in states: SELECT's swap cleared state 2");
+        m0 = mod_pool_mark();
+        bk_back(), hr_run(3);
+        CHECK(slots[S_ENGINE].file == fp && mod_pool_mark() == m0, "modules in states: BACK after SELECT: %s, pool +%u",
+              slots[S_ENGINE].desc ? slots[S_ENGINE].desc->name : "none", (unsigned)(mod_pool_mark() - m0));
+    }
+    /* a chord held goes across */
+    midi_input(0x90, 60, 100), midi_input(0x90, 64, 100), hr_run(2);
+    scene = 0, scene_recall(0), hr_run(4);
+    for (n = 0, held = 0; n < 128; n++)
+        held += sound_vel[n] != 0;
+    CHECK(slots[S_ENGINE].file == fp && held == 2 && sound_vel[60] && sound_vel[64], "modules in states: the chord didn't go across (%u)", held);
+    midi_input(0x80, 60, 0), midi_input(0x80, 64, 0), hr_run(2);
+    /* back and forth: the pool doesn't grow */
+    mark = mod_pool_mark();
+    for (k = 0; k < 200; k++)
+        scene = k & 1, scene_recall(k & 1), hr_run(1);
+    CHECK(mod_pool_mark() == mark && slots[S_ENGINE].mem, "modules in states: 200 switches took %u bytes from the pool",
+          (unsigned)(mod_pool_mark() - mark));
+    /* saved: only the state with a module of its own says so; read back, the same */
+    {
+        static char t1[CFG_MAX], t2[CFG_MAX], line[48];
+        unsigned n1, n2;
+        char *at;
+        scene = 0, scene_recall(0), hr_run(2);  /* live pluck (state 1); state 2 keeps fm */
+        n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+        snprintf(line, sizeof line, "\nm 1 %u fm\n", S_ENGINE);
+        CHECK(strstr(t1, line) != 0, "modules in states: no m line for state 2's fm");
+        snprintf(line, sizeof line, "\nm 0 %u ", S_ENGINE);
+        CHECK(!strstr(t1, line), "modules in states: an m line for state 1 (it plays the live module)");
+        cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+        track_use(0);
+        CHECK(scenes[1].has_file >> S_ENGINE & 1 && scenes[1].file[S_ENGINE] == ff && scenes[0].file[S_ENGINE] == fp,
+              "modules in states: read back, states keep %d %d", scenes[0].file[S_ENGINE], scenes[1].file[S_ENGINE]);
+        n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+        CHECK(n1 == n2 && !memcmp(t1, t2, n1), "modules in states: saved again, not the same");
+        CHECK(park_has(trk, S_ENGINE, ff), "modules in states: read back, fm's room not made at the load");
+        {
+            uint32_t m = mod_pool_mark();
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(mod_pool_mark() == m, "modules in states: the first switch after a load took from the pool");
+        }
+        CHECK(slots[S_ENGINE].file == ff, "modules in states: read back, state 2 doesn't bring fm");
+        {                                   /* the estimate: the dearest state's VOICE */
+            unsigned c_fm, c_pl, c_all, h0 = scenes[0].has_file, h1 = scenes[1].has_file;
+            scenes[0].has_file = scenes[1].has_file = 0, c_fm = cost_table(0, 1);
+            scenes[0].has_file = (uint8_t)h0, scene = 0, scene_recall(0), hr_run(2);
+            scenes[0].has_file = 0, c_pl = cost_table(0, 1);
+            scenes[0].has_file = (uint8_t)h0, scenes[1].has_file = (uint8_t)h1, c_all = cost_table(0, 1);
+            CHECK(c_fm != c_pl, "modules in states: fm and pluck cost the same (%u): the estimate test can't tell", c_fm);
+            CHECK(c_all == (c_fm > c_pl ? c_fm : c_pl), "modules in states: estimate %u, fm alone %u, pluck alone %u", c_all, c_fm, c_pl);
+        }
+        {                                   /* no room: the live module plays on, said */
+            uint32_t left = hr_pool_left;
+            unsigned q;
+            for (q = 0; q < NPARK; q++)
+                if (trk->park_[S_ENGINE][q].file1 == ff + 1)
+                    trk->park_[S_ENGINE][q].file1 = 0;
+            hr_pool_left = 0;
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(slots[S_ENGINE].file == fp && slots[S_ENGINE].mem && strstr(status, "no module room"),
+                  "modules in states: no room: %s, '%s'", slots[S_ENGINE].desc ? slots[S_ENGINE].desc->name : "none", status);
+            hr_pool_left = left;
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(slots[S_ENGINE].file == ff, "modules in states: room again, no fm");
+        }
+        {                                   /* a parked module's block: "y", read back to the park */
+            struct park *pk;
+            unsigned q, got = 0;
+            scene = 0, scene_recall(0), hr_run(2);
+            for (q = 0; q < NPARK; q++)
+                if (trk->park_[S_ENGINE][q].file1 == ff + 1)
+                    pk = &trk->park_[S_ENGINE][q], memcpy(pk->blk, "\x01\xab", 2), pk->nblk = 2, got = 1;
+            CHECK(got, "modules in states: fm not parked");
+            n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+            snprintf(line, sizeof line, "\ny 1 %u 01ab\n", S_ENGINE);
+            CHECK(strstr(t1, line) != 0, "modules in states: no y line for the parked fm's block");
+            cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+            track_use(0);
+            for (q = 0, got = 0; q < NPARK; q++)
+                got |= trk->park_[S_ENGINE][q].file1 == ff + 1 && trk->park_[S_ENGINE][q].nblk == 2
+                       && !memcmp(trk->park_[S_ENGINE][q].blk, "\x01\xab", 2);
+            CHECK(got, "modules in states: the y line not read back into the park");
+            n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+            CHECK(n1 == n2 && !memcmp(t1, t2, n1), "modules in states: with a y line, saved again not the same");
+        }
+        /* a song from before (no m lines) saves without any */
+        for (at = t1; (at = strstr(at, "\nm ")) != 0; )
+            memset(at + 1, '#', strcspn(at + 1, "\n")), at++;   /* ("#...": a line the loader skips) */
+        cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+        track_use(0);
+        n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+        CHECK(!strstr(t2, "\nm "), "modules in states: a song with no m lines gained one");
+        CHECK(scenes[1].file[S_ENGINE] == slots[S_ENGINE].file, "modules in states: an old song's state isn't on the live module");
+        /* a state's module the disk hasn't: kept by name, saved again */
+        snprintf(line, sizeof line, "\nm 1 %u fm\n", S_ENGINE);
+        n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+        scenes[1].file[S_ENGINE] = ff, scene_recall(0);
+        n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+        at = strstr(t1, line);
+        CHECK(at != 0, "modules in states: no m line to make missing");
+        if (at) {
+            memcpy(at + 7 + (S_ENGINE > 9), "zz", 2);   /* "\nm 1 1 fm" -> "\nm 1 1 zz" */
+            cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+            track_use(0);
+            CHECK(scenes[1].file[S_ENGINE] == -1 && !strcmp(scenes[1].mname[S_ENGINE], "zz"), "modules in states: a missing one not kept (%d %s)",
+                  scenes[1].file[S_ENGINE], scenes[1].mname[S_ENGINE]);
+            n2 = cfg_text(t2, sizeof t2, 1, 0, ~0u, 0, 1);
+            snprintf(line, sizeof line, "\nm 1 %u zz\n", S_ENGINE);
+            CHECK(strstr(t2, line) != 0, "modules in states: a missing one not saved again");
+            scene = 1, scene_recall(1), hr_run(2);
+            CHECK(!slots[S_ENGINE].mem && !strcmp(slots[S_ENGINE].missing, "zz"), "modules in states: a missing one's state didn't say so");
+            scene = 0, scene_recall(0), hr_run(2);
+            CHECK(slots[S_ENGINE].file == fp, "modules in states: back from a missing one");
+        }
+    }
+    /* a send isn't a state's */
+    fx = file_of("chorus");
+    if (fx >= 0) {
+        int sf = slots[S_FX2].file;
+        scenes[1].has_file |= 1u << S_FX2, scenes[1].file[S_FX2] = (int16_t)fx;
+        scene = 1, scene_recall(1), hr_run(2);
+        CHECK(slots[S_FX2].file == sf, "modules in states: a state switched T1's send");
+    }
+    scenes[0] = keep[0], scenes[1] = keep[1], scene = 0;
+    slots[S_ENGINE].file = was_f, slots[S_ENGINE].nvalues = 0;
+    reload_all(), hr_run(5);
+    track_use(focus_track);
+}
+
 static void hand_morph(void)
 {
     struct slot *sl;
@@ -3316,6 +3510,33 @@ static void cut_build(unsigned n)
         hr_run(1);
     deck_cue_cut();
     cut_wait(n, 4000);
+}
+/* Modules in states, cued: a song whose state holds another VOICE, built behind and cut to, has
+ * that module's room made behind; its launch then takes nothing from the pool. */
+static void state_modules_cue(void)
+{
+    unsigned a, c, was = patch;
+    int fp = find_file("pluck", MOD_ENGINE), ff = find_file("fm", MOD_ENGINE);
+    uint32_t m;
+    a = cut_songs(&c);                      /* (two free numbers; c loaded) */
+    focus_track = 0, track_use(0);
+    slots[S_ENGINE].nvalues = 0, slot_change(S_ENGINE, fp), hr_run(2);
+    scene = 0, scene_store(0);
+    slots[S_ENGINE].nvalues = 0, slot_change(S_ENGINE, ff), hr_run(2);
+    scene = 1, scene_store(1);
+    scene = 0, scene_recall(0), hr_run(2);
+    cfg_save(a), hr_run(20);
+    load_patch(c), hr_run(20);
+    cut_build(a);
+    CHECK(patch == a, "states cued: no cut to the song (%u)", patch);
+    track_use(0);
+    CHECK(slots[S_ENGINE].file == fp && park_has(trk, S_ENGINE, ff), "states cued: fm's room not made behind (%d)", slots[S_ENGINE].file);
+    m = mod_pool_mark();
+    scene = 1, scene_recall(1), hr_run(2);
+    CHECK(slots[S_ENGINE].file == ff && mod_pool_mark() == m, "states cued: the launch took from the pool or no fm");
+    track_use(focus_track);
+    load_patch(was ? was : c), hr_run(20);
+    lab_forget_song(a), lab_forget_song(c);
 }
 static void cut_save_test(void)
 {
@@ -10135,6 +10356,7 @@ int main(int argc, char **argv)
     peak_steps();
     wiring_in_setup();
     hand_morph();
+    state_modules();
     send_kept_test();
     send_tail_test();
     bounce_test();
@@ -10186,6 +10408,7 @@ int main(int argc, char **argv)
     lane_timer_test();
     level_push_test();
     cut_save_test();
+    state_modules_cue();
     new_song_cut_test();
     first_engine_test();
     cut_fallback_test();

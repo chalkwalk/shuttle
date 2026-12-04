@@ -92,3 +92,16 @@ with a latch convert by `tools/latch_to_hold.py` (a generator in SOURCE moves to
 silent while stopped, as a latch was after a stop; but a chord latched while stopped sounded at
 once and one in `hold` waits for the start, so a scenario that recorded a latched chord while
 stopped (tests/unit/looper_from.py) now uses `drone`, which sounds with no keys.
+
+## 2026-12-04: modules in states
+
+Narrow Spiral's play test (2026-12-03): the owner changed a track's VOICE, switched scenes, and
+expected the sound to switch back. It didn't: a module was the track's and a state kept only its
+values. Now a state keeps its modules (docs/design/2026-12-04-modules-in-states-design.md), built in
+an autonomous night from the shape agreed the day before. The one real decision was memory: the
+module pool only grows until a song loads, so loading at every launch would fill it during a set
+and the reload that follows stops the sound. So a module switched away from is parked: its memory
+kept per track and slot, zeroed and created again on the way back (which is also what clears a
+parked effect's tail), and every state's other modules get their memory when the song loads, or
+behind while it is cued. On the unit, launching wavetable and fm states over a held chord six
+times left no gap and no late block (tests/unit/state_modules.py).

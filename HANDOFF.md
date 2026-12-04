@@ -18,6 +18,29 @@ dated layers, one per stage of the work (JOURNAL.md says why).
   only once the repository is public (`.github/workflows/`); the domain `shuttle.chalkwalkmusic.com`
   is ready (website/static/CNAME).
 
+## Overnight 2026-12-04 (autonomous to 08:00; .autonomy/PLAN.md has the log and the questions)
+
+Two branches, neither merged (the owner's call). Host suite 75 passed on each (webkeys left out:
+it fails on main already).
+- **`hold`** (off main): the latch became a module, `hold` (freeze, pass, restart; its set kept
+  per state). Keys + OK is free. tools/latch_to_hold.py converts songs (both demos done). The
+  self-review found one Important issue, now fixed: a panic with hold on three tracks made 53 late
+  blocks (31b881b). Ledger: .superpowers/sdd/2026-12-03-hold-plan/progress.md.
+- **`states`** (off `hold`): **modules in states.** A state keeps which module each stage holds. A
+  launch, a scene, a glide (at the half) or BACK switches it at once. The memory is parked and
+  remade in place, so nothing leaks. Songs write `m`/`y` lines only where a state differs. The
+  estimate counts the dearest state. Design and plan: docs/design/2026-12-04-modules-in-states-*.md;
+  the calls to confirm are in PLAN.md. On the unit: state_modules.py and the new scene_modules.py
+  (three tracks at once) pass, with no gap and no late block. The four stale unit scripts (grammar,
+  rec_gesture, looper_unit, step_entry) now match today's words and pass (196c29f).
+- **The unit**: Shuttle RAM-runs the `states` build. HOLD.MOD (fixed) is installed; the installed
+  SHUTTLE.APP is still main's. The 11 songs are backed up in work/song-backups/20261204-012732.
+  Only the unit's old copies of two demos have a latch (a question in PLAN.md).
+- **Next**: the owner tries modules in states (a scene that changes a track's VOICE), answers
+  PLAN.md's questions, and merges `hold`, then `states`. The full unit suite and perf_check passed
+  on the states build (02:35; state_fx.py added since: a delay switched in by a state). Later: the
+  webkeys fix, separate send costs.
+
 ## Overnight 2026-12-01 (autonomous, branch feedback-2026-11-30; .autonomy/PLAN.md has the log)
 
 All host tests ALL PASS (74). On the unit (installed): SHUTTLE.APP from d904977, DELAY.MOD, SEQ2.MOD.
