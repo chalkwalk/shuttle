@@ -1162,6 +1162,38 @@ static void state_modules(void)
     scene = 1, scene_recall(1), hr_run(2);
     CHECK(slots[S_ENGINE].mem && slots[S_ENGINE].file == ff && slots[S_ENGINE].value[0] == slots[S_ENGINE].desc->params[0].max,
           "modules in states: state 2 didn't bring fm back with its value");
+    /* a glide: the module switches at the half (a hand morph back below it too) */
+    scene = 0, scene_recall(0), hr_run(2);
+    morph_begin(1);
+    morph_apply(0.3f);
+    CHECK(slots[S_ENGINE].file == fp, "modules in states: a glide switched before the half");
+    morph_apply(0.6f);
+    CHECK(slots[S_ENGINE].file == ff && slots[S_ENGINE].value[0] == slots[S_ENGINE].desc->params[0].max,
+          "modules in states: a glide didn't switch at the half");
+    morph_apply(0.4f);
+    CHECK(slots[S_ENGINE].file == fp, "modules in states: a morph back below the half kept the new module");
+    morph.on = 0, morph_apply(1.0f), scene = 1;
+    CHECK(slots[S_ENGINE].file == ff, "modules in states: a glide's end not on the new module");
+    /* by hand: a swap changes the live slot only; the other state keeps its module and values */
+    scene = 0, scene_recall(0), hr_run(2);
+    slot_change(S_ENGINE, file_of("wavetable")), hr_run(2);
+    CHECK(scenes[1].file[S_ENGINE] == ff && scenes[0].file[S_ENGINE] == fp && scenes[1].nv[S_ENGINE],
+          "modules in states: a swap by hand changed the states");
+    scene = 1, scene_recall(1), hr_run(2);
+    CHECK(slots[S_ENGINE].file == ff, "modules in states: after a swap by hand, state 2 didn't bring fm");
+    scene = 0, scene_recall(0), hr_run(2);
+    CHECK(slots[S_ENGINE].file == fp, "modules in states: the swap by hand wasn't kept: state 1 is pluck again");
+    /* the panel's swap (SELECT on VOICE), then BACK: the module as it was, the states untouched */
+    {
+        uint32_t m0;
+        stage(1), hr_run(3);
+        CHECK(load_named("wavetable") && slots[S_ENGINE].file == file_of("wavetable"), "modules in states: no wavetable by SELECT");
+        CHECK(scenes[1].file[S_ENGINE] == ff && scenes[1].nv[S_ENGINE], "modules in states: SELECT's swap cleared state 2");
+        m0 = mod_pool_mark();
+        bk_back(), hr_run(3);
+        CHECK(slots[S_ENGINE].file == fp && mod_pool_mark() == m0, "modules in states: BACK after SELECT: %s, pool +%u",
+              slots[S_ENGINE].desc ? slots[S_ENGINE].desc->name : "none", (unsigned)(mod_pool_mark() - m0));
+    }
     /* a chord held goes across */
     midi_input(0x90, 60, 100), midi_input(0x90, 64, 100), hr_run(2);
     scene = 0, scene_recall(0), hr_run(4);

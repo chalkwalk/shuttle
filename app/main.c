@@ -678,6 +678,8 @@ struct glide {                              /* a scene change gliding (MIX glide
                                              * the bypasses it came from */
     uint32_t at, len;                       /* frames */
     float from[NSLOTS][MAX_VALUES], from_mix[NSCENE_MIX];
+    int16_t from_file[NSLOTS];              /* the modules it came from, and their values' count: a */
+    uint8_t from_nv[NSLOTS];                /* slot whose module changes switches at the half, both ways */
 };
 static void morph_finish(void);
 static int hand_set = -1;                   /* a hand morph's scene (-1 none), how far (0-1), its */
@@ -2292,22 +2294,33 @@ static void slot_change(unsigned s, int to)
 }
 
 static void set_tempo(float bpm);
-/* A state's module for slot s (a recall): its values and the switch; the notes go across. */
-static void state_switch(unsigned s, const struct scene_set *c)
+/* Slot s to module `file` with these values (a state's, or a glide's start): the notes go
+ * across; mname: a module the disk hasn't, kept by name as a song's (or 0). */
+static void slot_to(unsigned s, int file, const float *v, unsigned nv, const char *mname)
 {
     struct slot *sl = &slots[s];
     unsigned i;
-    sl->nvalues = c->nv[s];
-    for (i = 0; i < sl->nvalues; i++)
-        sl->value[i] = c->v[s][i];
+    sl->nvalues = nv;
+    for (i = 0; i < nv; i++)
+        sl->value[i] = v[i];
     sl->nblk = 0, sl->nfname = 0, sl->missing[0] = 0, sl->param_page = 0;
-    if (is_mfx(s) && c->file[s] >= 0 && !sl->mem)
+    if (is_mfx(s) && file >= 0 && !sl->mem)
         mfx_append(trk, s);                 /* (after the others, as `+ add`) */
-    slot_change(s, c->file[s]);
-    if (c->file[s] < 0 && c->mname[s][0])   /* a module the disk hasn't: kept by name, as a song's */
-        memcpy(sl->missing, c->mname[s], sizeof sl->missing);
+    slot_change(s, file);
+    if (file < 0 && mname && mname[0])
+        memcpy(sl->missing, mname, sizeof sl->missing);
     if (slot_kind[s] == MOD_MIDI)
         set_tempo(mix[X_TEMPO]);
+}
+/* A state's module for slot s, if it isn't the live one (a recall). */
+static int state_differs(const struct scene_set *c, unsigned s)
+{
+    return (c->has_file >> s & 1) && slot_stated(s) && (c->file[s] != slots[s].file
+            || (c->file[s] < 0 && strcmp(c->mname[s], slots[s].missing)));
+}
+static void state_switch(unsigned s, const struct scene_set *c)
+{
+    slot_to(s, c->file[s], c->v[s], c->nv[s], c->mname[s]);
 }
 
 /* As load_all, keeping the held keys (a patch, the voices count, new module files): they
@@ -2852,8 +2865,7 @@ static void scene_recall_from(const struct scene_set *c)
     unsigned s, i;
     changes++, recall_sets = 0;
     for (s = 0; s < NSLOTS; s++)            /* its modules first, then the values */
-        if ((c->has_file >> s & 1) && slot_stated(s) && (c->file[s] != slots[s].file
-                || (c->file[s] < 0 && strcmp(c->mname[s], slots[s].missing))))
+        if (state_differs(c, s))
             state_switch(s, c);
     for (s = 0; s < NSLOTS; s++)
         if (slots[s].mem && c->nv[s] && c->nv[s] <= slots[s].nvalues)     /* (fewer: the rest at */
@@ -2894,7 +2906,8 @@ static void morph_begin(unsigned j)
 {
     unsigned s, i;
     for (s = 0; s < NSLOTS; s++)
-        memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]);
+        memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]),
+        morph.from_file[s] = (int16_t)slots[s].file, morph.from_nv[s] = (uint8_t)slots[s].nvalues;
     for (i = 0; i < NSCENE_MIX; i++)
         morph.from_mix[i] = mix[scene_mix[i]];
     ui.bypass = (ui.bypass & ~STATE_BYPASS) | (scenes[j].bypass & STATE_BYPASS);
@@ -2909,7 +2922,15 @@ static void morph_apply(float f)
     unsigned s, i;
     changes++;
     for (s = 0; s < NSLOTS; s++) {
-        int ti = slot_kind[s] == MOD_MIDI ? slot_tempo(s) : -1;
+        int ti;
+        if ((c->has_file >> s & 1) && slot_stated(s) && c->file[s] != morph.from_file[s]) {
+            if (f >= 0.5f && state_differs(c, s))   /* another module: it switches at the half, */
+                state_switch(s, c);                 /* and back below it (a hand morph); no values */
+            else if (f < 0.5f && slots[s].file != morph.from_file[s])   /* move between two */
+                slot_to(s, morph.from_file[s], morph.from[s], morph.from_nv[s], 0);
+            continue;
+        }
+        ti = slot_kind[s] == MOD_MIDI ? slot_tempo(s) : -1;
         if (!slots[s].mem || !c->nv[s] || c->nv[s] > slots[s].nvalues)
             continue;
         for (i = 0; i < slots[s].nvalues; i++) {
@@ -2996,7 +3017,8 @@ static void hand_begin(unsigned k)
         else
             scene_store(scene);
         for (s = 0; s < NSLOTS; s++)
-            memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]);
+            memcpy(morph.from[s], slots[s].value, sizeof morph.from[s]),
+            morph.from_file[s] = (int16_t)slots[s].file, morph.from_nv[s] = (uint8_t)slots[s].nvalues;
         for (i = 0; i < NSCENE_MIX; i++)
             morph.from_mix[i] = mix[scene_mix[i]];
         morph.to = st, morph.hand = 1, morph.half = 0, morph.from_bypass = ui.bypass & STATE_BYPASS;
