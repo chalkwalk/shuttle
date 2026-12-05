@@ -41,9 +41,17 @@ webkeys included again (16acd84). The unit suite (27 scenarios) and perf_check p
   knob cells while a control waits, and a turn in a list counts as shown when its rows are sent.
   Measured with the app's profile (prof.h, read by peek): at 66 % a picker detent's worst 53 -> 40
   ms. At 78 % (five drones, past the budget's question) every gesture can wait 1-4 s: the audio
-  leaves no floor for the panel (a question in .autonomy/PLAN.md). perf_check: 2 of 3 passed; one
-  run had a late block while T5 was played live (not seen again).
-- **The unit**: main installed (bba8dda's SHUTTLE.APP; fd12366's modules and GM.FNT).
+  leaves no floor for the panel (a question in .autonomy/PLAN.md).
+- **perf_check's late block in play** (a1b061c): a module picture's marks (seq's lit step, rings,
+  meters) drew outside the screen's budget, up to 0.46 ms on a pass with 0.2 ms left. Now under it;
+  perf_check 3 of 3 PASS. (Run perf_check with plain python3, never under `hako test`: its child
+  scripts need the port.)
+- **Open: a cued state launch into wavetable is a late block, every time** (tests/unit/state_cued.py,
+  not in SUITE; bounce_states fails when its double tap meets a bar). wavetable's load is judged not
+  to fit, so it fades out (audio_drain); from the audio pass at the bar that fade counts as late.
+  Measurements and options in .autonomy/PLAN.md's Questions.
+- **Tools from elz_1**: profile.py, latelog.py, levels.py (wavedrum ~5 dB over drums: a question).
+- **The unit**: main installed (67a4732's SHUTTLE.APP; fd12366's modules and GM.FNT).
 - **Next**: the owner tries bounce (one per state) and the KEEP release on the unit. Ideas talked
   over, not decided: a track's twin (its bounce as a layer: ten voices from five tracks), audio loop
   capture, a MIDI face. Still open: the panel above ~75 % (PLAN's question), latch_to_hold's no-latch states (PLAN-2026-12-04-morning.md's Questions), separate
