@@ -1901,6 +1901,19 @@ int main(int argc, char **argv)
               "STEPS: the step moving rewrote %u px, not about its two cells", writes - before);
         CHECK(fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + (SC_STEP_W + 4) + 2] == S_LINE && fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + 2] == S_CELL,
               "STEPS: the lit step didn't move");
+        /* where it plays is under the budget too: with no room, the step waits (drawn ungated, the
+         * marks cost 0.34-0.46 ms on a full pass and the next block came late, 2026-12-05) */
+        k.kv.lit = 2, k.cpu = 0;
+        sc_cost[SC_KIND_MARKS] = 1000000, sc_budget = 1, sc_from = FB_CYCLES();
+        for (i = 0; i < 3; i++)
+            screen_draw(&k);
+        sc_budget = 0;
+        CHECK(fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + 2 * (SC_STEP_W + 4) + 2] == S_CELL,
+              "STEPS: the step's marks drew with no room");
+        for (i = 0; i < 3; i++)
+            screen_draw_all(&k);
+        CHECK(fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + 2 * (SC_STEP_W + 4) + 2] == S_LINE,
+              "STEPS: the step's marks never drew once there was room");
         /* a ring's position moving: the old mark goes, the new one comes */
         {
             int rx, ry;

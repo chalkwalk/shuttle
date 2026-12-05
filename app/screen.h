@@ -442,7 +442,7 @@ static uint32_t sc_from;
 #define SC_KEYS_ALL     42                  /* sc_cost only: the whole keyboard (60 keys, 0.46 ms), */
 #define SC_MPIC_EQ      43                  /* and the master's EQ curve (58 lines of filter maths): */
                                             /* each far dearer than the same piece's other drawing */
-#define SC_WAVE         44                  /* (free: was a sampler's slice, now WAVE) */
+#define SC_KIND_MARKS   44                  /* sc_cost only: a kind's marks, where it plays (sc_kind) */
 #define SC_GRID_FULL    45                  /* sc_cost only: a seq grid row drawn whole (sc_grid) */
 #define SC_CRING        46                  /* sc_cost only: a cell's ring (46-49, a cell each), */
 #define SC_CTEXT        50                  /* its value and unit (50-53), */
@@ -749,7 +749,7 @@ static int sc_status(const struct shuttle_view *v)
 #define SC_CHAIN_H      21
 #define SC_STRIP_H      7
 #define SC_STRIP_COL    48
-#define SC_STRIP_SIG    58                  /* (44-57 are taken: SC_WAVE, the cells' costs) */
+#define SC_STRIP_SIG    58                  /* (44-57 are taken: SC_KIND_MARKS, the cells' costs) */
 static int sc_strip(const struct shuttle_view *v)
 {
     char head[48], sig[96];
@@ -2233,6 +2233,10 @@ static int sc_kind(const struct shuttle_view *v)
     if (v->kind == MOD_VIEW_STEPS)
         snprintf(sig + strlen(sig), sizeof sig - strlen(sig), ",%u", k->lit < MOD_VIEW_STEPS_SHOWN ? k->u.step[k->lit].beat : 0u);
     if (!strcmp(sc_sig[SC_KIND], sig) || (strcmp(sc_sig[SC_KIND], "shape") && sc_too_soon(when, v->cpu, 43, 347)))
+        return 0;
+    /* Under the budget like the shape: up to four step cells, 0.34-0.46 ms, drawn ungated on a
+     * pass with 0.2 ms left made the next block late (perf_check, 2026-12-05). */
+    if (!sc_more(SC_KIND_MARKS))
         return 0;
     snprintf(sc_sig[SC_KIND], sizeof sc_sig[SC_KIND], "%s", sig);
     when = FB_CYCLES();
