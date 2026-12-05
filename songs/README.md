@@ -11,6 +11,7 @@
 | `DE00001A.CFG` | Iron Comet | 3 |
 | `DE00001E.CFG` | Woven Fern | 3 |
 | `DE000029.CFG` | Narrow Spiral | 3 |
+| `DE000044.CFG` | Lunar Maple | 3 |
 
 A song is a text file in `SHUTTLE/DATA/PATCH/` on the unit's disk. Its name is its id in hex. The
 demos use ids from `DE000001` up, so copying them onto a unit doesn't replace an owner's songs, which
