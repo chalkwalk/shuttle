@@ -1527,6 +1527,69 @@ static float out_jump(void)                 /* the block's largest step from fra
     }
     return j;
 }
+/* A bounce among a track's states (the owner, 2026-12-04: "one bounce per state, and states
+ * without a bounce still use the base synth?"): T1 a synth with a knob lane, kept as states 1 and
+ * 2; bounced in place (KEEP + its black key's arm); the bounce kept as state 1. State 2 then
+ * brings the synth back at once (parked, as a swap by hand leaves it), with its lane, and state 1
+ * the loop again. Each failure is said, then counted. */
+static unsigned lane_pts(unsigned l);
+static void bounce_states_test(void)
+{
+    unsigned n, lim, bad = 0, run = ui.running != 0, i;
+    int wf, lf;
+    uint16_t lt;
+    __typeof__(scenes[0]) keep0, keep1;
+    if (!ui.running)
+        play_stop(), hr_run(20);
+    for (n = 0; n < NTRACKS; n++)
+        track_clear_quiet(n), tracks[n].send = tracks[n].send2 = 0, tracks[n].live_mute = tracks[n].scene_mute = 0, mute_apply(n);
+    bounce_drone(0, "wind", 0);
+    track_use(focus_track = 0);
+    wf = slots[S_ENGINE].file;
+    keep0 = scenes[0], keep1 = scenes[1];
+    lt = (uint16_t)tgt(S_ENGINE, 0);        /* a knob's lane on the synth: eight points */
+    trk->lanes_.tgt[0] = lt;
+    for (i = 0; i < 8; i++)
+        trk->lanes_.v[0][i] = trk->lanes_.v[0][i] == LANE_EMPTY ? 0 : trk->lanes_.v[0][i];
+    CHECK(lane_pts(0) >= 8, "bounce in states: no lane to keep (%u points)", lane_pts(0));
+    scene = 1, scene_store(1);
+    scene = 0, scene_store(0);
+    CHECK(scenes[1].lanes.tgt[0] == lt && (scenes[1].has_file >> S_ENGINE & 1) && scenes[1].file[S_ENGINE] == wf,
+          "bounce in states: state 2 didn't keep the synth and its lane");
+    hr_run(200);
+    lim = 4 * bar_frames_now() / BLOCK_FRAMES + 100;
+    CHECK(bounce_arm(1, 1, 0), "bounce in states: not armed (%s)", status);
+    for (n = 0; n < lim && (bnc.st != BN_IDLE || slots[S_ENGINE].desc != &loop_desc); n++)
+        hr_block(), track_use(0);
+    CHECK(slots[S_ENGINE].desc == &loop_desc, "bounce in states: T1 not the loop (%u blocks, %s)", n, status);
+    lf = slots[S_ENGINE].file;
+    scene = 0, scene_store(0);              /* KEEP + state 1: the bounce is state 1's */
+    CHECK(scenes[0].file[S_ENGINE] == lf, "bounce in states: state 1 didn't keep the loop");
+    if (scenes[1].lanes.tgt[0] != lt)
+        printf("  bounce in states: the bounce cleared state 2's lane\n"), bad++;
+    if (!park_has(trk, S_ENGINE, wf))
+        printf("  bounce in states: the synth freed, not parked: state 2 loads it at its launch\n"), bad++;
+    {
+        unsigned late = audio_late;
+        scene = 1, scene_recall(1), hr_run(20);
+        CHECK(slots[S_ENGINE].file == wf && slots[S_ENGINE].mem, "bounce in states: state 2 didn't bring the synth back (%d)",
+              slots[S_ENGINE].file);
+        if (trk->lanes_.tgt[0] != lt)
+            printf("  bounce in states: state 2 came back without its lane\n"), bad++;
+        if (audio_late != late)
+            printf("  bounce in states: state 2's launch made %u late blocks\n", audio_late - late), bad++;
+    }
+    scene = 0, scene_recall(0), hr_run(20);
+    CHECK(slots[S_ENGINE].desc == &loop_desc && ((struct loop_state *)slots[S_ENGINE].mem)->id >= 0,
+          "bounce in states: state 1 didn't bring the loop back");
+    scenes[0] = keep0, scenes[1] = keep1, scene = 0;
+    for (n = 0; n < NTRACKS; n++)
+        track_clear_quiet(n);
+    track_use(focus_track = 0);
+    if (!run)
+        play_stop(), hr_run(20);
+    CHECK(!bad, "bounce in states: %u of the above", bad);
+}
 static void bounce_test(void)
 {
     unsigned t, n, used0 = pool_bytes_used(), run = ui.running != 0;
@@ -10449,6 +10512,7 @@ int main(int argc, char **argv)
     send_kept_test();
     send_tail_test();
     bounce_test();
+    bounce_states_test();
     eject_test();
     stick_test();
     samples_test();

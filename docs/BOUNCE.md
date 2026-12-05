@@ -120,6 +120,10 @@ averaged levels, or 0.
 **States and scenes.** The loop is a value of the loop track's state (the sample's name), so
 the existing states and scenes switch between loops on the grid: master loops A, B, C in
 states 1-3, scenes moving between them, live tracks on top. Nothing new is needed for it.
+A bounce in place keeps the other states whole: the sources' modules are parked, as a swap by
+hand parks them, and a state that keeps them keeps its knob moves too. Keep the loop in one state
+and the others still play the synth, which comes back at once from its own memory
+(`bounce_states_test`, 2026-12-04).
 
 ## Tempo
 

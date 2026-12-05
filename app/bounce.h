@@ -703,17 +703,23 @@ static void bounce_block(float *l, float *r)
         bounce_say();
 }
 
-/* A track emptied quietly: its sound is in the loop, so nothing fades or plays again */
+/* A track emptied quietly: its sound is in the loop, so nothing fades or plays again. Its modules
+ * are parked, as a swap by hand parks them: a state that keeps them switches back at once, from
+ * their own memory (freed, a launch made them again from the pool, 2026-12-04). */
 static void track_clear_quiet(unsigned t)
 {
     static const unsigned st[] = { S_MIDI, S_MFX, S_MFX2, S_MFX3, S_ENGINE, S_FX1 };
     unsigned k, j;
+    int f;
     track_use(t);
     for (k = 0; k < sizeof st / sizeof st[0]; k++) {
+        f = slots[st[k]].file;
+        slot_park(st[k]);
         slots[st[k]].file = -1, slots[st[k]].nvalues = 0;
         load_slot(st[k]);
-        for (j = 0; j < NSCENES; j++)       /* the states' knob moves were these modules' */
-            lanes_drop(&scenes[j].lanes, st[k]);
+        for (j = 0; j < NSCENES; j++)       /* knob moves of these modules: gone with them, but */
+            if (!(scenes[j].has_file >> st[k] & 1) || scenes[j].file[st[k]] != f)
+                lanes_drop(&scenes[j].lanes, st[k]);    /* a state keeping the module keeps its own */
     }
     memset(sounding, 0, sizeof sounding), memset(sound_vel, 0, sizeof sound_vel);
     memset(keys_vel, 0, sizeof keys_vel);
