@@ -37,11 +37,16 @@ webkeys included again (16acd84). The unit suite (27 scenarios) and perf_check p
   the way: such values were trimmed by the live module's defaults, and moved by its names.
 - **The panel's velocity** (b10d9dd): the set's list `key vel` (1-127, 100 at first), one of
   Shuttle's settings. On the unit, a chord at 30 is 10 dB quieter (tests/unit/key_vel.py).
-- **The unit**: main installed (17a9fbd's SHUTTLE.APP; fd12366's modules and GM.FNT).
+- **The panel under load** (bba8dda): the picker's rows (the list piece) now come right after the
+  knob cells while a control waits, and a turn in a list counts as shown when its rows are sent.
+  Measured with the app's profile (prof.h, read by peek): at 66 % a picker detent's worst 53 -> 40
+  ms. At 78 % (five drones, past the budget's question) every gesture can wait 1-4 s: the audio
+  leaves no floor for the panel (a question in .autonomy/PLAN.md). perf_check: 2 of 3 passed; one
+  run had a late block while T5 was played live (not seen again).
+- **The unit**: main installed (bba8dda's SHUTTLE.APP; fd12366's modules and GM.FNT).
 - **Next**: the owner tries bounce (one per state) and the KEEP release on the unit. Ideas talked
   over, not decided: a track's twin (its bounce as a layer: ten voices from five tracks), audio loop
-  capture, a MIDI face. Still open: the panel's lag from about 75 % (with the owner: which
-  gesture), latch_to_hold's no-latch states (PLAN-2026-12-04-morning.md's Questions), separate
+  capture, a MIDI face. Still open: the panel above ~75 % (PLAN's question), latch_to_hold's no-latch states (PLAN-2026-12-04-morning.md's Questions), separate
   send costs.
 
 ## Overnight 2026-12-01 (autonomous, branch feedback-2026-11-30; .autonomy/PLAN.md has the log)
