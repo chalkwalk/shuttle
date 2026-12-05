@@ -30,6 +30,8 @@ Why something is slow or late: `tools/profile.py` reads Shuttle's own profile (a
 peek, with the build's symbols (`work/app/app.out` must be what the unit runs): the audio part by
 the bar's 16th, the dearest blocks with each track's share, and the slowest controls with the
 screen pieces they waited on. `profile.py run -- CMD` reports what CMD did alone.
+`tools/latelog.py` gives the last 8 late blocks (when, where in the song, each part's and each
+track's time, the screen's piece) and the last 8 voices the governor took.
 
 ## By ear
 

@@ -23,20 +23,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 import lab, sendapp  # noqa: E402
+from latelog import symbol, place  # noqa: E402
 
-
-def symbol(out, name):
-    nm = os.path.join(REPO, "hako/third_party/tic6x/bin/tic6x-elf-nm")
-    for line in subprocess.run([nm, out], capture_output=True, text=True, check=True).stdout.splitlines():
-        f = line.split()
-        if len(f) == 3 and f[2] == name:
-            return int(f[0], 16)
-    raise SystemExit("no %s in %s" % (name, out))
-
-
-def place(pos):
-    """a song's tick (96 a bar) as bar.beat.tick"""
-    return "%3d.%d.%02d" % (pos // 96 + 1, pos // 24 % 4 + 1, pos % 24)
 
 
 BLOCK = 496000
