@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Handoff
 
-## State (2026-11-28)
+## State (2026-11-28; the latest day is the next section)
 
 Shuttle's own repository since 2026-11-28; before that it was the "rack" app of the elz_1 project
 (JOURNAL.md). Hako, the platform, is a submodule (`hako/`). The history on `main` is written in
@@ -18,28 +18,27 @@ dated layers, one per stage of the work (JOURNAL.md says why).
   only once the repository is public (`.github/workflows/`); the domain `shuttle.chalkwalkmusic.com`
   is ready (website/static/CNAME).
 
-## Overnight 2026-12-04 (autonomous to 08:00; .autonomy/PLAN.md has the log and the questions)
+## 2026-12-04 (day and night; .autonomy/PLAN.md has the night's log)
 
-Two branches, neither merged (the owner's call). Host suite 75 passed on each (webkeys left out:
-it fails on main already).
-- **`hold`** (off main): the latch became a module, `hold` (freeze, pass, restart; its set kept
-  per state). Keys + OK is free. tools/latch_to_hold.py converts songs (both demos done). The
-  self-review found one Important issue, now fixed: a panic with hold on three tracks made 53 late
-  blocks (31b881b). Ledger: .superpowers/sdd/2026-12-03-hold-plan/progress.md.
-- **`states`** (off `hold`): **modules in states.** A state keeps which module each stage holds. A
-  launch, a scene, a glide (at the half) or BACK switches it at once. The memory is parked and
-  remade in place, so nothing leaks. Songs write `m`/`y` lines only where a state differs. The
-  estimate counts the dearest state. Design and plan: docs/design/2026-12-04-modules-in-states-*.md;
-  the calls to confirm are in PLAN.md. On the unit: state_modules.py and the new scene_modules.py
-  (three tracks at once) pass, with no gap and no late block. The four stale unit scripts (grammar,
-  rec_gesture, looper_unit, step_entry) now match today's words and pass (196c29f).
-- **The unit**: Shuttle RAM-runs the `states` build. HOLD.MOD (fixed) is installed; the installed
-  SHUTTLE.APP is still main's. The 11 songs are backed up in work/song-backups/20261204-012732.
-  Only the unit's old copies of two demos have a latch (a question in PLAN.md).
-- **Next**: the owner tries modules in states (a scene that changes a track's VOICE), answers
-  PLAN.md's questions, and merges `hold`, then `states`. The full unit suite and perf_check passed
-  on the states build (02:35; state_fx.py added since: a delay switched in by a state). Later: the
-  webkeys fix, separate send costs.
+Everything is on `main` (`hold` and `states` merged that morning). `make test`: ALL PASS, 76 tests,
+webkeys included again (16acd84). The unit suite (27 scenarios) and perf_check pass on main.
+- **Modules in states** (merged): a state keeps which module each stage holds; parked rooms (five a
+  stage) make a switch cost nothing new. The estimate counts the modules playing.
+- **The picker**: the lit module's description and its room ("Takes 6 KB; 2.3 MB left.") in four
+  lines, rows 2-5; 24 modules' words trimmed to fit (81116a3).
+- **TRACKS and KEEP** (f8efd77, d4ba706): TRACKS by mistake in the picker keeps the pick. KEEP held
+  alone saves on its release after 0.4 s (the title's `*` flashes, the band says "let go: save");
+  a black key pressed while it is held keeps that instead; with TRACKS held it never saves.
+- **Bounce among states** (6441c20): a bounce in place parks the sources' modules (it freed them)
+  and keeps the knob moves of states that keep them. One bounce per state works: the loop in one
+  state, the synth in the others, no late block or gap on the unit (tests/unit/bounce_states.py).
+- **Demo**: Lunar Maple (the owner's), DE000044.
+- **The unit**: main installed (fd12366): SHUTTLE.APP, every module, GM.FNT.
+- **Next**: the owner tries bounce (one per state) and the KEEP release on the unit. Ideas talked
+  over, not decided: a track's twin (its bounce as a layer: ten voices from five tracks), audio loop
+  capture, a MIDI face. Still open: the panel's lag from about 75 % (with the owner: which
+  gesture), latch_to_hold's no-latch states (PLAN-2026-12-04-morning.md's Questions), separate
+  send costs.
 
 ## Overnight 2026-12-01 (autonomous, branch feedback-2026-11-30; .autonomy/PLAN.md has the log)
 
