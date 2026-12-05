@@ -55,6 +55,7 @@ project's `tools/scenarios/`. A few stayed there: one-off measurement rounds (`a
 | `state_modules.py` | **pass/fail**: a state keeps its VOICE (wavetable / fm), launched now six times over a chord held by `hold`: the module switches, no gap under -50 dBFS, no late block |
 | `scene_modules.py` | **pass/fail**: three tracks' VOICEs (wavetable / fm) switched by a scene, launched now six times over chords held by `hold`: no gap under -50 dBFS, no late block, none at the panic after |
 | `state_fx.py` | **pass/fail**: T1's INSERT delay in state 1, chorus in state 2, launched now six times over a chord held by `hold`: the delay's 576 KB zeroed at its launch makes no late block and no gap under -50 dBFS |
+| `bounce_states.py` | **pass/fail**: T1 (wavetable, hold's chord) kept in states 1 and 2, bounced in place, the loop kept in state 1; states 2 and 1 launched now three times each way: the synth back from its park, no late block, no gap under -50 dBFS |
 | `step_entry.py` | **pass/fail** (E1, E3, E4): a note, a chord, a rest, a note on seq's step page; read back from MIDI out (source): the notes in order, the auditioned key not written; the edit page's length doubled and halved back |
 | `midi_out.py` | **pass/fail** (R1, R2): midi out keys / source / off on a channel; clk out USB: start, 24 clocks a beat, stop. Only off <-> USB: never SYNC (the headphones' jack, HANDOFF 4) |
 | `held_gestures.py` | **pass/fail** (T2): a chord held through the W and B gestures, heard on inputs 1-2; nothing hangs after; the focus ends the keys' notes on purpose (keys_end) |
