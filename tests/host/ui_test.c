@@ -157,6 +157,20 @@ int main(void)
     press(KEEP), wait(UI_KEEP_HOLD + 640), kdown(16), kup(16);
     CHECK(!release(KEEP), "the song list: KEEP + a white key, then let go: saved too");
     ui.list_keys = 0;
+    /* KEEP with TRACKS held is a target's shift, not a save, however long it is held before the
+     * key (the owner, 2026-12-04: TRACKS held, then KEEP, a scene: saved the song) */
+    press(TRACKS), press(KEEP), wait(UI_KEEP_HOLD + 640);
+    CHECK(!ui_hold(&a), "TRACKS held, KEEP held 0.4 s: saved");
+    CHECK(kdown(BK(12)) && a.type == UI_KEEP_SCENE, "TRACKS held, KEEP + high black: no scene kept (%d)", a.type);
+    kup(BK(12));
+    CHECK(!release(KEEP), "TRACKS held, KEEP let go: acted (%d)", a.type);
+    release(TRACKS);
+    press(KEEP), press(TRACKS), wait(UI_KEEP_HOLD + 640);
+    CHECK(!ui_hold(&a), "KEEP held, then TRACKS, 0.4 s: saved");
+    CHECK(!release(TRACKS), "KEEP held, then TRACKS let go: a TRACKS tap (%d)", a.type);
+    CHECK(!release(KEEP), "KEEP held, then TRACKS: let go, acted (%d)", a.type);
+    press(TRACKS), press(KEEP);
+    CHECK(!release(KEEP) && !release(TRACKS), "TRACKS held, KEEP tapped, both let go: acted (%d)", a.type);
     press(KEEP);
     CHECK(press(REC) && a.type == UI_KEEP_LAST, "KEEP + REC: keep the last bars");
     release(REC);

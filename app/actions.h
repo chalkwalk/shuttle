@@ -907,7 +907,9 @@ static void act(const struct ui_action *a)
      * choice is dropped, and the control does its own job */
     if (pending > -2 && a->type != UI_TYPE && a->type != UI_OK && a->type != UI_NO && a->type != UI_NOTE_ON
             && a->type != UI_NOTE_OFF && a->type != UI_WIPE && a->type != UI_NONE && a->type != UI_HOLD_SELECT
-            && a->type != UI_HOLD_UP && !(a->type == UI_BYPASS && hold_pick >= 0))
+            && a->type != UI_HOLD_UP && !(a->type == UI_BYPASS && hold_pick >= 0)
+            && !(a->type == UI_FACE_HINT && !set_focus))    /* (TRACKS once, beside OK: a slip for it,
+                                                             * the owner 2026-12-04; nothing changes) */
         pending = -2, status[0] = 0;
     if (keep_ask >= 0 && a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_NONE
             && a->type != UI_KEEP_SCENE && a->type != UI_KEEP_STATE && a->type != UI_KEEP_CUR)
@@ -1655,7 +1657,7 @@ static void act(const struct ui_action *a)
         if (set_focus) {                    /* in the set, TRACKS alone leaves it (the owner, 2026-12-01: */
             set_leave();                    /* only TRACKS + OK did); twice quickly, the SET face after */
             snprintf(status, sizeof status, "out of the set");
-        } else
+        } else if (pending == -2)           /* (choosing: its own line stays) */
             snprintf(status, sizeof status, "TRACKS twice: SET face");
         break;
     case UI_HALF:                           /* (its first tap focused the track) */

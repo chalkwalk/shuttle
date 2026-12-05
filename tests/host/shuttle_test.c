@@ -5839,6 +5839,24 @@ int main(int argc, char **argv)
         CHECK(!strstr(seen, "(s)") && strstr(seen, "fm ") && strstr(seen, "wavetable") && strstr(seen, "- "),
               "VOICE list: %s", seen);
     }
+    {                                       /* TRACKS tapped while choosing (beside OK: the owner,
+                                             * 2026-12-04, hit it for OK): the choice stays, OK loads it */
+        unsigned was = ui.focus;
+        int before = -3;
+        ui.focus = ST_VOICE, hr_run(5);
+        before = slots[S_ENGINE].file;
+        browse(1);                          /* (as TYPE turned) */
+        {
+            int lit = pending;
+            CHECK(lit > -2 && lit != before, "TRACKS while choosing: nothing chosen (%d)", lit);
+            hr_press(B_TRACKS), hr_run(5);
+            CHECK(pending == lit && ui.face == UI_SOUND_FACE, "TRACKS while choosing: the choice dropped (%d, not %d)",
+                  pending, lit);
+            hr_press(B_NO), hr_run(5);  /* (not loaded: the song as it was) */
+            CHECK(pending == -2 && slots[S_ENGINE].file == before, "TRACKS while choosing: NO left it (%d)", pending);
+        }
+        status[0] = 0, ui.focus = was, hr_run(5);
+    }
     hr_down(BTN_OSCILLATOR), hr_down(BTN_ENVELOPE), hr_up(BTN_ENVELOPE), hr_up(BTN_OSCILLATOR);
     CHECK(ui.focus != ST_MFX, "1+2: free now, focus %u", ui.focus);
     hr_press(BTN_ENVELOPE);

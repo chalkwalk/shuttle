@@ -211,6 +211,7 @@ static struct {
     unsigned face;                          /* the latched face: UI_SOUND_FACE or UI_SET_FACE */
     unsigned tracks_down, tracks_used;      /* TRACKS held; something else pressed or turned meanwhile */
     unsigned keep_down, keep_used;
+    unsigned keep_shift;                    /* KEEP and TRACKS down together: no save, no tap of either */
     unsigned no_down, no_used, no_quiet;    /* NO held; used; its release is nothing (a pair's end) */
     unsigned pair, pair_used;               /* TRACKS and NO both held: BACK when let go, unless
                                              * something was used after the second went down */
@@ -482,6 +483,9 @@ static int ui_down(const struct event *e, struct ui_action *a)
     switch (e->id) {
     case UI_BTN_TRACKS:
         ui.tracks_down = 1, ui.tracks_used = 0, ui.tracks_at = ui.now;
+        if (ui.keep_down)                   /* KEEP and TRACKS together: shifts for a target, neither a
+                                             * save nor a tap (the owner, 2026-12-04: one saved) */
+            ui.keep_shift = 1;
         if (ui.no_down) {                   /* NO, then TRACKS: the pair (D23); NO's wipe undone */
             ui.tracks_used = ui.no_used = 1, ui.pair = 1, ui.pair_used = 0;
             a->type = UI_WIPE, a->delta = -1, a->at = ui.no_at;
@@ -490,6 +494,7 @@ static int ui_down(const struct event *e, struct ui_action *a)
         return 0;
     case UI_BTN_KEEP:
         ui.keep_down = 1, ui.keep_used = 0, ui.keep_at = ui.now;
+        ui.keep_shift = ui.tracks_down;     /* (TRACKS held, then KEEP: the same, as above) */
         if (ui.no_down) {                   /* NO held + KEEP: the opposite of keeping (no save at
                                              * its release: used) */
             ui_used();
@@ -644,7 +649,8 @@ static int ui_up(const struct event *e, struct ui_action *a)
     }
     switch (e->id) {
     case UI_BTN_TRACKS:
-        tap = !ui.tracks_used, ui.tracks_down = 0;
+        tap = !ui.tracks_used && !(ui.keep_down && ui.keep_shift), ui.tracks_down = 0;
+        ui.keep_used |= ui.keep_down && ui.keep_shift;          /* (and KEEP's: no save) */
         if (!tap)
             return 0;
         a->at = ui.tracks_at;
@@ -656,7 +662,8 @@ static int ui_up(const struct event *e, struct ui_action *a)
             a->type = UI_FACE_HINT;
         return 1;
     case UI_BTN_KEEP:
-        tap = !ui.keep_used, ui.keep_down = 0;
+        tap = !ui.keep_used && !ui.keep_shift, ui.keep_down = 0;
+        ui.tracks_used |= ui.keep_shift & ui.tracks_down;     /* (and TRACKS's release: no tap) */
         if (!tap)
             return 0;
         a->type = ui.now - ui.keep_at >= UI_KEEP_HOLD ? UI_SAVE : UI_SAVE_HINT, a->at = ui.keep_at;
@@ -684,7 +691,7 @@ static int ui_up(const struct event *e, struct ui_action *a)
  * save is on its release. */
 static int ui_hold(struct ui_action *a)
 {
-    if (!ui.keep_down || ui.keep_used || ui.list_keys || ui.now - ui.keep_at < UI_KEEP_HOLD)
+    if (!ui.keep_down || ui.keep_used || ui.keep_shift || ui.list_keys || ui.now - ui.keep_at < UI_KEEP_HOLD)
         return 0;
     memset(a, 0, sizeof *a);
     ui.keep_used = 1;                       /* (its release: nothing more) */

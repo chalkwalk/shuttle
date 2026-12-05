@@ -65,7 +65,7 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
 - **More pages**: press the stage again (up to five pages; the row above the knobs names them, the
   shown one lit, and the module's status word at its right).
   SELECT pages it both ways, stopping at the ends (on a stage with no module SELECT chooses one,
-  and OK loads it).
+  and OK loads it; a single TRACKS tap, beside OK, leaves the choice as it is).
 - **Another module**: hold the stage and turn SELECT; let go and the lit module loads. NO while
   holding: nothing loads. OK while holding: it loads now and the list stays, to try the next one.
   BACK takes a load back.
@@ -309,7 +309,7 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   "feel & name" page each word's encoder offers ten words: the song's own first, then nine picked
   for that song (the same each visit); a pair another song has is passed over.
 - **Save**: **hold KEEP** (0.4 s; a tap only says `hold KEEP to save`, as KEEP is also the hand that
-  stores states, scenes and lists). On the song list the save comes as KEEP is let go (held there, it
+  stores states, scenes and lists; with TRACKS held too it never saves). On the song list the save comes as KEEP is let go (held there, it
   shows the lists). **BACK** (TRACKS + NO) right after a save puts the file back as it was and leaves
   your work as it is, unsaved (`back: FaWi as before the save`); again: saved. A song without a name gets the first free pair of its words first. It goes to
   `PATCH/<id>.CFG` (an id of eight hex digits, from a counter that only goes up; up to 1007 songs); a song with loops writes them to a USB stick (below). Playing, the music goes
