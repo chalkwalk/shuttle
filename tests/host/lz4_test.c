@@ -1,11 +1,11 @@
-/* Host test of sdk/lz4.h and msdk/modpack.h on the modules as built (format 2, tools/lz4.py):
+/* Host test of sdk/lz4.h and msdk/modpack.h on the modules as built (format 2, hako/tools/hako/lz4.py):
  * each unpacks to its CRC; cut short anywhere it is refused; a byte of its block changed is
  * refused (by the block's checks or by the CRC) or comes out the same, and is never written past
  * the room given; room one
  * byte short is refused. Then the decoder's edges by hand: an offset before the start, an
  * overlapping match, a run's 255s, a block stopping after a match.
  *
- * The apps as the disk keeps them (NAME.APP, format 2: lz4.py --app; the launcher's run() does
+ * The apps as the disk keeps them (NAME.APP, format 2: lz4.py pack_app(); the launcher's run() does
  * the same decode and CRC) are tried the same way.
  *
  *   lz4_test FILE.MOD... NAME.APP...      (tests/host/run.sh: every module in work/modules, the apps) */

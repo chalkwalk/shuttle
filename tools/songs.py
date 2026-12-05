@@ -21,7 +21,7 @@ file's eight hex digits); since 2026-11-25 there are no song numbers
 
 Where: --dir DIR works on a folder (a backup, a stick, a mounted disk: the folder holding the
 songs, or a disk with SHUTTLE/DATA/PATCH). Otherwise the unit's disk: used where it is mounted
-already, or borrowed from Shuttle (tools/disk.py computer), mounted, and given back after (
+already, or borrowed from Shuttle (hako disk computer), mounted, and given back after (
 Shuttle then reads its songs again; it reloads its modules, so the sound stops a moment: not while a
 song plays, unless --playing). Each unit command takes the unit's turn (devlease elz1).
 

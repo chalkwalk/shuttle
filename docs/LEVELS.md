@@ -32,6 +32,7 @@ All at velocity 100 (the panel's keys); every engine's level follows velocity al
 | organism (2026-11-11) | -23.8 with no keys (the median 1.6 dB under) | `cross` 0-100, `self` 100, `grit` 0-100 and `pairs` 1-4 each within a dB of it (a make-up for the ring's brightness, the pairs' count and the drive) | `ORG_GAIN` 0.05 |
 | weather (2026-11-11) | rain's at the defaults (rain alone: the same samples) | each element alone at 100 is that module, so each at its own -24; all four at 100 sum louder (the ceiling holds the peaks) | the elements' own |
 | blow (2026-11-25), by model | sax -9.8, trumpet -7.7, whistle -5.4, recorder -6.2, panpipe -5.2; peaks 0 dBFS | -23.8 to -23.9 each (C2 -24.5 to -25.9, C6 -23.1 to -24.0) | `level` per model after the soft limit (0.195, 0.153, 0.117, 0.129, 0.115); peaks -10.5 to -15.9 dBFS |
+| wavedrum (measured 2026-12-05, not trimmed) | kick -18.4, snare -22.0, metal -17.4, open hat -17.2 (drums': -23.1, -23.3, -23.7, -26.3) | | a question for the owner: a part moved from drums to wavedrum comes out about 5 dB louder |
 
 macro's particle (model 18) and modal (model 20) stop short of the target because of the peak
 limit: a loud peak in a short burst. A kit is meant to be uneven: hats and rim stay under the kick.

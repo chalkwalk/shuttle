@@ -1,4 +1,4 @@
-/* modules/gm/flac.h against the flac tool: a packed font decodes to exactly the samples the
+/* hako/sdk/flac.h against the flac tool: a packed font decodes to exactly the samples the
  * tool gives. Usage: flac_test PACKED.FNT DECODED.RAW */
 #include <stdio.h>
 #include <stdlib.h>

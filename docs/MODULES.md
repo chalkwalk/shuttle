@@ -315,7 +315,7 @@ Before 2.0 (the history: none of these loads now):
 `-msdata=none` (no DP-relative data: B14 is the host's). It links them three times,
 at three 64 KB-aligned addresses, and `tools/mkmod.py` derives the relocations from the
 differences and checks them against the third link. The file it writes is compressed (format 2:
-the image and relocations as one LZ4 block, `tools/lz4.py`; about three quarters of the bytes); 
+the image and relocations as one LZ4 block, Hako's `hako/tools/hako/lz4.py`; about three quarters of the bytes); 
 Shuttle unpacks each as it reads the disk at start-up (`sdk/lz4.h`, `sdk/modpack.h`) and checks the
 CRC of what came out, so a load mid-set is as before. `MKMOD_PLAIN=1` writes the old format 1.
 

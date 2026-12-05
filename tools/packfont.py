@@ -4,7 +4,7 @@
     packfont.py FONT.sf2 OUT.FNT [--snr 48]
 
 Each block of 4096 samples keeps only the bits it needs for noise SNR dB under that block (0 for
-lossless), then FLAC, which the unit decodes (modules/gm/flac.h). Holds, in order:
+lossless), then FLAC, which the unit decodes (hako/sdk/flac.h). Holds, in order:
     "GMFN", font length, offset of the samples, their bytes, FLAC bytes (little-endian words)
     the font without its samples
     FLAC frames, no metadata

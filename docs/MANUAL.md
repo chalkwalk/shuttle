@@ -492,7 +492,7 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
 - **USB gear** (the set's list `usb`: `comp` or `auto`): with no computer on the port it turns host
   and class-compliant USB-MIDI gear there is Shuttle's MIDI in and out (needs an OTG adapter).
 - **Who writes the USB disk** (`disk`: `comp` or `unit`): with `unit` the computer sees no medium
-  and KEEP works with the cable in. From the computer: `tools/disk.py [unit|computer]`.
+  and KEEP works with the cable in. From the computer: `hako disk [unit|computer]`.
 - **New modules**: copy `.MOD` files to `SHUTTLE/MODULES/` and eject; each slot keeps its module by name.
 - ** Shuttle on a USB stick** (2026-11-18): copy the `SHUTTLE/` folder to a stick and start it from the
   launcher's list (`SHUTTLE usb`). It then keeps to the stick: its modules and `GM.FNT`, and its songs
