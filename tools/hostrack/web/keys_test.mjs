@@ -68,10 +68,11 @@ try {
   t = await text();
   check(/ set\b/.test(t.split("\n")[0]) || t.includes("SET") || t.includes("TYPE: songs"), "Shift + Enter: the set: " + t.split("\n")[0]);
   let found = null;
-  for (let i = 0; i < 12 && !found; i++) {
+  // (either way round: the list's order is the disk's, and a demo added on one side moves it out of reach)
+  for (let i = 0; i < 24 && !found; i++) {
     t = await text();
     if (t.includes("Static Basin")) found = t;
-    else await tap(i < 6 ? "Digit8" : "KeyI");
+    else await tap(i < 12 ? "KeyI" : "Digit8");
   }
   check(!!found, "8 / i walk to Static Basin");
   await tap("Enter");
