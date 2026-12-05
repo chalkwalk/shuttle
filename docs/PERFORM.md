@@ -181,8 +181,10 @@ while you play.
 
 ## The governor (only for real overruns)
 
-When a block runs late anyway, or the panel gets no turn (no wait in 0.34 s, nothing drawn
-for 0.5 s, a turned knob unseen for 0.1 s), Shuttle takes a voice. Since 2026-11-23 (the user:
+When a block runs late anyway, or the panel gets no turn (no wait in 0.34 s while the screen had
+no more than its floor, nothing drawn for 0.5 s, a turned knob unseen for 0.1 s), Shuttle takes a
+voice. (A page drawn while playing fills the slack on purpose: no wait then is not starving, and
+cut 20 notes in 30 page changes at 66 % until 2026-12-05.) Since 2026-11-23 (the user:
 the old order "assumes people work a certain way"; the plan with a second opinion from Gemini's
 orchestrator) it chooses by what the note frees and how much it is missed, not by number:
 
