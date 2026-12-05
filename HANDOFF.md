@@ -35,7 +35,9 @@ webkeys included again (16acd84). The unit suite (27 scenarios) and perf_check p
 - **Demo**: Lunar Maple (the owner's), DE000044.
 - **A state's own module's values by name** (c61b4a8): an `o` line after its `c` line. Fixed on
   the way: such values were trimmed by the live module's defaults, and moved by its names.
-- **The unit**: main installed (c61b4a8's SHUTTLE.APP; fd12366's modules and GM.FNT).
+- **The panel's velocity** (b10d9dd): the set's list `key vel` (1-127, 100 at first), one of
+  Shuttle's settings. On the unit, a chord at 30 is 10 dB quieter (tests/unit/key_vel.py).
+- **The unit**: main installed (17a9fbd's SHUTTLE.APP; fd12366's modules and GM.FNT).
 - **Next**: the owner tries bounce (one per state) and the KEEP release on the unit. Ideas talked
   over, not decided: a track's twin (its bounce as a layer: ten voices from five tracks), audio loop
   capture, a MIDI face. Still open: the panel's lag from about 75 % (with the owner: which
