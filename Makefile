@@ -108,7 +108,7 @@ GMOD_FLAGS_reverb := -Imodules/reverb/mi -DTEST -w
 GMOD_FLAGS_drums := -Imodules/macro/mi -DTEST -w
 GMOD_FLAGS_gm := -Imodules/gm -w
 GMOD_FLAGS_modal := -Imodules/modal -Imodules/modal/mi -Imodules/macro/mi -DTEST -w
-# Per module, from the sweep on the unit (tools/sweep.py): the fastest measured
+# Per module, from the sweep on the unit (elz_1's tools/sweep.py, not brought over): the fastest measured
 GMOD_OPT_polysaw := -O3
 GMOD_OPT_fm2 := -O3
 GMOD_OPT_fm := -O3
@@ -148,7 +148,7 @@ endif
 ifneq ($(shell $(GCC6X) --param sms-mem-distance=1 -E -x c /dev/null 2>/dev/null && echo y),)
 GMOD_OPT_fire += --param sms-mem-distance=1
 endif
-# tools/sweep.py builds them elsewhere with flags of its own, last so they win
+# a sweep (elz_1's tools/sweep.py) builds them elsewhere with flags of its own, last so they win
 GMOD ?= work/modules
 GMOD_EXTRA ?=
 # A module built from another's sources by #include (weather's el_*.c) names them in MOD_DEP_<name>

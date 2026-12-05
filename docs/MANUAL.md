@@ -477,7 +477,7 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   the SOURCE makes, `chain`: after the MIDI effect) on `out ch`; `program` sends a Program Change,
   and each state keeps its own. A track with nothing but a program is an outside synth's track.
 - **Clock**: the set's list. `clock` internal, USB MIDI (start and stop from the computer; ticks
-  lost read `LOST`) or SYNC IN (pulses on AUX IN's tip, a mono cable from a volca or the headphone jack of another ELZ_1; docs/hw/audio.md). `clk out`: MIDI clock, SYNC OUT pulses
+  lost read `LOST`) or SYNC IN (pulses on AUX IN's tip, a mono cable from a volca or the headphone jack of another ELZ_1). `clk out`: MIDI clock, SYNC OUT pulses
   on the headphone jack's left, or both.
 - **USB MIDI in**: channel n plays track n when it isn't focused; the focused track takes the rest
   (its `in ch`). `midi in` omni, a channel, or `MPE` (the lower zone: each note its own bend,
