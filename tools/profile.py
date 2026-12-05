@@ -161,6 +161,14 @@ def main():
     ap.add_argument("--out", default=os.path.join(REPO, "work/app/app.out"))
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     a = ap.parse_args()
+    if a.what != "run" and a.cmd:
+        ap.error("%s: unexpected %s" % (a.what, " ".join(a.cmd)))
+    if a.what == "snap" and not a.file:
+        ap.error("snap needs a FILE to write")
+    if a.what == "report" and a.file:       # (report FILE: the same as report --since FILE)
+        if a.since:
+            ap.error("report: a FILE or --since, not both")
+        a.since = a.file
     port = sendapp.Port(sendapp.find_device())
     if a.what == "snap":
         json.dump(snap(port, a.out), open(a.file, "w"))
