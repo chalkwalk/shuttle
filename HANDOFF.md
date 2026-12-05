@@ -49,7 +49,8 @@ webkeys included again (16acd84). The unit suite (27 scenarios) and perf_check p
 - **Open: a cued state launch into wavetable is a late block, every time** (tests/unit/state_cued.py,
   not in SUITE; bounce_states fails when its double tap meets a bar). wavetable's load is judged not
   to fit, so it fades out (audio_drain); from the audio pass at the bar that fade counts as late.
-  Measurements and options in .autonomy/PLAN.md's Questions.
+  Measurements and options in .autonomy/PLAN.md's Questions. The unit suite (29) and perf_check pass
+  on 67a4732 (bounce_states now taps early in a bar).
 - **Tools from elz_1**: profile.py, latelog.py, levels.py (wavedrum ~5 dB over drums: a question).
 - **The unit**: main installed (67a4732's SHUTTLE.APP; fd12366's modules and GM.FNT).
 - **Next**: the owner tries bounce (one per state) and the KEEP release on the unit. Ideas talked
