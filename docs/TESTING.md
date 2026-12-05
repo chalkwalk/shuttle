@@ -26,6 +26,11 @@ audio interface. [tests/unit/README.md](../tests/unit/README.md) lists them and 
 `make unit-test` runs the suite under `hako test`; its last line is `ALL PASS` or how many failed.
 On a unit someone else may be using, take turns: Hako's `HAKO_LOCK`.
 
+Why something is slow or late: `tools/profile.py` reads Shuttle's own profile (app/prof.h) by
+peek, with the build's symbols (`work/app/app.out` must be what the unit runs): the audio part by
+the bar's 16th, the dearest blocks with each track's share, and the slowest controls with the
+screen pieces they waited on. `profile.py run -- CMD` reports what CMD did alone.
+
 ## By ear
 
 Some things only a person can judge: whether a sound is good, whether a cut-over is heard. Those
