@@ -154,21 +154,27 @@ def report(now, then):
 
 
 def main():
+    # run's command is what follows "--", split off first: argparse's REMAINDER took --since too,
+    # so `report --since FILE` reported everything since start-up (2026-12-05)
+    argv = sys.argv[1:]
+    cmd = argv[argv.index("--") + 1:] if "--" in argv else []
+    argv = argv[:argv.index("--")] if "--" in argv else argv
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["snap", "report", "run"])
     ap.add_argument("file", nargs="?")
     ap.add_argument("--since")
     ap.add_argument("--out", default=os.path.join(REPO, "work/app/app.out"))
-    ap.add_argument("cmd", nargs=argparse.REMAINDER)
-    a = ap.parse_args()
-    if a.what != "run" and a.cmd:
-        ap.error("%s: unexpected %s" % (a.what, " ".join(a.cmd)))
+    a = ap.parse_args(argv)
     if a.what == "snap" and not a.file:
         ap.error("snap needs a FILE to write")
     if a.what == "report" and a.file:       # (report FILE: the same as report --since FILE)
         if a.since:
             ap.error("report: a FILE or --since, not both")
         a.since = a.file
+    if a.what == "run":
+        cmd = ([a.file] if a.file else []) + cmd
+        if not cmd:
+            ap.error("run needs a command: run -- CMD ...")
     port = sendapp.Port(sendapp.find_device())
     if a.what == "snap":
         json.dump(snap(port, a.out), open(a.file, "w"))
@@ -176,7 +182,6 @@ def main():
         then = json.load(open(a.since)) if a.since else None
         report(snap(port, a.out), then)
     else:
-        cmd = [c for c in ([a.file] if a.file else []) + a.cmd if c != "--"]
         then = snap(port, a.out)
         port.close()
         subprocess.run(cmd)
