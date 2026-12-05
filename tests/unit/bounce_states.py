@@ -2,7 +2,7 @@
 """A bounce in place among states, on the unit (docs/BOUNCE.md, States and scenes; the host's
 bounce_states_test): a new song, T1 wavetable with hold's chord, playing; KEEP + state 1 and
 state 2. KEEP + black 1 bounces T1 in place, again ends it on a bar; the loop kept in state 1.
-Then state 2 (the synth, from its park) and state 1 (the loop) launched now, three times each way:
+Then state 2 (the synth, from its park) and state 1 (the loop) launched now (early in a bar), three times each way:
 VOICE's row names the state's module, no "no module room", no late block, and no gap in the sound
 (inputs 1-2 only: tools/listen.py). Ends stopped, quiet."""
 import os, subprocess, sys, time
@@ -35,8 +35,9 @@ def bounce_key():                            # KEEP + black 1: T1 bounced (in pl
     u.up("KEEP")
 
 
-def launch_now(n):
-    u.scoped(lambda: (u.key(state_key(n)), u.key(state_key(n)))); time.sleep(1.0)
+def launch_now(n):                          # early in a bar: a double tap across a bar line is a
+    u.gap()                                 # cued launch, and one into wavetable is a late block
+    u.scoped(lambda: (u.key(state_key(n)), u.key(state_key(n)))); time.sleep(0.3)   # (state_cued.py, open)
 
 
 new_song()
@@ -59,9 +60,10 @@ check("T1 plays the loop", "loop" in row(3).split(), row(3) + " | " + row(14))
 time.sleep(1.0)
 check("no late block at the bounce", r0()[1] == late0, "%d -> %d" % (late0, r0()[1]))
 u.store(state_key(1)); time.sleep(0.6)
+u.find_bar()                                # (where the bars fall, for launch_now)
 
 wav = os.path.join(OUT, "bounce_states.wav")
-rec = subprocess.Popen([sys.executable, os.path.join(TOOLS, "listen.py"), "--use", "1,2", "--seconds", "18",
+rec = subprocess.Popen([sys.executable, os.path.join(TOOLS, "listen.py"), "--use", "1,2", "--seconds", "30",
                         "--wav", wav], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1.5)
 t0 = time.time()
