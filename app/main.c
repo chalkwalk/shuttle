@@ -6481,7 +6481,11 @@ static void shuttle_block(void)
             screen_pct = el ? (uint32_t)((uint64_t)screen_cyc * 100 / el) : 0;
             busy_pct = busy_pct > screen_pct ? busy_pct - screen_pct : 0;   /* what is needed */
             screen_cyc = 0;
-            starved = audio_waits == waits0 && !busy_void;    /* not one block waited for */
+            /* Not one block waited for, and the panel had no more than its floor (0.15 ms in 3
+             * blocks, ~4 %). A page drawn while playing fills the slack on purpose (elastic): no
+             * wait for up to 1 s, the screen 25 % of it, and 20 notes cut over 30 page changes
+             * at 66 %, for a panel that had its turn (2026-12-05; docs/PERFORM.md: "no turn"). */
+            starved = audio_waits == waits0 && !busy_void && screen_pct < 8;
             busy_void -= busy_void > 0;
             at = TSCL, wait0 = audio_wait, waits0 = audio_waits, n = 0;
         }
