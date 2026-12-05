@@ -105,3 +105,23 @@ kept per track and slot, zeroed and created again on the way back (which is also
 parked effect's tail), and every state's other modules get their memory when the song loads, or
 behind while it is cued. On the unit, launching wavetable and fm states over a held chord six
 times left no gap and no late block (tests/unit/state_modules.py).
+
+## 2026-12-05: a mark outside the budget, and a fade at the bar
+
+An autonomous night. perf_check had failed once in three with a late block while the user's set
+played; tonight it failed twice in three. The late block log (tools/latelog.py, brought over from
+elz_1 that night) said the pass before each one had drawn 0.34-0.46 ms with 0.2 ms of room, and
+named no piece: whatever drew had never asked the budget. A probe in the host build found it, the
+marks of a module's picture (seq's lit step, a ring's place, a meter). They were rate limited, so
+they had looked cheap, but up to four step cells is a full piece. They now ask like every other
+piece; three runs in a row passed.
+
+The unit suite then failed bounce_states, which had passed the day before, and failed it on the
+day before's build too. It was timing. The test's double tap on a state key sometimes crossed a
+bar line, and its first tap then launched the state on the bar. A launch on the bar into
+wavetable is a late block every time; into fm, or launched now, none. Measured on the unit:
+wavetable's load is judged not to fit (its start-up timing includes zeroing its memory), so the
+switch fades out first. From the panel's pass that fade counts as meant; from the audio pass at
+the bar it counts as late. The first guess, that wavetable's estimate was too low, was wrong: it
+is too high. The fix touches the audio core and was left for the owner (tests/unit/state_cued.py
+shows it); bounce_states now taps early in a bar, which is what it meant to test.
