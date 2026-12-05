@@ -94,7 +94,7 @@ two octave LEDs put to better use. Chosen by the user (D20):
 | **REC** | record on the focused track | the beat while playing; quick blinks armed; lit recording |
 | **PLAY** | play / stop (stop returns to bar 1; pause goes). Held + turn, or + REC tapped: tempo | (the beat on REC's LED says it plays) |
 | **NO** | calls off what is asked or waits. Held + a thing: not that one. With TRACKS: BACK | |
-| **KEEP** | tapped: save the song. Held + a target: keep it there | |
+| **KEEP** | held 0.4 s and let go: save the song (the `*` flashes at 0.4 s; the owner, 2026-12-04). Held + a target: keep it there | |
 | **UP / DOWN** | octave (the screen shows it; a wrong octave is heard at the first note) | |
 
 NO sits above OK (panic, NO held + OK, is one hand) and beside TRACKS's column (BACK is a

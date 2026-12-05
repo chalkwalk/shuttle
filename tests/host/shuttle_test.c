@@ -142,7 +142,7 @@ static void sk_clear(void)
     }
     memset(sets, 0, sizeof sets), set_on = -1;
 }
-/* KEEP held 0.4 s alone: the save (a tap only says so: the owner, 2026-12-01) */
+/* KEEP held 0.4 s alone and let go: the save (a tap only says so: the owner, 2026-12-01) */
 static void hr_keep(void) { hr_down(B_KEEP), hr_run(UI_KEEP_HOLD / 48 + 20), hr_up(B_KEEP); }
 static void sk_keep(unsigned k) { hr_down(B_KEEP), hr_key_down(sk_kb[k]), hr_key_up(sk_kb[k]), hr_up(B_KEEP), hr_run(5); }
 static void sk_launch(unsigned k) { hr_down(B_TRACKS), hr_key_down(sk_kb[k]), hr_key_up(sk_kb[k]), hr_up(B_TRACKS), hr_run(5); }
@@ -3067,7 +3067,20 @@ static void save_back_test(void)
     tracks[0].level = 70, song_edit(), hr_run(5);
     hr_press(B_KEEP), hr_run(5);
     CHECK(song_dirty && !strcmp(status, "hold KEEP to save"), "save: a KEEP tap saved (%s)", status);
-    hr_keep(), hr_run(20);
+    {                                       /* held past 0.4 s: nothing yet, the cue (the message, the
+                                             * title's * flashing); the save as it is let go (the owner,
+                                             * 2026-12-04) */
+        unsigned on = 0, off = 0, k;
+        hr_down(B_KEEP), hr_run(UI_KEEP_HOLD / 48 + 20);
+        CHECK(song_dirty && strstr(status, "let go: save"), "save: KEEP held 0.4 s: saved, or no cue (%s)", status);
+        for (k = 0; k < 40; k++) {
+            on += view_dirty() != 0, off += !view_dirty();
+            hr_run(25);
+        }
+        CHECK(on > 5 && off > 5, "save: KEEP held 0.4 s: the * not flashing (%u on, %u off)", on, off);
+        CHECK(song_dirty, "save: saved before KEEP was let go");
+        hr_up(B_KEEP), hr_run(20);
+    }
     CHECK(!song_dirty && strstr(status, "BACK"), "save: no BACK offered (%s)", status);
     with(B_TRACKS, B_NO), hr_run(5);
     CHECK(song_dirty && tracks[0].level == 70 && strstr(status, "back"), "save BACK: dirty %u, level %g (%s)",

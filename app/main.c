@@ -6507,9 +6507,12 @@ static void shuttle_block(void)
     ui_tick(BLOCK_FRAMES);
     {                                       /* KEEP held: what a black key does now (CUJ rule 5) */
         static unsigned keep_was;
+        static int ready_was;
         if (ui.keep_down && !keep_was && !ui.keep_used)
             snprintf(status, sizeof status, "KEEP: bounce 1-5, st 6-10, sc 11+");
-        keep_was = ui.keep_down;
+        if (ui_save_ready() && !ready_was)  /* 0.4 s: letting go saves (the title's * flashes) */
+            snprintf(status, sizeof status, "let go: save, or a black key");
+        keep_was = ui.keep_down, ready_was = ui_save_ready();
     }
     controls_scan();
     app_service();
@@ -6530,8 +6533,6 @@ static void shuttle_block(void)
         if (ui_event(&e, &a))
             act(&a), list_keys_now();
     }
-    if (ui_hold(&a))                    /* KEEP held alone: the save (msdk/ui.h) */
-        pwr_touch(), act(&a), list_keys_now();
     if (panic_rest && panic_skip)       /* (NO + OK: not in its own pass) */
         panic_skip = 0;
     else if (panic_rest) {              /* OK held's other tracks: one a pass */

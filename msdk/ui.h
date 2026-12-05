@@ -32,8 +32,8 @@
 
 #define UI_RATE         48000u
 #define UI_DOUBLE       (UI_RATE * 4 / 10)  /* two taps of one target this close: now */
-#define UI_KEEP_HOLD    (UI_RATE * 4 / 10)  /* KEEP held alone this long saves (a tap saved by accident:
-                                             * the owner, 2026-12-01) */
+#define UI_KEEP_HOLD    (UI_RATE * 4 / 10)  /* KEEP held alone this long, let go, saves (a tap saved by
+                                             * accident: the owner, 2026-12-01) */
 #define UI_FLICK        (UI_RATE * 3 / 100) /* activity: a 30 ms pulse */
 #define UI_LOWEST       48                  /* the lowest key at octave 0: C3 */
 #define UI_SLOW         1                   /* encoder steps, in quarters of a normal one: */
@@ -104,7 +104,7 @@ enum {
                      * since it went down undone, as BACK's */
     UI_PLAY,        /* PLAY tapped: play / stop */
     UI_RELAUNCH,    /* SET: track `stage` held + PLAY: its sequencers again */
-    UI_SAVE,        /* KEEP held alone UI_KEEP_HOLD: save the song (ui_hold; the song list: on its release) */
+    UI_SAVE,        /* KEEP held alone UI_KEEP_HOLD and let go: save the song (ui_save_ready: the cue) */
     UI_SAVE_HINT,   /* KEEP tapped alone: "hold KEEP to save" */
     UI_OCTAVE,      /* UP / DOWN: ui.octave moved, delta */
     UI_TRANSPOSE,   /* TRACKS held + UP / DOWN: ui.transpose moved, delta */
@@ -686,17 +686,11 @@ static int ui_up(const struct event *e, struct ui_action *a)
     return 0;
 }
 
-/* Call each pass: an action that comes of a hold alone (KEEP held UI_KEEP_HOLD: the save, at once,
- * so it is seen as it happens). Not on the song list, where KEEP held shows the lists: there the
- * save is on its release. */
-static int ui_hold(struct ui_action *a)
+/* KEEP held alone UI_KEEP_HOLD: letting go now saves (the screen's cue; the owner, 2026-12-04: the
+ * save on the release, so a black key found late keeps a state, not the song) */
+static int ui_save_ready(void)
 {
-    if (!ui.keep_down || ui.keep_used || ui.keep_shift || ui.list_keys || ui.now - ui.keep_at < UI_KEEP_HOLD)
-        return 0;
-    memset(a, 0, sizeof *a);
-    ui.keep_used = 1;                       /* (its release: nothing more) */
-    a->type = UI_SAVE, a->at = ui.keep_at;
-    return 1;
+    return ui.keep_down && !ui.keep_used && !ui.keep_shift && ui.now - ui.keep_at >= UI_KEEP_HOLD;
 }
 
 /* An event from controls.h into at most one action; returns 0 if nothing for the app. */

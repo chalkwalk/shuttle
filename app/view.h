@@ -916,6 +916,14 @@ static unsigned rec_mark(unsigned t)
     return !rec_has_loop(t) || rec_replace ? 'R' : 'D';
 }
 
+/* The title's unsaved mark: flashing while letting KEEP go would save (4 Hz), else song_dirty */
+static unsigned view_dirty(void)
+{
+    if (ui_save_ready())
+        return (ui.now / (UI_RATE / 8)) & 1;
+    return song_dirty != 0;
+}
+
 static int show(void)
 {
     int drawn;
@@ -960,7 +968,7 @@ static int show(void)
     v.scene_no = scenes[scene].used ? scene + 1 : 0;
     v.set_no = set_on >= 0 ? (unsigned)set_on + 1 : 0;
     v.set_dev = (unsigned)scene_mix_ridden();
-    v.dirty = song_dirty;
+    v.dirty = view_dirty();
     v.track = focus_track + 1, v.tscope = ui_tscope();
     v.estimate = est_line;
     {                                       /* a late block: red too, as the governor's cut */
