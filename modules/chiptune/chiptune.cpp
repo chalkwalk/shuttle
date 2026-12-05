@@ -58,7 +58,7 @@ class Engine : public plaits::Engine {
 #define POLY_POST(s) (s.already_enveloped = false, s.out_gain = 0.5f, s.aux_gain = 0.5f)
 #define POLY_RAM    512                     // the chord bank's ratios (17 x 4 floats) and counts
 #define POLY_TIMBRE_DEF 0                   // no arpeggio: a key plays its note
-#define POLY_DESC   "Chiptune, poly: a square arpeggiating a chord over a triangle bass, after Emilie Gillet."
+#define POLY_DESC   "Chiptune: a square arpeggiating a chord over a triangle bass, after Emilie Gillet."
 #define POLY_N_HARMONICS "chord"
 #define POLY_N_TIMBRE    "arp"
 #define POLY_N_MORPH     "pulse"

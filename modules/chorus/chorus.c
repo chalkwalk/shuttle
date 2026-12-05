@@ -150,7 +150,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, label, 0,
-    "Stereo chorus, ensemble or flanger: delayed copies moved by slow LFOs, free or synced to the beat.",
+    "Stereo chorus, ensemble or flanger: copies moved by slow LFOs, free or on the beat.",
     0, 0, 0,
     2, page_map, page_names,
 };

@@ -9,7 +9,7 @@ Made by `make catalogue` (`deskrack -C`) from the modules themselves; do not edi
 
 ### accent
 
-Velocity from the music: the beat, the melody's shape, runs, repeats, chords, a swell, a human drift.
+Velocity from the music: the beat, the melody's shape, runs, repeats, chords, a human drift.
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
@@ -132,7 +132,7 @@ Euclidean drum lanes: up to five, each a note with its own steps, beats and offs
 
 ### melody
 
-Writes a melody in a key along a phrase shape, chord tones on the strong beats; plays the chords too, or alone.
+Writes a melody in a key along a phrase, chord tones on strong beats; the chords too, or alone.
 
 - SOURCE only (it makes its own notes)
 - MIT, ELZ_1 platform
@@ -161,7 +161,7 @@ Writes a melody in a key along a phrase shape, chord tones on the strong beats; 
 
 ### metric
 
-Accents and thins notes by their place in the bar: strong beats louder, weak ones dropped.
+Notes by their place in the bar: strong beats louder, weak ones dropped.
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
@@ -180,7 +180,7 @@ Accents and thins notes by their place in the bar: strong beats louder, weak one
 
 ### scale
 
-Scale quantiser: moves notes into a key (or drops the others), then shifts by degrees.
+Moves notes into a key (or drops the others), then shifts them by degrees.
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
@@ -196,7 +196,7 @@ Scale quantiser: moves notes into a key (or drops the others), then shifts by de
 
 ### seq
 
-Up to 64 steps: REC records in time as it plays (length rec: the take sets it), the step page writes them.
+Up to 64 steps: REC records as it plays (length rec: the take's), the step page writes them.
 
 - SOURCE only (it makes its own notes)
 - MIT, ELZ_1 platform
@@ -428,7 +428,7 @@ Looping random notes from the held keys; change sets how often the loop mutates.
 
 ### vary
 
-Variation: notes dropped, ratcheted, an octave off or softer by chance, free or the same each loop.
+Notes dropped, ratcheted, an octave off or softer by chance, free or the same each loop.
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
@@ -448,7 +448,7 @@ Variation: notes dropped, ratcheted, an octave off or softer by chance, free or 
 
 ### acid
 
-Mono bass: saw or square into a resonant 4-pole filter; accent on loud notes, slide on overlapping ones.
+Mono bass: saw or square into a resonant 4-pole filter; loud notes accent, overlaps slide.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 play, 5-8 tone, 9-12 out
@@ -468,7 +468,7 @@ Mono bass: saw or square into a resonant 4-pole filter; accent on loud notes, sl
 
 ### blow
 
-Blown pipes: sax, trumpet, penny whistle, recorder, pan pipes; a player that shapes each note.
+Blown pipes: sax, trumpet, whistle, recorder, pan pipes; a player shapes each note.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 play, 5-8 feel
@@ -486,7 +486,7 @@ Blown pipes: sax, trumpet, penny whistle, recorder, pan pipes; a player that sha
 
 ### chiptune
 
-Chiptune, poly: a square arpeggiating a chord over a triangle bass, after Emilie Gillet.
+Chiptune: a square arpeggiating a chord over a triangle bass, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
 - pages: 1-4 sound, 5-8 amp, 9-12 env, 13-16 out
@@ -512,7 +512,7 @@ Chiptune, poly: a square arpeggiating a chord over a triangle bass, after Emilie
 
 ### drone
 
-Sounds with no notes: slow partials on the set's key. A key moves the root; a mute swells away.
+No notes: slow partials on the set's key. A key moves the root; a mute swells away.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 play, 5-8 shape, 9-12 key, 13-16 time
@@ -558,7 +558,7 @@ Drum kit: each note a drum by its place in the octave, as the General MIDI kit.
 
 ### fire
 
-A fire with no notes: a low roar, crackles in runs, now and then a deep pop. Low and high cut. A key stokes it.
+A fire, no notes: a low roar, crackles in runs, a deep pop now and then. A key stokes it.
 
 - MIT, ELZ_1 platform
 
@@ -574,7 +574,7 @@ A fire with no notes: a low roar, crackles in runs, now and then a deep pop. Low
 
 ### fm
 
-Matrix FM, 6 voices, up to four operators: any into any, an envelope each; only those in use cost. Bells, keys, basses, brass.
+Matrix FM, 6 voices: four operators, any into any, an envelope each. Bells, keys, bass.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 overall, 5-8 matrix, 9-12 ops, 13-16 env, 17-20 play
@@ -642,7 +642,7 @@ Matrix FM, 6 voices, up to four operators: any into any, an envelope each; only 
 
 ### fm2
 
-Two-operator matrix FM, 6 voices: each into the other and itself. Shelved: fm with two operators costs the same.
+Two-operator FM, 6 voices: each into the other and itself. Shelved: fm with two costs the same.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 overall, 5-8 matrix, 9-12 ops, 13-16 env, 17-20 play
@@ -784,7 +784,7 @@ Modal resonator: struck or bowed bars, plates, strings and bells; bow: the keys 
 
 ### organism
 
-Eight sines in pairs on the set's key, each pair modulating the next round a ring; a hyper LFO. A key moves the root.
+Eight sines in pairs on the set's key, each modulating the next in a ring. A key moves the root.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 play, 5-8 shape, 9-12 key
@@ -878,7 +878,7 @@ Virtual analogue, 8 voices: saw or pulse into a resonant filter with its own env
 
 ### rain
 
-Rain with no notes: a bed of far drops, near ones pattering, a few on water. Low and high cut. A key brings a shower.
+Rain, no notes: far drops, near ones pattering, a few on water. A key brings a shower.
 
 - MIT, ELZ_1 platform
 
@@ -948,7 +948,7 @@ Speech, poly: formants, SAM and LPC words, after Emilie Gillet.
 
 ### surf
 
-Waves on a shore with no notes: swell, crash, foam, the sea between. Low and high cut. A key brings a wave.
+Waves on a shore, no notes: swell, crash, foam, the sea between. A key brings a wave.
 
 - MIT, ELZ_1 platform
 
@@ -1114,7 +1114,7 @@ A drum kit of wavetable sweeps, noise and clicks, a drum a key as drums'. A prot
 
 ### wavetable
 
-Wavetable, 8 voices: 7 drawn banks and 5 from the GM font, scanned by an envelope and an LFO, into a filter.
+Wavetable, 8 voices: 7 drawn banks, 5 from the GM font, scanned by envelope and LFO.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 sound, 5-8 scan, 9-12 env, 13-16 osc, 17-20 play
@@ -1141,7 +1141,7 @@ Wavetable, 8 voices: 7 drawn banks and 5 from the GM font, scanned by an envelop
 
 ### weather
 
-Weather with no notes: wind, rain, surf and fire, each its own level (0 is off and costs nothing). A key stirs them.
+No notes: wind, rain, surf and fire, a level each (0 is off and free). A key stirs them.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 mix, 5-8 wind, 9-12 water & fire, 13-16 out
@@ -1173,7 +1173,7 @@ Weather with no notes: wind, rain, surf and fire, each its own level (0 is off a
 
 ### wind
 
-Wind with no notes: gusts, a rumble, whistles in the strong ones. A key tunes the whistle and pushes a gust.
+Wind, no notes: gusts, a rumble, whistles. A key tunes the whistle and pushes a gust.
 
 - MIT, ELZ_1 platform
 
@@ -1191,7 +1191,7 @@ Wind with no notes: gusts, a rumble, whistles in the strong ones. A key tunes th
 
 ### chorus
 
-Stereo chorus, ensemble or flanger: delayed copies moved by slow LFOs, free or synced to the beat.
+Stereo chorus, ensemble or flanger: copies moved by slow LFOs, free or on the beat.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 play, 5-8 mode
@@ -1207,7 +1207,7 @@ Stereo chorus, ensemble or flanger: delayed copies moved by slow LFOs, free or s
 
 ### delay
 
-Stereo delay up to 1.5 s, ping-pong or not, darker each repeat; hold keeps the repeats, warp bends them.
+Stereo delay to 1.5 s, ping-pong or not, darker each time; hold keeps it, warp bends it.
 
 - MIT, ELZ_1 platform
 
@@ -1241,7 +1241,7 @@ Drive into a soft clipper, a resonant filter, then a bit and sample-rate crusher
 
 ### filter
 
-A filter to sweep: low, band or high pass, resonance to a ring, a little drive, and the level moving the cutoff.
+A filter to sweep: low, band or high pass, resonance to a ring, drive; the level moves it.
 
 - MIT, ELZ_1 platform
 - pages: 1-4 filter, 5-8 follow
@@ -1257,7 +1257,7 @@ A filter to sweep: low, band or high pass, resonance to a ring, a little drive, 
 
 ### grains
 
-Granular: pieces of the last 3 s, layered, moved, pitched, free or on the beat; freeze holds them.
+Granular: pieces of the last 3 s, layered, pitched, free or on the beat; freeze holds them.
 
 - MIT, ELZ_1 platform
 
@@ -1297,7 +1297,7 @@ Six strings tuned to the set's chord: whatever you send rings in key.
 
 ### reverb
 
-Stereo plate reverb: a dense, smooth, slowly moving tail; shimmer climbs in octaves, freeze holds it.
+Plate reverb: a dense, slowly moving tail; shimmer climbs in octaves, freeze holds it.
 
 - MIT, after Emilie Gillet
 - pages: 1-4 play, 5-8 shape

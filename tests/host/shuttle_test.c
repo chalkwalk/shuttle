@@ -6062,7 +6062,7 @@ int main(int argc, char **argv)
                     unsigned over = 0;
                     for (k = 0; k < nfiles; k++)
                         if (files[k].desc && sc_wrap_n(pi = pick_info((int)k), W - 12, 99) > SC_PICK_LINES)
-                            printf("  picker: %s's words and room run to %u lines\n", files[k].title, sc_wrap_n(pi, W - 12, 99)), over++;
+                            printf("  picker: %s's words and room run to %u lines: %s\n", files[k].title, sc_wrap_n(pi, W - 12, 99), pi), over++;
                     CHECK(!over, "picker: %u modules' words and room run past %u lines", over, SC_PICK_LINES);
                 }
                 hr_pool_left = left;

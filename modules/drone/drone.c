@@ -450,7 +450,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     0, MOD_F_DRONE | MOD_F_ONE_VOICE, 0, label, 0,
-    "Sounds with no notes: slow partials on the set's key. A key moves the root; a mute swells away.",
+    "No notes: slow partials on the set's key. A key moves the root; a mute swells away.",
     expr, 0, 0,
     4, page_map, page_names,
 };

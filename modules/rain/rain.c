@@ -332,6 +332,6 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     0, MOD_F_DRONE, 0, 0, 0,
-    "Rain with no notes: a bed of far drops, near ones pattering, a few on water. Low and high cut. A key brings a shower.",
+    "Rain, no notes: far drops, near ones pattering, a few on water. A key brings a shower.",
     expr,
 };

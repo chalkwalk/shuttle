@@ -287,7 +287,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, MOD_F_MFX, clock, label, 0,
-    "Velocity from the music: the beat, the melody's shape, runs, repeats, chords, a swell, a human drift.",
+    "Velocity from the music: the beat, the melody's shape, runs, repeats, chords, a human drift.",
     0, 0, 0,
     3, page_map, page_names,
 };

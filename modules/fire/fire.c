@@ -284,6 +284,6 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     0, MOD_F_DRONE, 0, 0, 0,
-    "A fire with no notes: a low roar, crackles in runs, now and then a deep pop. Low and high cut. A key stokes it.",
+    "A fire, no notes: a low roar, crackles in runs, a deep pop now and then. A key stokes it.",
     expr,
 };

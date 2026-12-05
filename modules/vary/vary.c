@@ -173,5 +173,5 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, MOD_F_MFX, clock, label, 0,
-    "Variation: notes dropped, ratcheted, an octave off or softer by chance, free or the same each loop.",
+    "Notes dropped, ratcheted, an octave off or softer by chance, free or the same each loop.",
 };

@@ -275,5 +275,5 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, MOD_F_MFX | MOD_F_MFX_ONLY, clock, label, 0,
-    "Accents and thins notes by their place in the bar: strong beats louder, weak ones dropped.",
+    "Notes by their place in the bar: strong beats louder, weak ones dropped.",
 };

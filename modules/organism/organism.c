@@ -287,7 +287,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     0, MOD_F_DRONE, 0, label, 0,
-    "Eight sines in pairs on the set's key, each pair modulating the next round a ring; a hyper LFO. A key moves the root.",
+    "Eight sines in pairs on the set's key, each modulating the next in a ring. A key moves the root.",
     expr, 0, 0,
     3, page_map, page_names,
 };

@@ -229,7 +229,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     cc, 0, 0, 0, 0,
-    "Mono bass: saw or square into a resonant 4-pole filter; accent on loud notes, slide on overlapping ones.",
+    "Mono bass: saw or square into a resonant 4-pole filter; loud notes accent, overlaps slide.",
     expr, 0, 0,
     3, page_map, page_names,
 };

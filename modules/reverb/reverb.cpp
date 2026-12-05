@@ -183,7 +183,7 @@ extern "C" const mod_desc module_desc = {
     sizeof(State), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, label, 0,
-    "Stereo plate reverb: a dense, smooth, slowly moving tail; shimmer climbs in octaves, freeze holds it.",
+    "Plate reverb: a dense, slowly moving tail; shimmer climbs in octaves, freeze holds it.",
     0, 0, 0,
     2, page_map, page_names,
 };

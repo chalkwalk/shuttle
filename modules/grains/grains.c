@@ -264,5 +264,5 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, label, 0,
-    "Granular: pieces of the last 3 s, layered, moved, pitched, free or on the beat; freeze holds them.",
+    "Granular: pieces of the last 3 s, layered, pitched, free or on the beat; freeze holds them.",
 };

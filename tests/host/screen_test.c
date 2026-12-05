@@ -749,17 +749,18 @@ int main(int argc, char **argv)
 
     {                                       /* the picker as a list (6.3, the owner's Q3), its description
                                              * directly under the lit module (the owner, 2026-12-03): two
-                                             * rows, the lit one (y 84), up to five lines of description
-                                             * (y 99-173), two rows (y 174, 189); round its ends */
+                                             * rows, the lit one (y 84), up to four lines of description
+                                             * (y 99-158, rows 2-5: the owner, 2026-12-04), three rows (y 159,
+                                             * 174, 189); round its ends */
         struct shuttle_view pv = v;
         unsigned k, y;
-        const int yl = SC_LIST_Y + 30, yd = SC_LIST_Y + 45, yb = SC_LIST_Y + 120;
+        const int yl = SC_LIST_Y + 30, yd = SC_LIST_Y + 45, yb = SC_LIST_Y + 105;
         pv.pending = "row 0", pv.view = VIEW_KEYS, pv.licence = 0;
-        pv.info = "a long description of what this module does, so long that it runs to more than five lines "
+        pv.info = "a long description of what this module does, so long that it runs to more than four lines "
                   "when it is wrapped at the body's width, and then some more words after that, and more, and "
-                  "more again until it is surely cut at five lines of text";
+                  "more again until it is surely cut at four lines of text";
         memset(&pv.lst, 0, sizeof pv.lst);
-        pv.lst.n = 30, pv.lst.lit = 0, pv.lst.rows = 5, pv.lst.gap = 5, pv.lst.mid = 1, pv.lst.above = 2, pv.lst.row = lt_row;
+        pv.lst.n = 30, pv.lst.lit = 0, pv.lst.rows = 6, pv.lst.gap = 4, pv.lst.mid = 1, pv.lst.above = 2, pv.lst.row = lt_row;
         screen_reset(), sc_list_reset();
         for (k = 0; screen_draw(&pv) && k < 400; k++)
             ;
@@ -767,12 +768,12 @@ int main(int argc, char **argv)
         CHECK(lt_count(6, 230, yl, yl + 15, S_CELL) > 1500, "picker: the lit row on the chip, third");
         CHECK(lt_count(6, 230, yl, yl + 1, S_LINE) > 150, "picker: the divider over row 0 (the list starts again)");
         CHECK(lt_count(0, W, SC_LIST_Y, yl, S_CELL) + lt_count(0, W, yd, SC_FOOT_HINT, S_CELL) == 0, "picker: one chip");
-        for (y = 0; y < 5; y++)
+        for (y = 0; y < SC_PICK_LINES; y++)
             CHECK(lt_count(6, 230, yd + 15 * (int)y, yd + 15 * (int)y + 15, S_TEXT) > 10, "picker: description line %u", y + 1);
-        CHECK(lt_count(16, 230, yb, yb + 15, S_DIM) > 10 && lt_count(16, 230, yb + 15, yb + 30, S_DIM) > 10,
-              "picker: two rows under the description");
-        CHECK(lt_count(0, W, yb + 30, SC_MSG_Y, S_DIM) + lt_count(0, W, yb + 30, SC_MSG_Y, S_TEXT) == 0,
-              "picker: ink under its last row (the description runs past five lines?)");
+        CHECK(lt_count(16, 230, yb, yb + 15, S_DIM) > 10 && lt_count(16, 230, yb + 15, yb + 30, S_DIM) > 10
+              && lt_count(16, 230, yb + 30, yb + 45, S_DIM) > 10, "picker: three rows under the description");
+        CHECK(lt_count(0, W, yb + 45, SC_MSG_Y, S_DIM) + lt_count(0, W, yb + 45, SC_MSG_Y, S_TEXT) == 0,
+              "picker: ink under its last row (the description runs past four lines?)");
         k = lt_ink_right(yb, yb + 15);
         CHECK(k >= 222 && k <= 229, "picker: the licence right-justified (x %u)", k);
         flush_all(), ppm(dir, "picker");
@@ -847,15 +848,16 @@ int main(int argc, char **argv)
         flush_all(), ppm(dir, "picker-centred-chip");
         {                                   /* soft's rows above and the room, by lines */
             static const struct { int soft; unsigned d; uint8_t rows, above; } sh[] = {
-                { 2, 2, 8, 2 }, { 1, 1, 9, 1 }, { 3, 5, 5, 3 }, { 0, 4, 6, 2 }, { 4, 4, 6, 2 },   /* (0, 4: as opened) */
+                { 2, 2, 8, 2 }, { 1, 1, 9, 1 }, { 3, 5, 6, 3 }, { 0, 4, 6, 2 }, { 4, 4, 6, 2 },   /* (0, 4: as opened; 5: cut at four) */
             };
             for (k = 0; k < sizeof sh / sizeof sh[0]; k++) {
                 struct sc_list l;
                 memset(&l, 0, sizeof l);
                 sc_pick_shape(&l, sh[k].d == 4 ? txt[0] : sh[k].d == 2 ? txt[1] : sh[k].d == 1 ? "one line" :
                               "five lines and more: this one says a great deal about itself, far more than will "
-                              "fit, so that it is cut at five lines on the screen, and more and more besides", sh[k].soft);
-                CHECK(l.mid && l.rows == sh[k].rows && l.above == sh[k].above && l.gap == sh[k].d && l.chip_n == sh[k].d,
+                              "fit, so that it is cut at four lines on the screen, and more and more besides", sh[k].soft);
+                d = sh[k].d > SC_PICK_LINES ? SC_PICK_LINES : sh[k].d;
+                CHECK(l.mid && l.rows == sh[k].rows && l.above == sh[k].above && l.gap == d && l.chip_n == d,
                       "picker soft %d, %u lines: %u rows, %u above, room %u, chip %u", sh[k].soft, sh[k].d, l.rows, l.above,
                       l.gap, l.chip_n);
             }

@@ -204,6 +204,6 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     0, MOD_F_DRONE, 0, 0, 0,
-    "Waves on a shore with no notes: swell, crash, foam, the sea between. Low and high cut. A key brings a wave.",
+    "Waves on a shore, no notes: swell, crash, foam, the sea between. A key brings a wave.",
     expr,
 };

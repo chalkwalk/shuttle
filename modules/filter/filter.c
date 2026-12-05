@@ -148,7 +148,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, label, 0,
-    "A filter to sweep: low, band or high pass, resonance to a ring, a little drive, and the level moving the cutoff.",
+    "A filter to sweep: low, band or high pass, resonance to a ring, drive; the level moves it.",
     0, 0, 0,
     2, page_map, page_names,
 };

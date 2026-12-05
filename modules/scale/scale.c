@@ -211,5 +211,5 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, 0,
     0, MOD_F_MFX | MOD_F_MFX_ONLY, 0, label, 0,
-    "Scale quantiser: moves notes into a key (or drops the others), then shifts by degrees.",
+    "Moves notes into a key (or drops the others), then shifts them by degrees.",
 };

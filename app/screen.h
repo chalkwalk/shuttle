@@ -1051,8 +1051,9 @@ static unsigned sc_wrap_n(const char *t, int w, unsigned most)    /* the lines t
 static void sc_value_text(char *s, size_t n, const struct shuttle_view *v, unsigned i, int narrow);
 static void sc_list_redraw(void);
 static char sc_hint_sig[64];                /* the hint line's (sc_hint) */
-#define SC_PICK_LINES   5                   /* the picker: what the lit module does, right under it (the
-                                             * owner, 2026-12-03), at most five lines */
+#define SC_PICK_LINES   4                   /* the picker: what the lit module does, right under it (the
+                                             * owner, 2026-12-03), and the room it takes: four lines, rows
+                                             * 2-5 (the owner, 2026-12-04) */
 /* The picker's shape (the owner, 2026-12-03, after a round and the unit): ten rows, the lit
  * module, its description's d lines under it with the lit row's chip over them (the box), its
  * neighbours round them, `soft` (1-3; else 2) above: browse_step's pick_soft, which eases the lit

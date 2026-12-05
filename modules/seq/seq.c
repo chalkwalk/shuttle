@@ -992,7 +992,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, MOD_F_REC_NOTES, clock, label, record,
-    "Up to 64 steps: REC records in time as it plays (length rec: the take sets it), the step page writes them.",
+    "Up to 64 steps: REC records as it plays (length rec: the take's), the step page writes them.",
     0, pos,
     0, 0, 0, 0,                             /* voices; pages */
     0, 0, 0,                                /* grid */

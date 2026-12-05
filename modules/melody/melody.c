@@ -597,7 +597,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, 0, clock, label, 0,
-    "Writes a melody in a key along a phrase shape, chord tones on the strong beats; plays the chords too, or alone.",
+    "Writes a melody in a key along a phrase, chord tones on strong beats; the chords too, or alone.",
     0, 0, 0,
     5, page_map, page_names,
 };

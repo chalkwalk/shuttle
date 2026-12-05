@@ -225,7 +225,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     0, MOD_F_DRONE, 0, label, 0,
-    "Weather with no notes: wind, rain, surf and fire, each its own level (0 is off and costs nothing). A key stirs them.",
+    "No notes: wind, rain, surf and fire, a level each (0 is off and free). A key stirs them.",
     expr, 0, 0,
     4, page_map, page_names,
     0, 0, 0,

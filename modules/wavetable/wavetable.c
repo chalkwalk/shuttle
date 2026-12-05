@@ -779,7 +779,7 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     cc, 0, 0, label, 0,
-    "Wavetable, 8 voices: 7 drawn banks and 5 from the GM font, scanned by an envelope and an LFO, into a filter.",
+    "Wavetable, 8 voices: 7 drawn banks, 5 from the GM font, scanned by envelope and LFO.",
     expr,
     0, voices,
     5, page_map, page_names,

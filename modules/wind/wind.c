@@ -383,6 +383,6 @@ const struct mod_desc module_desc = {
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
     0, MOD_F_DRONE, 0, 0, 0,
-    "Wind with no notes: gusts, a rumble, whistles in the strong ones. A key tunes the whistle and pushes a gust.",
+    "Wind, no notes: gusts, a rumble, whistles. A key tunes the whistle and pushes a gust.",
     expr,
 };

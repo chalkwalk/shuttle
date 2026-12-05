@@ -540,6 +540,6 @@ const struct mod_desc module_desc = {
     .licence = "MIT", .state_size = sizeof(struct state), .nparams = NP, .params = params,
     .create = create, .set_param = set_param, .note_on = note_on, .note_off = note_off, .render = render,
     .cc = cc, .label = label, .expr = expr,
-    .info = "Blown pipes: sax, trumpet, penny whistle, recorder, pan pipes; a player that shapes each note.",
+    .info = "Blown pipes: sax, trumpet, whistle, recorder, pan pipes; a player shapes each note.",
     .voices = voices, .npages = 2, .page_map = page_map, .page_names = page_names, .status = 1 + P_MODEL,
 };
