@@ -1351,6 +1351,106 @@ static void state_modules(void)
     track_use(focus_track);
 }
 
+/* A state's own module's values in a song (ROADMAP, modules in states: what was left): saved with
+ * that module's names ("o j s a|b|..."), so they load by name in a module changed since; never
+ * trimmed or matched by the live module's defaults and names. Live fm, state 2 pluck. */
+static void name_swap(char *at)             /* "x j s a|b|rest" (or "n s a|b|"): to "b|a|rest" */
+{
+    char *a = strchr(at, ' '), *b, *c, tmp[32];
+    unsigned la, lb;
+    a = strchr(a + 1, ' ') + 1;
+    if (at[0] != 'n')
+        a = strchr(a, ' ') + 1;
+    b = strchr(a, '|') + 1, c = strchr(b, '|');
+    la = (unsigned)(b - 1 - a), lb = (unsigned)(c - b);
+    memcpy(tmp, a, la);
+    memmove(a, b, lb), a[lb] = '|', memcpy(a + lb + 1, tmp, la);
+}
+static void state_names_test(void)
+{
+    int fp = file_of("pluck"), ff = file_of("fm"), was_f;
+    static char t1[CFG_MAX], t2[CFG_MAX], line[48];
+    static float want[MAX_VALUES];
+    const struct mod_desc *dp, *df;
+    unsigned n1, k, np, i, cut = MAX_VALUES, bad = 0;
+    char *at;
+    __typeof__(scenes[0]) keep[2];
+    focus_track = 0, track_use(0);
+    keep[0] = scenes[0], keep[1] = scenes[1];
+    was_f = slots[S_ENGINE].file;
+    if (ui.running)
+        play_stop(), hr_run(50);
+    slots[S_ENGINE].file = fp, slots[S_ENGINE].nvalues = 0;
+    reload_all(), hr_run(5);
+    track_use(0);
+    dp = slots[S_ENGINE].desc, np = dp->nparams;
+    slot_change(S_ENGINE, ff), hr_run(2);
+    df = slots[S_ENGINE].desc;
+    CHECK(np <= df->nparams, "state names: pluck has more parameters than fm (%u, %u)", np, df->nparams);
+    /* pluck's values: its own defaults, but from `cut` on fm's defaults there (in pluck's range, one
+     * at least not pluck's own): a song trimming by fm's defaults dropped those */
+    for (i = np; i-- > 0;) {
+        float d = df->params[i].def;
+        if (!(d >= dp->params[i].min && d <= dp->params[i].max))
+            break;
+        if (d != dp->params[i].def)
+            cut = i;
+    }
+    CHECK(cut < np, "state names: no value of pluck's can be fm's default and not its own");
+    for (i = 0; i < np; i++)
+        want[i] = i >= cut ? df->params[i].def : dp->params[i].def;
+    scene = 0, scene_store(0);              /* state 1: fm (live) */
+    slot_change(S_ENGINE, fp), hr_run(2);
+    for (i = 0; i < np; i++)
+        slot_set(S_ENGINE, i, slots[S_ENGINE].value[i] = want[i]);
+    scene = 1, scene_store(1);              /* state 2: pluck, its own */
+    scene = 0, scene_recall(0), hr_run(2);
+    CHECK(slots[S_ENGINE].file == ff, "state names: state 1 isn't fm");
+    n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+    cfg_from = t1, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+    track_use(0);
+    scene = 1, scene_recall(1), hr_run(2);
+    for (i = 0; i < np; i++)
+        bad += slots[S_ENGINE].value[i] != want[i];
+    CHECK(slots[S_ENGINE].file == fp && !bad, "state names: state 2's pluck read back with %u values changed (fm's defaults from %u)",
+          bad, cut);
+    /* its names saved; read back from swapped names, the values follow them */
+    want[0] = 20, want[1] = 70;
+    slot_set(S_ENGINE, 0, slots[S_ENGINE].value[0] = 20), slot_set(S_ENGINE, 1, slots[S_ENGINE].value[1] = 70);
+    scene_store(1);
+    scene = 0, scene_recall(0), hr_run(2);
+    n1 = cfg_text(t1, sizeof t1, 1, 0, ~0u, 0, 1);
+    snprintf(line, sizeof line, "\no 1 %u %s|%s|", S_ENGINE, dp->params[0].name, dp->params[1].name);
+    at = strstr(t1, line);
+    CHECK(at != 0, "state names: no o line for state 2's pluck");
+    memcpy(t2, t1, n1 + 1);
+    name_swap(t2 + (at - t1) + 1);
+    cfg_from = t2, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+    track_use(0);
+    scene = 1, scene_recall(1), hr_run(2);
+    CHECK(slots[S_ENGINE].value[0] == 70 && slots[S_ENGINE].value[1] == 20,
+          "state names: by its names, state 2's pluck %g %g (70 20)", slots[S_ENGINE].value[0], slots[S_ENGINE].value[1]);
+    /* the live module's names changed (fm's first two swapped): state 2's pluck untouched */
+    snprintf(line, sizeof line, "\nn %u ", S_ENGINE);
+    at = strstr(t1, line);
+    CHECK(at != 0, "state names: no n line for fm");
+    memcpy(t2, t1, n1 + 1);
+    name_swap(t2 + (at - t1) + 1);
+    cfg_from = t2, cfg_from_n = n1, cfg_load(0), reload_all(), hr_run(5);
+    track_use(0);
+    CHECK(scenes[1].nv[S_ENGINE] >= 2 && scenes[1].v[S_ENGINE][0] == 20 && scenes[1].v[S_ENGINE][1] == 70,
+          "state names: fm's names moved state 2's pluck values (%u: %g %g)", scenes[1].nv[S_ENGINE],
+          scenes[1].v[S_ENGINE][0], scenes[1].v[S_ENGINE][1]);
+    scene = 1, scene_recall(1), hr_run(2);
+    for (i = 0, k = 0; i < np; i++)
+        k += slots[S_ENGINE].value[i] != want[i];
+    CHECK(slots[S_ENGINE].file == fp && !k, "state names: state 2's pluck after fm's names moved: %u values changed", k);
+    scenes[0] = keep[0], scenes[1] = keep[1], scene = 0;
+    slots[S_ENGINE].file = was_f, slots[S_ENGINE].nvalues = 0;
+    reload_all(), hr_run(5);
+    track_use(focus_track);
+}
+
 static void hand_morph(void)
 {
     struct slot *sl;
@@ -10177,7 +10277,9 @@ int main(int argc, char **argv)
         memcpy(text2, orig, n + 1);
         at = text2 + (at - orig) + 1;       /* "n 1 pick|bridge|zz|...": swapped, the third renamed */
         bar1 = strchr(at, '|'), bar2 = strchr(bar1 + 1, '|'), bar3 = strchr(bar2 + 1, '|'), eol = strchr(at, '\n');
-        CHECK(bar3 && bar3 < eol, "by name: n line too short");
+        CHECK(bar2 && bar2 < eol, "by name: n line too short");
+        if (!bar3 || bar3 > eol)            /* (three names: the third the line's last) */
+            bar3 = eol;
         k = (unsigned)snprintf(line, sizeof line, "n %u pick|bridge|zz", S_ENGINE);
         memmove(at + k, bar3, strlen(bar3) + 1);
         memcpy(at, line, k);
@@ -10509,6 +10611,7 @@ int main(int argc, char **argv)
     wiring_in_setup();
     hand_morph();
     state_modules();
+    state_names_test();
     send_kept_test();
     send_tail_test();
     bounce_test();

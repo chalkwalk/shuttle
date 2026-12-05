@@ -47,8 +47,9 @@ One program, `app/main.c`, with the headers beside it (`screen.h`, `voices.h`, `
   `slot_change`, swap_slot's note handling). The memory of a module switched away from is kept in
   the track's park (`park_`, NPARK a slot) and made again in place on the way back, so switching
   never takes from the pool, which only a song load empties; `park_make_next` makes the rooms of
-  every state's other modules at the load and behind for a cued song. Songs: `m j slot name` and
-  `y j slot hex` only where a state's module isn't the live one.
+  every state's other modules at the load and behind for a cued song. Songs: `m j slot name`,
+  `y j slot hex` and `o j slot names` (its values' names) only where a state's module isn't the
+  live one.
 - **The audio block** (`rack_block`): clock events (internal / USB / SYNC) once; the launch
   grid fires waiting changes on its ticks; the LFOs and controllers for the focused track;
   then each non-empty track: its MIDI slots, engine, FX A, its level/pan/mute fade, the dry

@@ -119,12 +119,45 @@ static int cfg_only = -1;                   /* cfg_text: only track t's lines (s
 /* how many of a slot's values to write: those at the end at their defaults are left out (a
  * file with fewer has the defaults for the rest), so seq's unused steps and empty chords cost
  * nothing to write or read. One at least: a scene line with none is none. */
-static unsigned cfg_count(const struct slot *sl, const float *v, unsigned n)
+static unsigned cfg_count(const struct mod_desc *d, const float *v, unsigned n)
 {
-    if (!sl->mem || n > sl->desc->nparams)
+    if (!d || n > d->nparams)               /* (d: the values' own module; none known: all) */
         return n;
-    while (n > 1 && v[n - 1] == sl->desc->params[n - 1].def)
+    while (n > 1 && v[n - 1] == d->params[n - 1].def)
         n--;
+    return n;
+}
+static const struct mod_desc *slot_desc(unsigned s) { return slots[s].mem ? slots[s].desc : 0; }
+/* The module state c's values for slot s are: its own when it keeps one other than the live one
+ * (0 when the disk hasn't it), else the live one's. */
+static const struct mod_desc *state_desc(const struct scene_set *c, unsigned s)
+{
+    const char *err;
+    if (!state_differs(c, s))
+        return slot_desc(s);
+    return c->file[s] >= 0 ? file_desc(c->file[s], &err) : 0;
+}
+/* "a|b|...": d's first k names, at n in buf (as cfg_text writes: past the end it only counts) */
+static unsigned cfg_names(char *buf, unsigned size, unsigned n, const struct mod_desc *d, unsigned k)
+{
+    unsigned i;
+    for (i = 0; i < k && i < d->nparams; i++) {
+        const char *pn = d->params[i].name;
+        unsigned l = 0;
+        while (l < sizeof d->params[i].name && pn[l])
+            l++;
+        if (i && n + 1 < size)              /* (memcpy, not snprintf: ~50 us a call on the unit) */
+            buf[n] = '|';
+        n += i != 0;
+        if (n + l < size)
+            memcpy(buf + n, pn, l);
+        n += l;
+    }
+    if (n < size)
+        buf[n] = '\n';
+    n++;
+    if (n < size)
+        buf[n] = 0;
     return n;
 }
 static unsigned cfg_text(char *buf, unsigned size, int with_patch, unsigned from, unsigned count, unsigned *total, int full)
@@ -255,10 +288,17 @@ the_tracks:
             for (s = 0; s < NSLOTS; s++) {
                 if (!scenes[j].nv[s] || !CFG_LINE)
                     continue;
-                n += snprintf(CB, CR, "c %u %u", j, s);
-                for (i = 0, k = cfg_count(&slots[s], scenes[j].v[s], scenes[j].nv[s]); i < k; i++)
-                    n += cfg_val(CB, CR, scenes[j].v[s][i]);
-                n += snprintf(CB, CR, "\n");
+                {
+                    const struct mod_desc *d = state_desc(&scenes[j], s);
+                    n += snprintf(CB, CR, "c %u %u", j, s);
+                    for (i = 0, k = cfg_count(d, scenes[j].v[s], scenes[j].nv[s]); i < k; i++)
+                        n += cfg_val(CB, CR, scenes[j].v[s][i]);
+                    n += snprintf(CB, CR, "\n");
+                    if (d && d != slot_desc(s)) {   /* "o j s a|b|...": its own module's names, so its */
+                        n += snprintf(CB, CR, "o %u %u ", j, s);    /* values load by name in one changed */
+                        n = cfg_names(buf, size, n, d, k);          /* since (the n line's, for the live) */
+                    }
+                }
             }
         }
         for (j = 0; j <= NSCENES; j++) {    /* "W j l target hex": knob moves, a state's (j == NSCENES: */
@@ -281,7 +321,7 @@ the_tracks:
             const char *nm = slots[s].mem ? slots[s].desc->name : slots[s].file < 0 ? slots[s].missing : "";
             if (!nm[0])
                 continue;
-            k = cfg_count(&slots[s], slots[s].value, slots[s].nvalues);
+            k = cfg_count(slot_desc(s), slots[s].value, slots[s].nvalues);
             if (CFG_LINE) {
                 n += snprintf(CB, CR, "%u %s", s, nm);
                 for (i = 0; i < k; i++)
@@ -292,28 +332,12 @@ the_tracks:
                                              * states' (as many as the longest), so they load by
                                              * name in a module changed since (the review 4.2) */
                 for (j = 0; j < NSCENES; j++)
-                    if (scenes[j].used && scenes[j].nv[s]) {
-                        unsigned kj = cfg_count(&slots[s], scenes[j].v[s], scenes[j].nv[s]);
+                    if (scenes[j].used && scenes[j].nv[s] && !state_differs(&scenes[j], s)) {
+                        unsigned kj = cfg_count(slots[s].desc, scenes[j].v[s], scenes[j].nv[s]);
                         k = kj > k ? kj : k;
                     }
                 n += snprintf(CB, CR, "n %u ", s);
-                for (i = 0; i < k && i < slots[s].desc->nparams; i++) {
-                    const char *pn = slots[s].desc->params[i].name;
-                    unsigned l = 0;
-                    while (l < sizeof slots[s].desc->params[i].name && pn[l])
-                        l++;
-                    if (i && n + 1 < size)  /* (memcpy, not snprintf: ~50 us a call on the unit) */
-                        buf[n] = '|';
-                    n += i != 0;
-                    if (n + l < size)
-                        memcpy(buf + n, pn, l);
-                    n += l;
-                }
-                if (n < size)
-                    buf[n] = '\n';
-                n++;
-                if (n < size)
-                    buf[n] = 0;
+                n = cfg_names(buf, size, n, slots[s].desc, k);
             }
             {                               /* "z s hex": its own block (abi 16 save), or the one
                                              * a module the disk hasn't came with */

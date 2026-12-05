@@ -430,6 +430,29 @@ static int cfg_load_lines(unsigned max)
             pk->file1 = (int16_t)(f + 1), pk->nmem = 0, pk->nblk = k3;
             continue;
         }
+        if (p[0] == 'o' && p[1] == ' ') {   /* "o j s a|b|...": the names of state j's values for */
+            static uint32_t fn[MAX_VALUES]; /* slot s, its own module's (after its c line): put */
+            int map[MAX_VALUES], used, f;   /* where those names are in the module now */
+            unsigned u3[2], k3 = 0, nv;
+            const struct mod_desc *d;
+            const char *err;
+            if (cfg_uints(p, u3, 2, &used, 1) < 2 || u3[0] >= NSCENES || u3[1] >= NSLOTS
+                    || (f = scenes[u3[0]].file[u3[1]]) < 0 || !(d = file_desc(f, &err)))
+                continue;
+            for (p += used; p < e && k3 < MAX_VALUES; ) {
+                char *bar = strchr(p, '|');
+                fn[k3++] = pname_hash(p, (unsigned)((bar ? bar : e) - p) < 12 ? (unsigned)((bar ? bar : e) - p) : 12);
+                if (!bar)
+                    break;
+                p = bar + 1;
+            }
+            if (!names_map(d, fn, k3, map)) {
+                nv = scenes[u3[0]].nv[u3[1]];
+                names_place(d, fn, k3, map, scenes[u3[0]].v[u3[1]], &nv);
+                scenes[u3[0]].nv[u3[1]] = (uint8_t)nv;
+            }
+            continue;
+        }
         if (*p == 'H')                      /* a state's latch, before hold (2026-12-03): */
             continue;                       /* dropped (tools/latch_to_hold.py converts one) */
         if (*p == 'C' || *p == 'c') {       /* a scene's values */

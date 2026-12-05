@@ -145,7 +145,8 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
     reorder parameters between versions: a song made with the old one gives each value to the
     parameter of that name, drops those gone, and the new ones start at their defaults. A
     rename loses that value, so rename rarely. Names are unique within a module and have no
-    `|` (modcheck fails either). Songs from before the `n` lines load by place, as they did.
+    `|` (modcheck fails either). Songs from before the `n` lines load by place, as they did. A
+    state with a module of its own keeps its values' names the same way, in an `o` line.
   - A **hold**: a parameter flagged `MOD_P_HOLD` (or one named `freeze` or `hold`), `MOD_INT`, 0-1
     (`modules/reverb`'s freeze). Since the rethink it is a knob on the module's page like any other:
     put it on a page the player reaches (the gesture that flipped it, a stage held + TAP, was cut).

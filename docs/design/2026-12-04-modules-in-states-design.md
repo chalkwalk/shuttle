@@ -113,8 +113,10 @@ after the switch.
 `m j slot name` (`-`: none), then that state's `c j slot values` (for that module) and, if its
 parked module has a block of its own, `y j slot hex` (as a `z` line's; the block is the module's in
 that slot, kept in the park, not each state's: as today's one block a slot). (`N` and `Z` were
-taken: `N` is the song's name.) **(built)** The values of a state's own module go by place, not by
-name: the names were left out (ROADMAP). **(my call)** Writing only the differences
+taken: `N` is the song's name.) **(built)** After that `c` line, `o j slot a|b|...`: the names of
+the state's own module's values, so they load by name in a module changed since, as the live
+module's do by its `n` line (2026-12-05). Those values are trimmed by their own module's defaults,
+and the `n` line's names never move them. **(my call)** Writing only the differences
 keeps every song made so far byte-for-byte the same on save, with no format version.
 Loading: an `m` line sets that state's file. Every other slot of every state takes the live
 module's file at the end of the load.

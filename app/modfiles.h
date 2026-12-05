@@ -495,67 +495,72 @@ static float remap_value(const uint8_t *to, int lo, unsigned n, float v)
     unsigned k = x < 0 ? 0 : (unsigned)(x + 0.5f);
     return to[k < n ? k : n - 1];
 }
-static void slot_by_name(unsigned s)
+/* Values saved under names (fname, nf of them: a song's) in module d now: map[i] the place of saved
+ * value i, -1 gone. 1: every one where it was. */
+static int names_map(const struct mod_desc *d, const uint32_t *fname, unsigned nf, int *map)
 {
-    struct slot *sl = &slots[s];
-    const struct mod_desc *d = sl->desc;
-    unsigned n = d->nparams < MAX_VALUES ? d->nparams : MAX_VALUES, i, j, same = sl->nfname <= n;
-    int map[MAX_VALUES];
-    float tmp[MAX_VALUES];
-    for (i = 0; i < sl->nfname; i++) {
+    unsigned n = d->nparams < MAX_VALUES ? d->nparams : MAX_VALUES, i, j, same = nf <= n;
+    for (i = 0; i < nf; i++) {
         map[i] = -1;
-        if (i < n && pname_hash(d->params[i].name, sizeof d->params[i].name) == sl->fname[i]) {
+        if (i < n && pname_hash(d->params[i].name, sizeof d->params[i].name) == fname[i]) {
             map[i] = (int)i;                /* its own place (the usual case): searched from the */
             continue;                       /* top, seq's 200 names cost 10 ms a load (2026-11-26) */
         }
         for (j = 0; j < n; j++)
-            if (pname_hash(d->params[j].name, sizeof d->params[j].name) == sl->fname[i]) {
+            if (pname_hash(d->params[j].name, sizeof d->params[j].name) == fname[i]) {
                 map[i] = (int)j;
                 break;
             }
         same &= map[i] == (int)i;
     }
-    for (i = 0; i < sl->nfname && i < n; i++) {   /* a renamed parameter (reverb's input -> drive): */
-        unsigned k;                             /* a lost name keeps its place when the name there now */
-        if (map[i] >= 0)                        /* is new to the song */
+    for (i = 0; i < nf && i < n; i++) {     /* a renamed parameter (reverb's input -> drive): */
+        unsigned k;                         /* a lost name keeps its place when the name there now */
+        if (map[i] >= 0)                    /* is new to the song */
             continue;
-        for (k = 0; k < sl->nfname; k++)
+        for (k = 0; k < nf; k++)
             if (map[k] == (int)i)
                 break;
-        if (k == sl->nfname)
+        if (k == nf)
             map[i] = (int)i;
     }
-    if (same)
-        return;
-    for (i = 0; i < sl->nfname && i < n; i++) { /* a renamed list: the old values in the new */
-        unsigned r, j2;
+    return same;
+}
+/* Values v (nv of them, saved under fname) in module d's terms: a renamed list's old values in the
+ * new (remapped[]), then each in its place by map, d's defaults elsewhere; nv becomes d's count. */
+static void names_place(const struct mod_desc *d, const uint32_t *fname, unsigned nf, const int *map,
+                        float *v, unsigned *nv)
+{
+    unsigned n = d->nparams < MAX_VALUES ? d->nparams : MAX_VALUES, i, r, j;
+    float tmp[MAX_VALUES];
+    for (i = 0; i < nf && i < n && i < *nv; i++)
         for (r = 0; r < sizeof remapped / sizeof *remapped; r++)
             if (map[i] >= 0 && !strcmp(d->name, remapped[r].mod)
-                && pname_hash(remapped[r].from, sizeof d->params[0].name) == sl->fname[i]) {
-                if (i < sl->nvalues)
-                    sl->value[i] = remap_value(remapped[r].to, remapped[r].lo, remapped[r].n, sl->value[i]);
-                for (j2 = 0; j2 < NSCENES; j2++)
-                    if (i < scenes[j2].nv[s])
-                        scenes[j2].v[s][i] = remap_value(remapped[r].to, remapped[r].lo, remapped[r].n, scenes[j2].v[s][i]);
-            }
-    }
+                && pname_hash(remapped[r].from, sizeof d->params[0].name) == fname[i])
+                v[i] = remap_value(remapped[r].to, remapped[r].lo, remapped[r].n, v[i]);
     for (j = 0; j < n; j++)
         tmp[j] = d->params[j].def;
-    for (i = 0; i < sl->nvalues && i < sl->nfname; i++)
+    for (i = 0; i < *nv && i < nf; i++)
         if (map[i] >= 0)
-            tmp[map[i]] = sl->value[i];
-    memcpy(sl->value, tmp, sizeof(float) * n), sl->nvalues = n;
-    for (j = 0; j < NSCENES; j++) {         /* the states' values of this slot: the same */
-        float *v = scenes[j].v[s];
-        unsigned k;
-        if (!scenes[j].nv[s])
+            tmp[map[i]] = v[i];
+    memcpy(v, tmp, sizeof(float) * n), *nv = n;
+}
+static int state_differs(const struct scene_set *c, unsigned s);
+/* The live module's values, and the states' that play it, by the names the song saved ("n"); a
+ * state with a module of its own has its own names ("o", read with its values: songload.h). */
+static void slot_by_name(unsigned s)
+{
+    struct slot *sl = &slots[s];
+    int map[MAX_VALUES];
+    unsigned j, nv;
+    if (names_map(sl->desc, sl->fname, sl->nfname, map))
+        return;
+    names_place(sl->desc, sl->fname, sl->nfname, map, sl->value, &sl->nvalues);
+    for (j = 0; j < NSCENES; j++) {
+        if (!scenes[j].nv[s] || state_differs(&scenes[j], s))
             continue;
-        for (k = 0; k < n; k++)
-            tmp[k] = d->params[k].def;
-        for (i = 0; i < scenes[j].nv[s] && i < sl->nfname; i++)
-            if (map[i] >= 0)
-                tmp[map[i]] = v[i];
-        memcpy(v, tmp, sizeof(float) * n), scenes[j].nv[s] = (uint8_t)n;
+        nv = scenes[j].nv[s];
+        names_place(sl->desc, sl->fname, sl->nfname, map, scenes[j].v[s], &nv);
+        scenes[j].nv[s] = (uint8_t)nv;
     }
 }
 

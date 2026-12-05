@@ -20,10 +20,6 @@ the work stands today is [HANDOFF.md](HANDOFF.md).
 - **Templates** (GOALS P5; the screen v2 design left them for after it): any saved song started
   from with its chains and sounds, its phrases, loops, states and scenes emptied, and no new file
   format. (A proposal, not yet confirmed by the owner.)
-- **Modules in states, what is left** (built 2026-12-04, docs/design/2026-12-04-modules-in-states-design.md):
-  a parked module's values matched by name (today by
-  place: a module that gains or moves a parameter would misplace a state's values). (A big effect's switch was measured on
-  2026-12-04: delay's 576 KB zeroed at a launch makes no late block, tests/unit/state_fx.py.)
 - **The panel's velocity** (GOALS P12): a velocity you set for the panel's keys, in place of the
   fixed 100, as one of Shuttle's settings (the owner's pick); `accent`, which shapes velocity from
   the music, play-tested with it.
