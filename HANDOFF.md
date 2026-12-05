@@ -49,10 +49,13 @@ webkeys included again (16acd84). The unit suite (27 scenarios) and perf_check p
 - **Open: a cued state launch into wavetable is a late block, every time** (tests/unit/state_cued.py,
   not in SUITE; bounce_states fails when its double tap meets a bar). wavetable's load is judged not
   to fit, so it fades out (audio_drain); from the audio pass at the bar that fade counts as late.
-  Measurements and options in .autonomy/PLAN.md's Questions. The unit suite (29) and perf_check pass
-  on 67a4732 (bounce_states now taps early in a bar).
+  Measurements and options in .autonomy/PLAN.md's Questions (bounce_states now taps early in a bar).
 - **Tools from elz_1**: profile.py, latelog.py, levels.py (wavedrum ~5 dB over drums: a question).
-- **The unit**: main installed (67a4732's SHUTTLE.APP; fd12366's modules and GM.FNT).
+- **Page changes while playing** (61e0bf3, 4fb3240): a round of the screen's piece checks now stops
+  when the budget is spent (the checks alone took 0.44 ms on 0.23 of room: a late block); and the
+  governor no longer counts "no wait in 0.34 s" as starved while the screen drew more than its
+  floor (30 page changes at 66 % cut 20 notes; now none). The unit suite (29) and perf_check pass.
+- **The unit**: main installed (17583a1's SHUTTLE.APP; fd12366's modules and GM.FNT).
 - **Next**: the owner tries bounce (one per state) and the KEEP release on the unit. Ideas talked
   over, not decided: a track's twin (its bounce as a layer: ten voices from five tracks), audio loop
   capture, a MIDI face. Still open: the panel above ~75 % (PLAN's question), latch_to_hold's no-latch states (PLAN-2026-12-04-morning.md's Questions), separate
