@@ -131,7 +131,7 @@ screen is the result; photograph it):
   **Answered 2026-11-05** (period 8): the screen took the room the audio's peaks needed (it
   reserved a fading recent level, not the peak: 2ac73b2, c62e8b2), and the stage body drew
   outside the screen's budget (cc00b0d). The user's set at 57-67 % now plays with no late
-  block (`tools/scenarios/perf_check.py`); a load near 70 % no longer costs a voice (4a9b66f).
+  block (`tests/unit/perf_check.py`); a load near 70 % no longer costs a voice (4a9b66f).
 
 *Check*: cut the power mid-edit after a stop, get the song back; a loud set over the top
 reads clean; the same set plays without a late block.

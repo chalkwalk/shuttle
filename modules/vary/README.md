@@ -19,4 +19,4 @@ A dropped note's off is dropped with it; other messages pass through; at its def
 everything passes as it came.
 
 Test: `tests/host/vary_test.c` (in `tests/host/run.sh`); on the unit,
-`tools/scenarios/mfx_vary.py` (chance 0: nothing reaches the voice; repeat: the notes come).
+`tests/unit/mfx_vary.py` (chance 0: nothing reaches the voice; repeat: the notes come).

@@ -52,7 +52,7 @@ Each journey has the six lines PLAN 10 asks for. *Gesture* is in the words of ta
 most buttons held at once; *LEDs* what can be done without the screen (TRACKS lit: the SET face; OK
 blinking: something waits or a question is asked; REC: the beat, quick blinks armed, lit
 recording); *back* how it is called off or taken back; *unit* the test that drives it on the real
-unit (`tools/unit_suite.sh`; **q** quick, **f** full only, blank: none yet). The sixth line, the
+unit (`make unit-test`, tests/unit/SUITE; **q** quick, **f** full only, blank: none yet). The sixth line, the
 user's verdict with the unit in hand, is still to come for every journey: none is judged yet.
 
 ## The well-lit path

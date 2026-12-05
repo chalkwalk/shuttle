@@ -3,7 +3,7 @@
 with wavetable on T1 and drone on T2, the tempo turned, T2's VOICE page 1 knob 1 turned (all
 unsaved), playing; then `lab.py hang` (the app stuck in a loop: the soft restart, sdk/rescue.h,
 brings the launcher back), and Shuttle again: the same build from RAM (UNIT_APP, as
-tools/unit_suite.sh gives it) or the installed SHUTTLE.APP. Checks: the launcher came back by itself,
+`make unit-test` gives it) or the installed SHUTTLE.APP. Checks: the launcher came back by itself,
 Shuttle says the set is back after a crash, and the song, tempo and modules are the ones before.
 The set comes from the crash copy in RAM (app/snapshot.h: a pass every 4 s), so the script
 waits 10 s after the last change. Ends stopped.

@@ -52,7 +52,7 @@ it uses `1:/SHUTTLE`.
 
 The host tests drive this file through the panel and MIDI (`tests/host/shuttle_test.c`, run by
 `tests/host/run.sh`); the unit suite drives the real unit over USB the same way
-(`tools/unit_suite.sh quick|full`: the journeys of docs/CUJ.md marked q and f). docs/TESTING.md
+(`make unit-test`: the scenarios in tests/unit/SUITE). docs/TESTING.md
 has the layers. The first checklist on the unit (2026-10-29) is in git with the old manual.
 
 ## On the computer

@@ -63,7 +63,7 @@ static int lsmp_end(void)
 }
 
 /* The lab's "forget song n" (0x1B): its file deleted, the list told. For test scripts, which clear
- * the songs they saved (tools/scenarios/unit.py), so test runs don't fill the slots (99 then: 2026-11-24).
+ * the songs they saved (tests/unit/shuttle.py), so test runs don't fill the slots (99 then: 2026-11-24).
  * The song loaded may be the one: it stays, unsaved. 0 done, -1 not a song there. */
 static int lab_forget_song(unsigned n)
 {

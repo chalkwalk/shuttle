@@ -11,7 +11,7 @@
  * SET 3: set 1, everything bounced: every bus baked, one stem
  * SET 4: set 2 with a drone for the melody (steady: levels compare across the cut); 5: its
  *        reverb send off (the delay alone, fed)
- * SET 6: two drones, dry (drone, organism: tools/scenarios/bounce_unit.py's set)
+ * SET 6: two drones, dry (drone, organism: tests/unit/bounce_unit.py's set)
  * VARIANT live (no bounce), auto, fed (mono), fed2 (stereo), avg (energy-weighted levels)
  *
  * 16 s from the transport's start, 24-bit stereo; prints the swap's frame in the file

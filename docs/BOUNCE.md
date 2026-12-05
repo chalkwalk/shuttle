@@ -101,7 +101,7 @@ swap, 2026-11-13.)
    averaged sends); then S's tracks are emptied (their notes off, their slots freed) and the
    destination becomes the loop track, going on from there. A cut at the bar's frame was a
    step from the take's raw end to its start (0.15 on the unit); the crossfade has none
-   (`tools/scenarios/bounce_unit.py`: the largest step 0.023, 0.020 typical). The destination
+   (`tests/unit/bounce_unit.py`: the largest step 0.023, 0.020 typical). The destination
    can be in S (T5 bounced again): it is emptied with the others before the loop goes on it.
 5. **Undo**: MEMORY - takes the set back to before the bounce: S's states as they were, the
    loop dropped (it stays in the pool until the next bounce or the undo's end).
