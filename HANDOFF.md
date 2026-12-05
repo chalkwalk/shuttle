@@ -33,7 +33,9 @@ webkeys included again (16acd84). The unit suite (27 scenarios) and perf_check p
   and keeps the knob moves of states that keep them. One bounce per state works: the loop in one
   state, the synth in the others, no late block or gap on the unit (tests/unit/bounce_states.py).
 - **Demo**: Lunar Maple (the owner's), DE000044.
-- **The unit**: main installed (fd12366): SHUTTLE.APP, every module, GM.FNT.
+- **A state's own module's values by name** (c61b4a8): an `o` line after its `c` line. Fixed on
+  the way: such values were trimmed by the live module's defaults, and moved by its names.
+- **The unit**: main installed (c61b4a8's SHUTTLE.APP; fd12366's modules and GM.FNT).
 - **Next**: the owner tries bounce (one per state) and the KEEP release on the unit. Ideas talked
   over, not decided: a track's twin (its bounce as a layer: ten voices from five tracks), audio loop
   capture, a MIDI face. Still open: the panel's lag from about 75 % (with the owner: which
