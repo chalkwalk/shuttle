@@ -102,8 +102,8 @@ has its own goals (Hako's GOALS.md).
   [docs/design/2026-11-22-sampler-design.md](docs/design/2026-11-22-sampler-design.md).
   Then `granular` on the same sources.
 - P12. **Velocity always counts**: every engine answers velocity, from an external keyboard or
-  from the music. The panel's keys sense none, so they play at a velocity you set (today a fixed
-  100; ROADMAP); variation comes from MIDI processors (`accent`, `metric`, `vary`).
+  from the music. The panel's keys sense none, so they play at a velocity you set (the set's
+  list `key vel`, 100 at first); variation comes from MIDI processors (`accent`, `metric`, `vary`).
 - P13. **A screen worth the look** (PRINCIPLES §15): informational, relevant and dense, every
   field in a fixed place, readable at arm's length without a modifier held; each module's
   picture declared through the module ABI and drawn by the host, never chosen by its name.

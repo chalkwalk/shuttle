@@ -225,6 +225,9 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   sets C major and says so. With TRACKS held or latched the white keys play the scale too. MIX's
   list `keys` sets which you start in (full or half); the gesture lasts until the next start. Half
   shows as the whole bottom bar in violet, and the track view's heads.
+- **The keys' velocity**: the panel's keys sense none, so they play at the set's list `key vel`
+  (1-127, 100 at first; one of Shuttle's settings, for every song). A keyboard on USB MIDI plays its
+  own; `accent`, `metric` and `vary` (MIDI FX) shape velocity from the music.
 - **Mute**: a track's black key (1-5) with TRACKS held or latched; while playing it waits for the
   grid (it blinks); a double tap: now. A manual mute override shows `MUTE+` or `on+` when it differs from the active
   scene; launching a scene restores the scene's stored mutes, and KEEP + a scene stores what you hear.

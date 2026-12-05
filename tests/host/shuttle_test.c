@@ -925,6 +925,25 @@ static void half_test(void)
     mix[X_KEY] = key, mix[X_MODE] = mode, key_land(), pick(was), hr_run(2);
 }
 
+/* The panel's velocity (GOALS P12, ROADMAP): the keys sense none, so they play at Shuttle's
+ * setting "key vel" (SET.CFG; 100 as before), into the track and to MIDI out. */
+static void key_vel_test(void)
+{
+    unsigned n;
+    CHECK(X_KEYVEL >= X_GLOBAL && mix_params[X_KEYVEL].def == 100 && mix_params[X_KEYVEL].min == 1
+          && mix_params[X_KEYVEL].max == 127, "key vel: not Shuttle's setting, 1-127, 100");
+    track_use(focus_track);
+    mix[X_KEYVEL] = 40;
+    hr_key_down(white_key(0)), hr_run(2);
+    n = ui.key_note[white_key(0)];
+    CHECK(keys_vel[n] == 40, "key vel: 40 set, the key played %u", keys_vel[n]);
+    hr_key_up(white_key(0)), hr_run(2);
+    mix[X_KEYVEL] = mix_params[X_KEYVEL].def;
+    hr_key_down(white_key(0)), hr_run(2);
+    CHECK(keys_vel[n] == 100, "key vel: the default played %u", keys_vel[n]);
+    hr_key_up(white_key(0)), hr_run(2);
+}
+
 static void step_lens(void)
 {
     static const char *const mods[2] = { "seq", "melody" };
@@ -10658,6 +10677,7 @@ int main(int argc, char **argv)
     page_rule_test();
     power_ask_test();
     half_test();
+    key_vel_test();
     lane_scale_test();
     knob_lane_test();
     seq2_app_test();

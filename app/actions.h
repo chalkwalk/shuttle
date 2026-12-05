@@ -1759,13 +1759,13 @@ static void key_note(const struct ui_action *a)
     case UI_NOTE_ON:
         trk->key_on_[a->k] = 1;
         src_key(a->k);                      /* a sample module: this key's slice on the knobs */
-        if (!local_remote()) {
+        if (!local_remote()) {              /* (at the set's key vel: the keys sense none) */
             live_key_in = 1;
-            midi_input(0x90, a->k, 100);
+            midi_input(0x90, a->k, (uint8_t)(mix[X_KEYVEL] + 0.5f));
             live_key_in = 0;
         }
         if (mout() == MOUT_KEYS && !trk->muted)
-            out_send(0x90, a->k, 100);
+            out_send(0x90, a->k, (uint8_t)(mix[X_KEYVEL] + 0.5f));
         break;
     case UI_NOTE_OFF:
         if (mout() == MOUT_KEYS)
