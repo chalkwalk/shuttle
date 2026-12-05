@@ -95,7 +95,8 @@ def main():
             for k, what in (0, "this pass"), (1, "the one before"):
                 p, est, view, draw = x[sz * k:sz * k + 4]
                 print("            %-15s screen: piece %s (learned %.2f), view %.2f, drawing %.2f" % (
-                    what, p - 1 if p else "-", est / CYC_MS, view / CYC_MS, draw / CYC_MS)
+                    what, ("round piece %d, ungated" % (p - 100)) if p >= 100 else p - 1 if p else "-",
+                    est / CYC_MS, view / CYC_MS, draw / CYC_MS)
                     + (", room %.2f keeping %.2f" % (sg(x[sz * k + 4]), x[sz * k + 5] / CYC_MS) if sz == 6 else ""))
     print("\ngovernor cuts: %d since start-up (the last %d)" % (ngov, min(ngov, N)))
     for k in range(max(0, ngov - N), ngov):

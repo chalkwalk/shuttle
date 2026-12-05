@@ -1178,13 +1178,14 @@ static int show(void)
         sc_budget = room > 1 ? (uint32_t)room : 1, sc_from = FB_CYCLES();
     }
 #endif
-    sc_skipped = sc_skipped_other = 0, sc_last = -1, sc_list_idle = 0;
+    sc_skipped = sc_skipped_other = 0, sc_last = -1, sc_list_idle = 0, sc_drew_k = -1;
     picker_auto(&v);                        /* an empty stage: its list at once */
     sc_list_set(&v);                        /* the view's rows as the list piece's (stage 6.2), */
     picker_list(&v);                        /* or the picker's (6.3) */
     drawn = screen_draw(&v);
     t_draw = TSCL - t_draw;
-    sh_now[0] = (uint32_t)(sc_last + 1), sh_now[1] = sc_last >= 0 ? sc_cost[sc_last] : 0;
+    sh_now[0] = sc_last >= 0 ? (uint32_t)(sc_last + 1) : sc_drew_k >= 0 ? 100u + (uint32_t)sc_drew_k : 0;
+    sh_now[1] = sc_last >= 0 ? sc_cost[sc_last] : 0;  /* (100 + k: round piece k drew, ungated) */
     sh_now[2] = (uint32_t)(TSCL - show_t0) - t_draw, sh_now[3] = t_draw;
     if (drawn)
         sc_learn();

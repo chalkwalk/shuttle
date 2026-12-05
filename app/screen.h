@@ -2898,6 +2898,18 @@ static int sc_piece(const struct shuttle_view *v, unsigned k)
 /* In a round, from the piece after the last one drawn: with little room (a busy song) every
  * piece gets its turn. From the top each time, the status line (a new bar every beat) and
  * the chain took every turn there was, and the knobs at the end never drew (2026-11-04). */
+/* The budget used up: a piece's check (its signature, a snprintf) costs time too, and a round
+ * of them on a busy page took 0.44 ms on 0.23 of room, a late block (2026-12-05). The rest
+ * count as left out (something still waits). */
+static int sc_spent(void)
+{
+    if (!sc_budget || (uint32_t)(FB_CYCLES() - sc_from) <= sc_budget)
+        return 0;
+    sc_skipped = sc_skipped_other = 1;
+    return 1;
+}
+static int sc_drew_k = -1;                  /* the round's piece that drew (the late log's, when it
+                                             * drew without asking the budget: sc_last -1) */
 static int screen_draw(const struct shuttle_view *v)
 {
     static unsigned next;
@@ -2917,15 +2929,24 @@ static int screen_draw(const struct shuttle_view *v)
         const uint8_t *p = v->tscope ? pri_set : pri_sound;
         unsigned np = v->tscope ? sizeof pri_set : sizeof pri_sound;
         for (k = 0; k < np; k++) {
-            int r = sc_piece(v, p[k]);
+            int r;
+            if (sc_spent())
+                return 0;
+            r = sc_piece(v, p[k]);
             if (r)
-                return r;
+                return sc_drew_k = p[k], r;
         }
     }
     for (k = 0; k < SC_PIECES; k++) {
         unsigned i = (next + k) % SC_PIECES;
-        int r = sc_piece(v, i);
+        int r;
+        if (sc_spent()) {                   /* the rest wait: from here next time */
+            next = i;
+            return 0;
+        }
+        r = sc_piece(v, i);
         if (r) {
+            sc_drew_k = (int)i;
             next = (i + 1) % SC_PIECES;
             return r;
         }

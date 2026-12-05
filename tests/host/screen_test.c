@@ -1914,6 +1914,26 @@ int main(int argc, char **argv)
             screen_draw_all(&k);
         CHECK(fb[(SC_PIC_Y0 + 2) * W + SC_PIC_X0 + 2 * (SC_STEP_W + 4) + 2] == S_LINE,
               "STEPS: the step's marks never drew once there was room");
+        /* the budget spent before the round: no piece is even checked (each check, a signature's
+         * snprintf, took time the pass didn't have: 0.44 ms of checks on 0.23 of room, a late
+         * block on a page change, 2026-12-05); the round goes on from there next time */
+        {
+            static uint32_t keep[60];
+            unsigned c, moved = 0;
+            k.kv.lit = 5, screen_reset();
+            for (c = 0; c < 60; c++)
+                sc_cost[c] = 1000000 + c;
+            memcpy(keep, sc_cost, sizeof keep);
+            sc_budget = 1, sc_from = FB_CYCLES() - 1000;
+            CHECK(!screen_draw(&k), "a round with its budget spent drew");
+            sc_budget = 0;
+            for (c = 0; c < 60; c++)
+                moved += sc_cost[c] != keep[c];
+            CHECK(!moved, "a round with its budget spent checked %u pieces", moved);
+            memset(sc_cost, 0, sizeof sc_cost);
+            for (i = 0; i < 12; i++)
+                screen_draw_all(&k);
+        }
         /* a ring's position moving: the old mark goes, the new one comes */
         {
             int rx, ry;
