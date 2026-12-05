@@ -63,6 +63,21 @@ static int ui_ev_cell;
 static int ui_ev_enc;                       /* the waiting control is a knob: on the panel when its cells
                                              * are sent (the bands under 224), whatever else is drawing */
 #define UI_CELL_BAND    14                  /* the knob cells' first band of tiles (y 236-318) */
+/* A turn in a list (the picker's TYPE, a list page's): on the panel when its rows are drawn and
+ * sent, as a knob's when its cells are (before: only when the whole screen was, 7.8 s at 78 %,
+ * 2026-12-05) */
+static int ui_ev_list;
+#define UI_LIST_BAND0   (SC_LIST_Y / FB_TILE)
+#define UI_LIST_BAND1   ((SC_LIST_Y + SC_LIST_MAX * SC_LIST_DY - 1) / FB_TILE)
+static int ui_list_dirty(void)
+{
+    unsigned ty, tx;
+    for (ty = UI_LIST_BAND0; ty <= UI_LIST_BAND1 && ty < FB_TY; ty++)
+        for (tx = 0; tx < FB_TX; tx++)
+            if (fb_dirty[ty][tx])
+                return 1;
+    return 0;
+}
 static uint32_t ui_lat_max, ui_lat_sum, ui_lat_n;   /* control to panel, cycles (lab text row 15) */
 
 /* Cycles the screen, the flushing and the crash copy may still take this block. Not the end
@@ -1163,7 +1178,7 @@ static int show(void)
         sc_budget = room > 1 ? (uint32_t)room : 1, sc_from = FB_CYCLES();
     }
 #endif
-    sc_skipped = sc_skipped_other = 0, sc_last = -1;
+    sc_skipped = sc_skipped_other = 0, sc_last = -1, sc_list_idle = 0;
     picker_auto(&v);                        /* an empty stage: its list at once */
     sc_list_set(&v);                        /* the view's rows as the list piece's (stage 6.2), */
     picker_list(&v);                        /* or the picker's (6.3) */
@@ -1175,6 +1190,8 @@ static int show(void)
         sc_learn();
     if (ui_ev_at && (((drawn >= 6 && drawn <= 9) && !sc_cells_due()) || (!drawn && !sc_skipped_other)))
         ui_ev_cell = 1;                     /* its cell drew, or nothing but the status line waits */
+    else if (ui_ev_at && ui_ev_enc && v.lst.row && sc_list_idle && !sc_cells_due())
+        ui_ev_cell = ui_ev_list = 1;        /* a turn in a list: its rows drew (no cell changed) */
     if (t_draw > draw_max[drawn])
         draw_max[drawn] = t_draw;
 #ifdef _TMS320C6X

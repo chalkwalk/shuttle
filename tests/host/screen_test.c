@@ -612,6 +612,36 @@ int main(int argc, char **argv)
         flush_all();
     }
 
+    {                                       /* a control waiting (sc_hurry: a TYPE turn in the picker or a
+                                             * list): the list's rows come before the pieces round it (the
+                                             * CPU's column here). It draws a row a call; in the round of
+                                             * 24 pieces, a detent's ten rows took ten rounds: at 78 % a
+                                             * second and more (2026-12-05) */
+        static char rows[30][2][SC_ROW];
+        struct shuttle_view hv = v;
+        unsigned r, k, last_list = 0, first_other = 0, n_list = 0;
+        for (r = 0; r < 30; r++)
+            snprintf(rows[r][0], SC_ROW, "line %u", r + 1), snprintf(rows[r][1], SC_ROW, "-");
+        hv.view = VIEW_SOURCE, hv.mod_name = "sampler", hv.pending = 0, hv.src_rows = (const char (*)[2][SC_ROW])rows;
+        hv.nlist = 30, hv.list_pos = 0, hv.params = saw_p, hv.values = saw_v, hv.nparams = 4, hv.map = 0, hv.message = 0, hv.cpu = 10;
+        sc_list_set(&hv);
+        screen_reset(), screen_draw_all(&hv), flush_all();
+        hv.list_pos = 12, hv.cpu = 60, sc_list_set(&hv);
+        sc_hurry = 1;
+        for (k = 1; k < 200; k++) {
+            if (!screen_draw(&hv))
+                break;
+            if (sc_last == SC_LIST_COST)
+                last_list = k, n_list++;
+            else if (!first_other)
+                first_other = k;
+        }
+        sc_hurry = 0;
+        flush_all();
+        CHECK(n_list >= 5 && first_other && last_list < first_other,
+              "a control waiting: the list's %u rows done at call %u, another piece drawn first at %u", n_list, last_list, first_other);
+    }
+
     {                                       /* the list piece (screen v2 stage 6, the owner's Q1, Q2, Q5):
                                              * ten rows at 15 px from y 54, the lit one on a chip, the
                                              * detail right-justified to x 229, a thumb always there */

@@ -2682,6 +2682,7 @@ static int sc_list_at(const struct sc_list *l, unsigned r)
     return sc_lfirst + r < l->n ? (int)(sc_lfirst + r) : -1;
 }
 
+static int sc_list_idle;                    /* sc_list found nothing to draw (in this show) */
 static int sc_list(const struct shuttle_view *v)
 {
     const struct sc_list *l = &v->lst;
@@ -2745,7 +2746,7 @@ static int sc_list(const struct shuttle_view *v)
     }
     snprintf(sig, sizeof sig, "%u,%u,%u,%u,%u", l->n, rows, sc_lfirst, l->th_n, l->th_first);  /* the thumb */
     if (!strcmp(sc_lrow[SC_LIST_MAX], sig))
-        return 0;
+        return sc_list_idle = 1, 0;
     if (!sc_more(SC_LIST_COST))
         return 0;
     snprintf(sc_lrow[SC_LIST_MAX], sizeof sc_lrow[SC_LIST_MAX], "%s", sig);
@@ -2903,8 +2904,11 @@ static int screen_draw(const struct shuttle_view *v)
         memset(sc_sig, 0, sizeof sc_sig);
     }
     if (sc_hurry) {                         /* a control waits: must-have feedback first (knobs,
-                                             * then stage/body/status/keystrip or track columns) */
-        static const uint8_t pri_sound[] = { 11, 12, 13, 14, 3, 4, 1, 15 };
+                                             * the list: the picker's, a list page's; then stage/body/
+                                             * status/keystrip or track columns). The list draws a row
+                                             * a call: left to the round, a picker's detent took ten
+                                             * rounds, a second and more at 78 % (2026-12-05) */
+        static const uint8_t pri_sound[] = { 11, 12, 13, 14, 22, 3, 4, 1, 15 };
         static const uint8_t pri_set[]   = { 11, 12, 13, 14, 2, 1 };
         const uint8_t *p = v->tscope ? pri_set : pri_sound;
         unsigned np = v->tscope ? sizeof pri_set : sizeof pri_sound;

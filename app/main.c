@@ -6754,17 +6754,18 @@ static void shuttle_block(void)
          * tiles now send in that much, where before less than a band's compare sent nothing) */
         ph_fbud = left > 20000 ? (uint32_t)left : ui_floor_pass ? 20000 : left > 0 ? (uint32_t)left : 0;
         if (ui_ev_at && ui_ev_enc && ui_ev_cell)
-            fb_first(UI_CELL_BAND);         /* a turned knob's cells sent first */
+            fb_first(ui_ev_list ? UI_LIST_BAND0 : UI_CELL_BAND);    /* a turned knob's cells sent first (a list's rows) */
         flushed = fb_flush(ph_fbud);
         screen_cyc += TSCL - tf;
         /* A knob's turn is on the panel when its cells are: OUT, the status line and the columns
          * move all the time, and waiting for all of it made a turn's wait seconds where its cells
          * were sent in tens of ms (2026-11-21). A key's waits for the screen, as before. */
-        if (ui_ev_at && ui_ev_enc && ui_ev_cell && !flushed && !lcd_dma_busy() && !fb_bands_dirty(UI_CELL_BAND))
+        if (ui_ev_at && ui_ev_enc && ui_ev_cell && !flushed && !lcd_dma_busy()
+                && (ui_ev_list ? !ui_list_dirty() : !fb_bands_dirty(UI_CELL_BAND)))
             flushed = 1;
         if (flushed && (!drawing || ui_ev_cell) && ui_ev_at) {
             uint32_t l = TSCL - ui_ev_at;   /* a control's change is on the panel */
-            ui_ev_at = 0, ui_ev_cell = 0;
+            ui_ev_at = 0, ui_ev_cell = 0, ui_ev_list = 0;
             ui_lat_max = l > ui_lat_max ? l : ui_lat_max, ui_lat_sum += l, ui_lat_n++;
             prof_ui(l);
         }
