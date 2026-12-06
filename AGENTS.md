@@ -32,6 +32,8 @@ a panel change against [docs/CUJ.md](docs/CUJ.md).
   Never switch SYNC OUT on (`clk out` SYNC): it is the headphones' jack. Keep sounds short and
   moderate. Record only the unit's own audio (the interface's inputs 1-2), never microphones;
   no cameras.
+- Songs on the unit are scratch; tests may overwrite them. The songs worth keeping are the demo
+  set (`songs/demo/`). Never touch the launcher or the unit's BOOT, PRESET and SYSTEM files.
 - A shared unit: set Hako's `HAKO_LOCK` (and `HAKO_AUDIO`, `HAKO_AUDIO_CHANNELS` for listening);
   in the shared workspace its `AGENTS.md` gives the values (the device `elz1`).
 - Host tests: `make test`, last line `ALL PASS: N tests`, nothing less. On the unit:
