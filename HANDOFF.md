@@ -16,6 +16,10 @@ From 2026-12-05 the work goes on under the account mounty (earlier sessions ran 
   tab `env 2`; fm's envelope drawn over its table), and one page order a stage for every module.
   [docs/design/2026-12-06-module-pages-design.md](docs/design/2026-12-06-module-pages-design.md)
   lists every module's pages and the calls made. `make test` ALL PASS 76; the unit build compiles.
+- **Bounce and loops** (2026-12-06 night): a shared send bus is fed whenever the bounced tracks
+  send to it (2c3b226); the loop engine costs 2.5 %, not the unknown 5 % a voice (d43d72a: three
+  loops asked to confirm at 40 % real); a loop keeps its bars across stop and PLAY by its `phase`,
+  a knob too (b86de49). bounce_unit passes on the unit with this app (RAM run).
 - **Tests on the unit**, as of 17583a1 (the night of 2026-12-04): the unit suite
   (`make unit-test`, 29 scenarios) and perf_check pass, perf_check 3 of 3 twice. Run perf_check with
   plain python3, never under `hako test`: its child scripts need the port.
@@ -56,6 +60,9 @@ From 2026-12-05 the work goes on under the account mounty (earlier sessions ran 
 - **The song list no longer names the list it shows** (`all songs`, `list C`): it lost its place with
   the old header in screen v2; the manual says nothing of it now.
 - latch_to_hold's no-latch states (perhaps hold bypassed per state); separate send costs.
+
+**From the night of 2026-12-06** (`.autonomy/PLAN.md`): install the modules (refused from here);
+pause (gone by the grammar; back or not); the looper's phase, as the bounce loop's (recommended).
 
 **For the owner to try at the unit**: the new module pages (install main first: `make run`, then
 `make install`; then `make unit-test`, which hasn't run on them): fm's ops, matrix and env tables,
