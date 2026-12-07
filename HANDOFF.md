@@ -4,14 +4,33 @@
 Where things stand. The story of how they got here is in [JOURNAL.md](JOURNAL.md) and git; the
 autonomous periods' logs are in `.autonomy/` (untracked). Rewrite State and Next when you stop.
 
-## State (2026-12-06)
+## State (2026-12-07)
 
 Shuttle has had its own repository since 2026-11-28; before that it was the "rack" app of the elz_1
 project (JOURNAL.md). Hako, the platform, is the submodule `hako/` (pinned at e05d962). Work is on
 `main`, unpushed since bec099b (2026-12-03). The owner pushes.
 From 2026-12-05 the work goes on under the account mounty (earlier sessions ran as chalkwalk).
 
-- **Module pages** (2026-12-06, built from the owner's notes, not yet on the unit): module ABI 2.4
+- **2026-12-07, with the owner** (JOURNAL.md has the why):
+  - *Bounce gestures* (f1820e2): KEEP + PLAY bounces the focused track (again: ends it); low keys
+    held together under KEEP bounce together; KEEP + another track's key ends it there, the
+    sources kept muted (a track with a sound is asked first). The strip and TRACKS' columns frame
+    a key group (cyan, amber the focused member) and a bounce's sources (red).
+  - *The unit's disk*: the owner's unit has the recorded TimGM6mb font (48 dB, 2.30 MB), which
+    `make install` keeps through `local.mk` (untracked, `GM_FNT`; docs/GMFONT.md). Shelved modules
+    are no longer installed or released (tools/shelved.py reads app/modfiles.h): ten came off, 285 KB
+    is free with the font. SHUTTLE/DATA/RECOVER.CFG takes 576 KB: the next thing to look at if room
+    runs short.
+  - *wavetable*: every bank is made at start-up on the splash, through module ABI 2.5's
+    `prepare()` (1.25 s on the unit with TimGM6mb; `prep_cycles`, peeked, times it), so a bank turned
+    to plays at once. The font banks are made from a 2 s middle C played through tsf as gm plays it
+    (gm's tsf set-up is now modules/gm/tsfhost.h, shared), 16 frames each, each averaged over its
+    stretch of the note; the shared block is 1.8 MB (was 2.6). New `scan att` (the scan envelope's
+    rise); the `scan` page holds the scan's rise, fall, LFO amount and rate; `lfo sync` is on
+    `source`. tools/wtbanks.c measures what a font's banks hold. The owner listened: fine.
+  - The unit runs 7222263's SHUTTLE.APP and 4fe640e's modules (all but the shelved). The unit
+    suite hasn't run on them; acoustic_wt passes.
+- **Module pages** (2026-12-06, built from the owner's notes, on the unit since 2026-12-07): module ABI 2.4
   tables (fm, fm2, wavedrum, lanes, weather: a row a page, walked by SELECT, drawn as one table, one
   tab `env 2`; fm's envelope drawn over its table), and one page order a stage for every module.
   [docs/design/2026-12-06-module-pages-design.md](docs/design/2026-12-06-module-pages-design.md)
@@ -23,8 +42,7 @@ From 2026-12-05 the work goes on under the account mounty (earlier sessions ran 
 - **Tests on the unit**, as of 17583a1 (the night of 2026-12-04): the unit suite
   (`make unit-test`, 29 scenarios) and perf_check pass, perf_check 3 of 3 twice. Run perf_check with
   plain python3, never under `hako test`: its child scripts need the port.
-- **The unit** runs Hako (loader 0.2.0) with Shuttle installed: 17583a1's SHUTTLE.APP, fd12366's
-  modules and GM.FNT. Songs on the unit are all scratch: the ones worth keeping are the demo set,
+- **The unit** runs Hako (loader 0.2.0) with Shuttle installed (above). Songs on the unit are all scratch: the ones worth keeping are the demo set,
   `songs/demo/` (Faded Wire is DE000001, Lunar Maple DE000044).
 - **Memory.** The modules have 18.7 MB (`tools/appmem.py`, in the host suite, fails under 16 MB). The
   songs' texts share a 2 MB space (`app/texts.h`).
@@ -61,11 +79,16 @@ From 2026-12-05 the work goes on under the account mounty (earlier sessions ran 
   the old header in screen v2; the manual says nothing of it now.
 - latch_to_hold's no-latch states (perhaps hold bypassed per state); separate send costs.
 
-**From the night of 2026-12-06** (`.autonomy/PLAN.md`): install the modules (refused from here);
-pause (gone by the grammar; back or not); the looper's phase, as the bounce loop's (recommended).
+**From 2026-12-07**: `make unit-test` on what the unit now runs (not run since the module pages,
+the bounce gestures and wavetable's changes went on). If wavetable's strings or brass from our own
+font sound rough when scanned, find each snapshot's pitch before its DFT (vibrato and detuned layers
+move the levels). docs/CATALOGUE.md is stale and `make catalogue`, which it names, is gone. The
+lasting key-group hint was skipped (the frames show the group).
 
-**For the owner to try at the unit**: the new module pages (install main first: `make run`, then
-`make install`; then `make unit-test`, which hasn't run on them): fm's ops, matrix and env tables,
+**From the night of 2026-12-06** (`.autonomy/PLAN.md`): pause (gone by the grammar; back or not);
+the looper's phase, as the bounce loop's (recommended).
+
+**For the owner to try at the unit**: the new module pages (installed): fm's ops, matrix and env tables,
 wavedrum's four tables, the stage tapped again to jump past a table, and the page orders (the
 design note's calls). Then bounce (one per state) and KEEP on release. The cost estimate
 was too cautious at about 50 % (2026-11-30 playtest): revisit the governor and the over prompt
