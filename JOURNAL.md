@@ -142,3 +142,13 @@ from our own font, strings, choir, reed and brass are one frame 64 times over (a
 loop alone), piano four to ten distinct; from TimGM6mb, 1.1-2.5 s spans and 20-60 distinct frames,
 but neighbours in string and choir differ by as much as the whole bank (an ensemble's beating,
 caught frame by frame).
+
+Then the banks were made from a note played instead (the owner's go-ahead): middle C held 2 s
+through tsf, as gm plays it, every layer with its envelope, which is where our own font keeps a
+sound's change of colour. gm's set-up for tsf on the unit went to modules/gm/tsfhost.h for both.
+Two surprises: gm's tsf has only the unweaved stereo output (mono rendered silence), and a voice
+needs a channel. Measured with tools/wtbanks.c, our font's string and brass went from one frame to
+51 and 59 apart by 20 dB, choir and reed to a few; but string and brass, like TimGM6mb's
+ensembles, now step between neighbours by about as much as across the whole bank: rough to scan.
+Smoothing that (more periods a frame, or frames averaged) is the next question, by ear. On the
+unit the splash's prepare took 1.07 s with TimGM6mb.

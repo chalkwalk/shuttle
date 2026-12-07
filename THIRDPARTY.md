@@ -6,7 +6,7 @@ Shuttle's own code is MIT ([LICENSE](LICENSE)). What it uses from others:
 | What | Where | Licence | Source |
 |---|---|---|---|
 | Mutable Instruments' Plaits, Rings and stmlib, by Emilie Gillet (DSP code, ported) | `modules/*/mi/`, and in `chiptune`, `drums`, `fold`, `macro`, `mallet`, `modal`, `pd`, `pluck`, `reverb`, `speech`, `terrain` | MIT (`LICENSES/MutableInstruments-MIT.txt`) | github.com/pichenettes/eurorack |
-| TinySoundFont, by Bernhard Schelling, based on SFZero by Steve Folta | `modules/gm/tsf.h` | MIT (`LICENSES/TinySoundFont-MIT.txt`) | github.com/schellingb/TinySoundFont |
+| TinySoundFont, by Bernhard Schelling, based on SFZero by Steve Folta | `modules/gm/tsf.h` (in gm and wavetable) | MIT (`LICENSES/TinySoundFont-MIT.txt`) | github.com/schellingb/TinySoundFont |
 | Hako's SDK, with TinyUSB and FatFs inside it, linked into `SHUTTLE.APP` | `hako/` (a submodule) | MIT; TinyUSB MIT (`LICENSES/TinyUSB-MIT.txt`); FatFs 1-clause BSD style (`LICENSES/FatFs.txt`) | github.com/chalkwalk/hako |
 
 The `GM.FNT` in a release is Shuttle's own: every sample is computed by `tools/tinygm.py`, with no

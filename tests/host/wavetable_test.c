@@ -242,7 +242,7 @@ int main(void)
             run(MOD_BLOCK);
             CHECK(rms(0, MOD_BLOCK) > 0.02f, "acoustic: a gap while building (block %u)", ab);
         }
-        CHECK(s.bank == B_PIANO && ab <= NFA * AST_N, "acoustic: piano built in %u blocks", ab);
+        CHECK(s.bank == B_PIANO && ab <= NFA * AST_N + RENDER_STEPS, "acoustic: piano built in %u blocks (the note rendered, then its frames)", ab);
         set(P_BANK, B_STRINGS);             /* the font has no program 48: not made */
         for (k = 0; k < 100; k++)
             run(MOD_BLOCK);

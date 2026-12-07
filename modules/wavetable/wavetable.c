@@ -8,13 +8,14 @@
  * octave below ("sub").
  *
  * Five more banks (piano, string, choir, reed, brass) have 64 frames each, made on the unit from
- * the GM font in RAM (modules/gm's, sent or unpacked at start): from the sample a General MIDI
- * program plays at middle C, two periods at each of 64 points from its start to its loop's end
- * (more of them near the start), each frame's harmonic levels by a DFT, with fixed phases so
- * neighbours blend. So position runs from the attack to the tail. They are made only in shared
- * memory (2.6 MB); without a font they say "no font" and the bank playing stays. One is made in
- * 1664 blocks (2.2 s), the old bank playing meanwhile (the user's choice, 2026-11-15: the drawn
- * banks stay at 16 frames, the acoustic ones need 64 for smooth motion).
+ * the GM font in RAM (modules/gm's, sent or unpacked at start): a General MIDI program's middle C
+ * played for 2 s through tsf as gm plays it (every layer, its envelopes: modules/gm/tsfhost.h;
+ * until 2026-12-07 the first layer's raw sample), two periods at each of 64 points (more of them
+ * near the start), each frame's harmonic levels by a DFT, with fixed phases so neighbours blend.
+ * So position runs from the attack to 2 s in. They are made only in shared memory (2.9 MB);
+ * without a font they say "no font" and the bank playing stays. One is made in 2039 blocks, the
+ * old bank playing meanwhile (the user's choice, 2026-11-15: the drawn banks stay at 16 frames,
+ * the acoustic ones need 64 for smooth motion). tools/wtbanks.c measures what a font's give.
  *
  * Changing the bank while playing rebuilds the tables a little each block, into a second
  * set, and switches when done (about 0.4 s): the audio never waits for it. A host that
@@ -27,6 +28,7 @@
 #include <string.h>
 #include "module.h"
 #include "gmram.h"
+#include "../gm/tsfhost.h"                 /* tsf: an acoustic bank from a note played (as gm) */
 #include "modtime.h"
 #include "modview.h"
 
@@ -91,8 +93,24 @@ typedef float frame_t[NL][LEN + 1];        /* +1: the first sample again, for in
 typedef frame_t table_t[NF];
 typedef frame_t atable_t[NFA];
 
+/* An acoustic bank's source: middle C held RENDER_N frames, played through tsf with all its
+ * layers and envelopes as gm plays it (the owner, 2026-12-07: the bank was the first layer's raw
+ * sample to its loop's end, so our own font's string, choir, reed and brass were one frame 64
+ * times over, their colour being in the layers' envelopes). Rendered a piece a builder step. */
+#define RENDER_N        (2 * MOD_RATE)      /* 2 s */
+#define RENDER_PIECE    256                 /* frames a step (left then right: bd->x's 2 LEN) */
+#define RENDER_STEPS    (RENDER_N / RENDER_PIECE + 1)
+#define TSF_ARENA       (64u << 10)         /* tsf's copy and its voices (gm's: 16 voices) */
+struct render {
+    unsigned char arena[TSF_ARENA] __attribute__((aligned(8)));
+    tsf *f;
+    uint32_t done, bank;                    /* frames rendered; 1 + the bank they are for */
+    int16_t note[RENDER_N];
+};
+
 struct builder {                            /* a bank being made, a step a call */
     unsigned bank, step, active;
+    struct render *rd;                      /* shared: where an acoustic bank is played (0 alone) */
     float re[NH + 1], im[NH + 1];           /* the frame being built: its spectrum, */
     float x[2 * LEN], acc[LEN];             /* drawn (or two periods of the sample), summed again */
     /* an acoustic bank: its sample (16 bits), the period and the span the frames are taken from */
@@ -102,9 +120,10 @@ struct builder {                            /* a bank being made, a step a call 
 
 /* The host's shared memory (abi 11): every bank once made, for all instances. The acoustic
  * banks are made only with it (2.6 MB): alone, an instance has the drawn banks. */
-#define SH_MAGIC        0x57544232u         /* "WTB2": this layout */
+#define SH_MAGIC        0x57544233u         /* "WTB3": this layout */
 struct shared {
     uint32_t magic, built, failed;          /* a bit a bank: made; not made (no font, no program) */
+    struct render rd;
     struct builder b;
     float sine[LEN];
     table_t bank[NB_DRAWN];
@@ -330,6 +349,49 @@ static void take_frame(struct builder *bd, unsigned f)
 #define AST_SCALE       (AST_SUM + NH / CHUNK)
 #define AST_N           (AST_SCALE + 1)
 
+/* A piece of the note an acoustic bank is made from: 0 while there is more, 1 when it is all
+ * there (bd->smp, per, span set as font_sample sets them), -1 when it can't be (no font, the
+ * program not in it, no room). */
+static int render_step(struct builder *bd, unsigned prog)
+{
+    struct render *rd = bd->rd;
+    float *buf = bd->x;                     /* (2 LEN: a piece's left and right) */
+    unsigned i, n;
+    if (rd->bank != bd->bank + 1) {         /* a new note: the font's tables, a copy, the key down */
+        const uint8_t *font;
+        uint32_t len;
+        int pi;
+        rd->bank = bd->bank + 1, rd->done = 0, rd->f = 0;
+        if (!(font = font_get(&len)) || !gm_font_tables(font, len))
+            return rd->bank = 0, -1;
+        heap = rd->arena, heap_left = sizeof rd->arena;
+        if (!(rd->f = tsf_copy(GM_TABLES->f)) || (uintptr_t)rd->f->fontSamples & 1
+                || (pi = tsf_get_presetindex(rd->f, 0, (int)prog)) < 0)
+            return rd->bank = 0, -1;
+        tsf_set_output(rd->f, TSF_STEREO_UNWEAVED, MOD_RATE, 0);   /* (the only output gm's tsf has) */
+        tsf_set_max_voices(rd->f, 8);
+        if (!tsf_channel_set_presetindex(rd->f, 0, pi)
+                || !tsf_channel_note_on(rd->f, 0, GM_KEY, 100.0f / 127.0f))  /* (on a channel, as gm) */
+            return rd->bank = 0, -1;
+    }
+    if (rd->done < RENDER_N) {
+        n = RENDER_N - rd->done < RENDER_PIECE ? RENDER_N - rd->done : RENDER_PIECE;
+        tsf_render_float(rd->f, buf, (int)n, 0);
+        for (i = 0; i < n; i++) {           /* (each frame is scaled to its peak later: the level is free) */
+            float y = (buf[i] + buf[n + i]) * 13000.0f;
+            rd->note[rd->done + i] = (int16_t)(y > 32767.0f ? 32767 : y < -32768.0f ? -32768 : y);
+        }
+        rd->done += n;
+        return 0;
+    }
+    bd->smp = (const uint8_t *)rd->note;    /* (rd16 reads it as the font's bytes: both little-endian) */
+    bd->per = MOD_RATE / (440.0f * powf(2.0f, (GM_KEY - 69) / 12.0f));
+    bd->span = (float)RENDER_N - 2 * bd->per - 2;
+    for (i = 0; i < 2 * LEN; i++)           /* Hann, over the two periods (as font_sample) */
+        bd->win[i] = (0.5f - 0.5f * cosf(TWO_PI * i / (2 * LEN))) / 32768.0f;
+    return 1;
+}
+
 /* One step of making bank b->bank into t; 1 when the bank is done, -1 when it can't be. */
 static int build_step(struct builder *bd, const float *sine, frame_t *t)
 {
@@ -338,9 +400,14 @@ static int build_step(struct builder *bd, const float *sine, frame_t *t)
     unsigned f = bd->step / nst, k = bd->step % nst, h, i, l;
     if (k == 0) {
         if (ac) {
-            if (f == 0 && !font_sample(bd, gm_prog[b - NB_DRAWN], GM_KEY)) {
-                bd->active = 0;
-                return -1;
+            if (f == 0) {                   /* the note first: played (shared), or the raw sample */
+                int r = bd->rd ? render_step(bd, gm_prog[b - NB_DRAWN]) : font_sample(bd, gm_prog[b - NB_DRAWN], GM_KEY);
+                if (r < 0 || (!bd->rd && !r)) {
+                    bd->active = 0;
+                    return -1;
+                }
+                if (bd->rd && !r)
+                    return 0;               /* more of the note: the step stays */
             }
             take_frame(bd, f);
         } else if (b == B_FORMANT || b == B_ORGAN) {
@@ -404,6 +471,8 @@ static int build_step(struct builder *bd, const float *sine, frame_t *t)
     }
     if (++bd->step >= (ac ? NFA : NF) * nst) {
         bd->active = 0;
+        if (bd->rd)
+            bd->rd->bank = 0;
         return 1;
     }
     return 0;
@@ -442,7 +511,7 @@ static void bank_step(struct state *s)
 }
 
 /* Steps of the builder a bank takes (build_step), for prepare's percent */
-static unsigned bank_steps(unsigned b) { return b >= NB_DRAWN ? NFA * AST_N : NF * ST_N; }
+static unsigned bank_steps(unsigned b) { return b >= NB_DRAWN ? NFA * AST_N + RENDER_STEPS : NF * ST_N; }
 
 /* 2.5: every bank made at start-up, while the splash is up (about 2 s on the unit, the owner's
  * choice, 2026-12-07: a bank turned to then plays at once, where it took 0.4 s, or 2.2 s from the
@@ -476,7 +545,7 @@ static int prepare(void *mem)
             done += bank_steps(b);
     }
     if (sh->b.active)
-        done += sh->b.step;
+        done += sh->b.step + (sh->b.bank >= NB_DRAWN && sh->rd.bank == sh->b.bank + 1 ? sh->rd.done / RENDER_PIECE : 0);
     return done >= all ? 99 : (int)(done * 100u / all);
 }
 
@@ -527,6 +596,7 @@ static int create(void *mem, const struct mod_host *host)
             memcpy(sh->sine, s->sine, sizeof sh->sine);
             sh->magic = SH_MAGIC;
         }
+        sh->b.rd = &sh->rd;
         if (!(sh->built & 1) && !sh->b.active) {    /* the first bank at once, once */
             sh->b.bank = 0, sh->b.step = 0, sh->b.active = 1;
             while (!build_step(&sh->b, sh->sine, sh->bank[0]))
