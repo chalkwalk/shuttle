@@ -13,7 +13,7 @@ Velocity from the music: the beat, the melody's shape, runs, repeats, chords, a 
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
-- pages: 1-4 accent, 5-8 more, 9-12 centre
+- pages: 1-4 play, 5-8 feel, 9-12 centre
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -36,6 +36,7 @@ Arpeggiator: the held notes one at a time, up, down, up-down or as played, over 
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
+- pages: 1-4 play
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -50,6 +51,7 @@ Makes each note a chord: one shape on every note, or the key's own chord on each
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 voicing
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -68,6 +70,7 @@ Euclidean arpeggiator: one even rhythm says when to play, another which held not
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 pattern, 9-12 time
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -84,51 +87,88 @@ Euclidean arpeggiator: one even rhythm says when to play, another which held not
 | 11 | notes | 1..16 | 2 |  |
 | 12 | order | 0..5 | 0 | 0 up, 1 down, 2 u-d, 3 u-d+, 4 conv, 5 div |
 
+### hold
+
+Holds the notes you play: latches them, or freezes them so no key changes them.
+
+- SOURCE or MIDI FX
+- MIT, ELZ_1 platform
+- pages: 1-4 play
+
+| # | parameter | range | default | |
+|---|---|---|---|---|
+| 1 | freeze | 0..1 | 0 |  |
+| 2 | pass | 0..1 | 1 |  |
+| 3 | restart | 0..1 | 1 |  |
+| - | note 1 | 0..16383 | 0 | off the pages  |
+| - | note 2 | 0..16383 | 0 | off the pages  |
+| - | note 3 | 0..16383 | 0 | off the pages  |
+| - | note 4 | 0..16383 | 0 | off the pages  |
+| - | note 5 | 0..16383 | 0 | off the pages  |
+| - | note 6 | 0..16383 | 0 | off the pages  |
+| - | note 7 | 0..16383 | 0 | off the pages  |
+| - | note 8 | 0..16383 | 0 | off the pages  |
+| - | note 9 | 0..16383 | 0 | off the pages  |
+| - | note 10 | 0..16383 | 0 | off the pages  |
+| - | note 11 | 0..16383 | 0 | off the pages  |
+| - | note 12 | 0..16383 | 0 | off the pages  |
+| - | note 13 | 0..16383 | 0 | off the pages  |
+| - | note 14 | 0..16383 | 0 | off the pages  |
+| - | note 15 | 0..16383 | 0 | off the pages  |
+| - | note 16 | 0..16383 | 0 | off the pages  |
+
 ### lanes
 
 Euclidean drum lanes: up to five, each a note with its own steps, beats and offset.
 
 - SOURCE only (it makes its own notes)
 - MIT, ELZ_1 platform
-- pages: 1-4 rhythm, 5-8 notes, 9-12 play
+- pages: 1-4 play, 5-8 lane 1, 9-12 lane 2, 13-16 lane 3, 17-20 lane 4, 21-24 lane 5, 25-28 lane 1, 29-32 lane 2, 33-36 lane 3, 37-40 lane 4, 41-44 lane 5
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
-| 1 | rhythm of | 0..5 | 0 | 0 lane 1, 1 lane 2, 2 lane 3, 3 lane 4, 4 lane 5, 5 all |
-| 2 | 1 steps | 1..32 | 16 |  |
-| 3 | 1 beats | 0..32 | 4 |  |
-| 4 | 1 offset | 0..31 | 0 |  |
-| 5 | note of | 0..5 | 0 | 0 lane 1, 1 lane 2, 2 lane 3, 3 lane 4, 4 lane 5, 5 all |
-| 6 | 1 note | 0..127 | 36 |  |
-| 7 | 1 vel | 1..127 | 110 |  |
+| 1 | rate | -2..8 /bt | 4 |  |
+| 2 | gate | 5..100 % | 50 |  |
+| 3 | accent | 0..100 % | 20 |  |
+| 4 | - | | | |
+| 5 | 1 steps | 1..32 | 16 |  |
+| 6 | 1 beats | 0..32 | 4 |  |
+| 7 | 1 offset | 0..31 | 0 |  |
 | 8 | 1 chance | 0..100 % | 100 |  |
-| 9 | rate | -2..8 /bt | 4 |  |
-| 10 | gate | 5..100 % | 50 |  |
-| 11 | accent | 0..100 % | 20 |  |
-| - | 2 note | 0..127 | 38 | off the pages  |
-| - | 2 steps | 1..32 | 16 | off the pages  |
-| - | 2 beats | 0..32 | 2 | off the pages  |
-| - | 2 offset | 0..31 | 4 | off the pages  |
-| - | 2 vel | 1..127 | 100 | off the pages  |
-| - | 2 chance | 0..100 % | 100 | off the pages  |
-| - | 3 note | 0..127 | 42 | off the pages  |
-| - | 3 steps | 1..32 | 16 | off the pages  |
-| - | 3 beats | 0..32 | 4 | off the pages  |
-| - | 3 offset | 0..31 | 2 | off the pages  |
-| - | 3 vel | 1..127 | 80 | off the pages  |
-| - | 3 chance | 0..100 % | 100 | off the pages  |
-| - | 4 note | 0..127 | 39 | off the pages  |
-| - | 4 steps | 1..32 | 16 | off the pages  |
-| - | 4 beats | 0..32 | 0 | off the pages  |
-| - | 4 offset | 0..31 | 0 | off the pages  |
-| - | 4 vel | 1..127 | 100 | off the pages  |
-| - | 4 chance | 0..100 % | 100 | off the pages  |
-| - | 5 note | 0..127 | 46 | off the pages  |
-| - | 5 steps | 1..32 | 16 | off the pages  |
-| - | 5 beats | 0..32 | 0 | off the pages  |
-| - | 5 offset | 0..31 | 2 | off the pages  |
-| - | 5 vel | 1..127 | 90 | off the pages  |
-| - | 5 chance | 0..100 % | 100 | off the pages  |
+| 9 | 2 steps | 1..32 | 16 |  |
+| 10 | 2 beats | 0..32 | 2 |  |
+| 11 | 2 offset | 0..31 | 4 |  |
+| 12 | 2 chance | 0..100 % | 100 |  |
+| 13 | 3 steps | 1..32 | 16 |  |
+| 14 | 3 beats | 0..32 | 4 |  |
+| 15 | 3 offset | 0..31 | 2 |  |
+| 16 | 3 chance | 0..100 % | 100 |  |
+| 17 | 4 steps | 1..32 | 16 |  |
+| 18 | 4 beats | 0..32 | 0 |  |
+| 19 | 4 offset | 0..31 | 0 |  |
+| 20 | 4 chance | 0..100 % | 100 |  |
+| 21 | 5 steps | 1..32 | 16 |  |
+| 22 | 5 beats | 0..32 | 0 |  |
+| 23 | 5 offset | 0..31 | 2 |  |
+| 24 | 5 chance | 0..100 % | 100 |  |
+| 25 | 1 note | 0..127 | 36 |  |
+| 26 | 1 vel | 1..127 | 110 |  |
+| 27 | - | | | |
+| 28 | - | | | |
+| 29 | 2 note | 0..127 | 38 |  |
+| 30 | 2 vel | 1..127 | 100 |  |
+| 31 | - | | | |
+| 32 | - | | | |
+| 33 | 3 note | 0..127 | 42 |  |
+| 34 | 3 vel | 1..127 | 80 |  |
+| 35 | - | | | |
+| 36 | - | | | |
+| 37 | 4 note | 0..127 | 39 |  |
+| 38 | 4 vel | 1..127 | 100 |  |
+| 39 | - | | | |
+| 40 | - | | | |
+| 41 | 5 note | 0..127 | 46 |  |
+| 42 | 5 vel | 1..127 | 90 |  |
 
 ### melody
 
@@ -136,22 +176,22 @@ Writes a melody in a key along a phrase, chord tones on strong beats; the chords
 
 - SOURCE only (it makes its own notes)
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 chords, 9-12 key, 13-16 shape, 17-20 notes
+- pages: 1-4 play, 5-8 key, 9-12 chords, 13-16 range, 17-20 feel
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
 | 1 | mode | 0..3 | 1 | 0 off, 1 melody, 2 chords, 3 both |
 | 2 | density | 0..100 % | 80 |  |
-| 3 | rate | -4..5 | 3 | -4 4/1, -3 2/1, -2 1/1, -1 1/2, 0 1/4, 1 1/8, 2 1/8T, 3 1/16, 4 1/16T, 5 1/32 |
+| 3 | step len | 0..15 | 13 | 0 4/1, 1 2/1, 2 1/1, 3 1/2., 4 1/2, 5 1/4., 6 1/2T, 7 1/4, 8 1/8., 9 1/4T, 10 1/8, 11 1/16., 12 1/8T, 13 1/16, 14 1/16T, 15 1/32 |
 | 4 | contour | 0..4 | 3 | 0 walk, 1 rise, 2 fall, 3 arch, 4 wave |
-| 5 | chords | 0..7 | 2 | 0 off, 1 held, 2 1564, 3 1645, 4 2511, 5 6415, 6 1415, 7 1765 |
-| 6 | chord len | 1..4 bar | 1 |  |
-| 7 | notes | 1..5 | 3 |  |
-| 8 | hits | 0..7 | 0 | 0 held, 1 1/bar, 2 2/bar, 3 3/bar, 4 4/bar, 5 6/bar, 6 8/bar, 7 16/bar |
-| 9 | root | -1..11 | -1 | -1 key, 0 C, 1 C#, 2 D, 3 Eb, 4 E, 5 F, 6 F#, 7 G, 8 Ab, 9 A, 10 Bb, 11 B |
-| 10 | scale | 0..5 | 0 | 0 Diaton, 1 Penta, 2 Triad, 3 Whole, 4 Dimin, 5 Chroma |
-| 11 | bright | -1..6 | -1 | -1 key, 0 Lydian, 1 Ionian, 2 Mixo, 3 Dorian, 4 Aeol, 5 Phryg, 6 Locr |
-| 12 | variant | 0..99 | 1 |  |
+| 5 | root | -1..11 | -1 | -1 key, 0 C, 1 C#, 2 D, 3 Eb, 4 E, 5 F, 6 F#, 7 G, 8 Ab, 9 A, 10 Bb, 11 B |
+| 6 | scale | 0..5 | 0 | 0 Diaton, 1 Penta, 2 Triad, 3 Whole, 4 Dimin, 5 Chroma |
+| 7 | bright | -1..6 | -1 | -1 key, 0 Lydian, 1 Ionian, 2 Mixo, 3 Dorian, 4 Aeol, 5 Phryg, 6 Locr |
+| 8 | variant | 0..99 | 1 |  |
+| 9 | chords | 0..7 | 2 | 0 off, 1 held, 2 1564, 3 1645, 4 2511, 5 6415, 6 1415, 7 1765 |
+| 10 | chord len | 1..4 bar | 1 |  |
+| 11 | notes | 1..5 | 3 |  |
+| 12 | hits | 0..7 | 0 | 0 held, 1 1/bar, 2 2/bar, 3 3/bar, 4 4/bar, 5 6/bar, 6 8/bar, 7 16/bar |
 | 13 | centre | 36..96 | 67 |  |
 | 14 | range | 5..24 st | 12 |  |
 | 15 | smooth | 0..4 | 2 |  |
@@ -165,6 +205,7 @@ Notes by their place in the bar: strong beats louder, weak ones dropped.
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 feel, 9-12 time
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -172,11 +213,12 @@ Notes by their place in the bar: strong beats louder, weak ones dropped.
 | 2 | unit | 0..1 | 0 | 0 /4, 1 /8 |
 | 3 | density | 1..100 % | 100 |  |
 | 4 | musical | 0..2 | 2 | 0 unif, 1 mixed, 2 metric |
-| 5 | select | 0..1 | 0 | 0 scrub, 1 reroll |
-| 6 | loop | 1..8 bar | 1 |  |
-| 7 | accent | 0..100 % | 50 |  |
-| 8 | velocity | 0..2 | 2 | 0 off, 1 set, 2 mix |
-| 9 | centre | 1..127 | 80 |  |
+| 5 | accent | 0..100 % | 50 |  |
+| 6 | velocity | 0..2 | 2 | 0 off, 1 set, 2 mix |
+| 7 | centre | 1..127 | 80 |  |
+| 8 | - | | | |
+| 9 | select | 0..1 | 0 | 0 scrub, 1 reroll |
+| 10 | loop | 1..8 bar | 1 |  |
 
 ### scale
 
@@ -184,6 +226,7 @@ Moves notes into a key (or drops the others), then shifts them by degrees.
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 key
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -205,7 +248,7 @@ Up to 64 steps: REC records as it plays (length rec: the take's), the step page 
 |---|---|---|---|---|
 | 1 | mode | 0..1 | 1 | 0 off, 1 run |
 | 2 | length | 0..64 | 0 |  |
-| 3 | rate | -4..5 | 3 | -4 4/1, -3 2/1, -2 1/1, -1 1/2, 0 1/4, 1 1/8, 2 1/8T, 3 1/16, 4 1/16T, 5 1/32 |
+| 3 | step len | 0..15 | 13 | 0 4/1, 1 2/1, 2 1/1, 3 1/2., 4 1/2, 5 1/4., 6 1/2T, 7 1/4, 8 1/8., 9 1/4T, 10 1/8, 11 1/16., 12 1/8T, 13 1/16, 14 1/16T, 15 1/32 |
 | 4 | gate | 10..100 % | 100 |  |
 | 5 | rec gate | 0..31 | 1 |  |
 | 6 | rec acc | 0..1 | 0 | 0 off, 1 accent |
@@ -333,7 +376,7 @@ Up to 64 steps: REC records as it plays (length rec: the take's), the step page 
 | 128 | chord 56 | 0..1.67772e+07 | 0 |  |
 | - | mode | 0..1 | 1 | off the pages 0 off, 1 run |
 | - | length | 0..64 | 0 | off the pages  |
-| - | rate | -4..5 | 3 | off the pages -4 4/1, -3 2/1, -2 1/1, -1 1/2, 0 1/4, 1 1/8, 2 1/8T, 3 1/16, 4 1/16T, 5 1/32 |
+| - | step len | 0..15 | 13 | off the pages 0 4/1, 1 2/1, 2 1/1, 3 1/2., 4 1/2, 5 1/4., 6 1/2T, 7 1/4, 8 1/8., 9 1/4T, 10 1/8, 11 1/16., 12 1/8T, 13 1/16, 14 1/16T, 15 1/32 |
 | - | gate | 10..100 % | 100 | off the pages  |
 | - | rec gate | 0..31 | 1 | off the pages  |
 | - | rec acc | 0..1 | 0 | off the pages 0 off, 1 accent |
@@ -407,12 +450,34 @@ Up to 64 steps: REC records as it plays (length rec: the take's), the step page 
 | - | chord 2 | 0..1.67772e+07 | 0 | off the pages  |
 | - | chord 3 | 0..1.67772e+07 | 0 | off the pages  |
 
+### seq2
+
+A piano roll: notes fall onto the keys. REC records as played (length rec: the take sets it).
+
+- SOURCE only (it makes its own notes)
+- MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 pattern
+
+| # | parameter | range | default | |
+|---|---|---|---|---|
+| 1 | length | 0..128 | 0 |  |
+| 2 | quantize | 0..4 | 0 | 0 off, 1 1/32, 2 1/16, 3 1/8, 4 1/4 |
+| 3 | zoom | 4..32 | 16 |  |
+| 4 | octaves | 1..3 | 3 |  |
+| 5 | at | 0..127 | 0 |  |
+| 6 | key | 0..127 | 60 |  |
+| 7 | note len | 0..64 | 0 |  |
+| 8 | note vel | 1..127 | 100 |  |
+| - | low | 0..6 | 2 | off the pages 0 C0, 1 C1, 2 C2, 3 C3, 4 C4, 5 C5, 6 C6 |
+| - | rec mode | 0..1 | 0 | off the pages 0 dub, 1 replace |
+
 ### turing
 
 Looping random notes from the held keys; change sets how often the loop mutates.
 
 - SOURCE only (it makes its own notes)
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 feel, 9-12 time
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -422,9 +487,10 @@ Looping random notes from the held keys; change sets how often the loop mutates.
 | 4 | range | 1..4 oct | 2 |  |
 | 5 | density | 0..100 % | 75 |  |
 | 6 | accent | 0..100 % | 40 |  |
-| 7 | rate | -2..8 /bt | 4 |  |
-| 8 | gate | 5..100 % | 60 |  |
-| 9 | stopped | 0..1 | 0 | 0 plays, 1 waits |
+| 7 | gate | 5..100 % | 60 |  |
+| 8 | - | | | |
+| 9 | rate | -2..8 /bt | 4 |  |
+| 10 | stopped | 0..1 | 0 | 0 plays, 1 waits |
 
 ### vary
 
@@ -432,6 +498,7 @@ Notes dropped, ratcheted, an octave off or softer by chance, free or the same ea
 
 - SOURCE or MIDI FX
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 feel
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -439,9 +506,9 @@ Notes dropped, ratcheted, an octave off or softer by chance, free or the same ea
 | 2 | skip | 0..8 | 0 |  |
 | 3 | repeat | 0..100 % | 0 |  |
 | 4 | hits | 2..8 | 3 |  |
-| 5 | rate | 2..8 /bt | 4 |  |
-| 6 | octave | -100..100 % | 0 |  |
-| 7 | soften | 0..100 % | 0 |  |
+| 5 | octave | -100..100 % | 0 |  |
+| 6 | soften | 0..100 % | 0 |  |
+| 7 | rate | 2..8 /bt | 4 |  |
 | 8 | loop | 0..8 bar | 0 |  |
 
 ## VOICE (engines)
@@ -451,7 +518,7 @@ Notes dropped, ratcheted, an octave off or softer by chance, free or the same ea
 Mono bass: saw or square into a resonant 4-pole filter; loud notes accent, overlaps slide.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 tone, 9-12 out
+- pages: 1-4 play, 5-8 tone, 9-12 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -459,10 +526,10 @@ Mono bass: saw or square into a resonant 4-pole filter; loud notes accent, overl
 | 2 | reso | 0..100 % | 70 |  |
 | 3 | env mod | 0..100 % | 60 |  |
 | 4 | decay | 30..3000 ms | 300 |  |
-| 5 | accent | 0..100 % | 60 |  |
-| 6 | slide | 5..500 ms | 60 |  |
-| 7 | drive | 0..100 % | 20 |  |
-| 8 | wave | 0..1 | 0 |  |
+| 5 | wave | 0..1 | 0 |  |
+| 6 | drive | 0..100 % | 20 |  |
+| 7 | accent | 0..100 % | 60 |  |
+| 8 | slide | 5..500 ms | 60 |  |
 | 9 | tune | -12..12 st | 0 |  |
 | 10 | volume | 0..100 % | 60 |  |
 
@@ -471,7 +538,7 @@ Mono bass: saw or square into a resonant 4-pole filter; loud notes accent, overl
 Blown pipes: sax, trumpet, whistle, recorder, pan pipes; a player shapes each note.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 feel
+- pages: 1-4 play, 5-8 motion
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -481,15 +548,15 @@ Blown pipes: sax, trumpet, whistle, recorder, pan pipes; a player shapes each no
 | 4 | noise | 0..100 % | 30 |  |
 | 5 | vibrato | 0..100 % | 40 |  |
 | 6 | expr | 0..100 % | 70 |  |
-| 7 | glide | 0..400 ms | 60 |  |
-| 8 | scoop | 0..100 % | 50 |  |
+| 7 | scoop | 0..100 % | 50 |  |
+| 8 | glide | 0..400 ms | 60 |  |
 
 ### chiptune
 
 Chiptune: a square arpeggiating a chord over a triangle bass, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 amp, 9-12 env, 13-16 out
+- pages: 1-4 play, 5-8 env, 9-12 motion, 13-16 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -515,7 +582,7 @@ Chiptune: a square arpeggiating a chord over a triangle bass, after Emilie Gille
 No notes: slow partials on the set's key. A key moves the root; a mute swells away.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 shape, 9-12 key, 13-16 time
+- pages: 1-4 play, 5-8 key, 9-12 tone, 13-16 motion
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -523,14 +590,14 @@ No notes: slow partials on the set's key. A key moves the root; a mute swells aw
 | 2 | motion | 0..100 % | 40 |  |
 | 3 | choir | 0..100 % | 0 |  |
 | 4 | breath | 0..100 % | 0 |  |
-| 5 | spread | 0..100 % | 50 |  |
-| 6 | air | 0..100 % | 10 |  |
-| 7 | vowel | 0..100 % | 50 |  |
-| 8 | stack | 0..100 % | 0 |  |
-| 9 | root | -1..11 | -1 | -1 key, 0 C, 1 C#, 2 D, 3 Eb, 4 E, 5 F, 6 F#, 7 G, 8 Ab, 9 A, 10 Bb, 11 B |
-| 10 | octave | 1..4 | 2 |  |
-| 11 | degree | 1..7 | 1 | 1 1, 2 2, 3 3, 4 4, 5 5, 6 6, 7 7 |
-| 12 | chart | 0..6 | 0 | 0 off, 1 1564, 2 1645, 3 2511, 4 6415, 5 1415, 6 1765 |
+| 5 | root | -1..11 | -1 | -1 key, 0 C, 1 C#, 2 D, 3 Eb, 4 E, 5 F, 6 F#, 7 G, 8 Ab, 9 A, 10 Bb, 11 B |
+| 6 | octave | 1..4 | 2 |  |
+| 7 | degree | 1..7 | 1 | 1 1, 2 2, 3 3, 4 4, 5 5, 6 6, 7 7 |
+| 8 | chart | 0..6 | 0 | 0 off, 1 1564, 2 1645, 3 2511, 4 6415, 5 1415, 6 1765 |
+| 9 | spread | 0..100 % | 50 |  |
+| 10 | air | 0..100 % | 10 |  |
+| 11 | vowel | 0..100 % | 50 |  |
+| 12 | stack | 0..100 % | 0 |  |
 | 13 | chord len | 1..4 bar | 1 |  |
 | 14 | swell | 0..10 s | 3 |  |
 
@@ -561,6 +628,7 @@ Drum kit: each note a drum by its place in the octave, as the General MIDI kit.
 A fire, no notes: a low roar, crackles in runs, a deep pop now and then. A key stokes it.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 tone
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -577,7 +645,7 @@ A fire, no notes: a low roar, crackles in runs, a deep pop now and then. A key s
 Matrix FM, 6 voices: four operators, any into any, an envelope each. Bells, keys, bass.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 overall, 5-8 matrix, 9-12 ops, 13-16 env, 17-20 play
+- pages: 1-4 play, 5-8 op 1, 9-12 op 2, 13-16 op 3, 17-20 op 4, 21-24 into 1, 25-28 into 2, 29-32 into 3, 33-36 into 4, 37-40 op 1, 41-44 op 2, 45-48 op 3, 49-52 op 4, 53-56 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -585,67 +653,63 @@ Matrix FM, 6 voices: four operators, any into any, an envelope each. Bells, keys
 | 2 | time | 25..400 % | 100 |  |
 | 3 | velocity | 0..100 % | 50 |  |
 | 4 | volume | 0..100 % | 60 |  |
-| 5 | cell | 0..19 | 1 | 0 fb 1, 1 2>1, 2 3>1, 3 4>1, 4 1>2, 5 fb 2, 6 3>2, 7 4>2, 8 1>3, 9 2>3, 10 fb 3, 11 4>3, 12 1>4, 13 2>4, 14 3>4, 15 fb 4, 16 out 1, 17 out 2, 18 out 3, 19 out 4 |
-| 6 | 2>1 | -100..100 % | 50 |  |
-| 7 | sus 2 | 0..100 % | 20 |  |
-| 8 | - | | | |
-| 9 | op | 0..3 | 0 | 0 op 1, 1 op 2, 2 op 3, 3 op 4 |
-| 10 | ratio 1 | 0..19 | 1 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
-| 11 | fine 1 | 0.5..1.5 x | 1 |  |
-| 12 | detune 1 | -50..50 ct | 0 |  |
-| 13 | env op | 0..4 | 0 | 0 op 1, 1 op 2, 2 op 3, 3 op 4, 4 all |
-| 14 | atk 1 | 1..5000 ms | 2 |  |
-| 15 | dec 1 | 10..10000 ms | 1500 |  |
-| 16 | rel 1 | 5..5000 ms | 300 |  |
-| 17 | spread | 0..100 % | 50 |  |
-| 18 | glide | 0..100 % | 0 |  |
-| - | fb 1 | -100..100 % | 0 | off the pages  |
-| - | 3>1 | -100..100 % | 0 | off the pages  |
-| - | 4>1 | -100..100 % | 0 | off the pages  |
-| - | 1>2 | -100..100 % | 0 | off the pages  |
-| - | fb 2 | -100..100 % | 0 | off the pages  |
-| - | 3>2 | -100..100 % | 0 | off the pages  |
-| - | 4>2 | -100..100 % | 0 | off the pages  |
-| - | 1>3 | -100..100 % | 0 | off the pages  |
-| - | 2>3 | -100..100 % | 0 | off the pages  |
-| - | fb 3 | -100..100 % | 0 | off the pages  |
-| - | 4>3 | -100..100 % | 30 | off the pages  |
-| - | 1>4 | -100..100 % | 0 | off the pages  |
-| - | 2>4 | -100..100 % | 0 | off the pages  |
-| - | 3>4 | -100..100 % | 0 | off the pages  |
-| - | fb 4 | -100..100 % | 0 | off the pages  |
-| - | out 1 | -100..100 % | 100 | off the pages  |
-| - | out 2 | -100..100 % | 0 | off the pages  |
-| - | out 3 | -100..100 % | 60 | off the pages  |
-| - | out 4 | -100..100 % | 0 | off the pages  |
-| - | ratio 2 | 0..19 | 1 | off the pages 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
-| - | ratio 3 | 0..19 | 1 | off the pages 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
-| - | ratio 4 | 0..19 | 17 | off the pages 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
-| - | fine 2 | 0.5..1.5 x | 1 | off the pages  |
-| - | fine 3 | 0.5..1.5 x | 1 | off the pages  |
-| - | fine 4 | 0.5..1.5 x | 1 | off the pages  |
-| - | detune 2 | -50..50 ct | 0 | off the pages  |
-| - | detune 3 | -50..50 ct | 0 | off the pages  |
-| - | detune 4 | -50..50 ct | 0 | off the pages  |
-| - | sus 1 | 0..100 % | 30 | off the pages  |
-| - | atk 2 | 1..5000 ms | 2 | off the pages  |
-| - | dec 2 | 10..10000 ms | 600 | off the pages  |
-| - | rel 2 | 5..5000 ms | 300 | off the pages  |
-| - | atk 3 | 1..5000 ms | 2 | off the pages  |
-| - | dec 3 | 10..10000 ms | 1500 | off the pages  |
-| - | sus 3 | 0..100 % | 30 | off the pages  |
-| - | rel 3 | 5..5000 ms | 300 | off the pages  |
-| - | atk 4 | 1..5000 ms | 2 | off the pages  |
-| - | dec 4 | 10..10000 ms | 600 | off the pages  |
-| - | sus 4 | 0..100 % | 20 | off the pages  |
-| - | rel 4 | 5..5000 ms | 300 | off the pages  |
+| 5 | ratio 1 | 0..19 | 1 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
+| 6 | fine 1 | 0.5..1.5 x | 1 |  |
+| 7 | detune 1 | -50..50 ct | 0 |  |
+| 8 | out 1 | -100..100 % | 100 |  |
+| 9 | ratio 2 | 0..19 | 1 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
+| 10 | fine 2 | 0.5..1.5 x | 1 |  |
+| 11 | detune 2 | -50..50 ct | 0 |  |
+| 12 | out 2 | -100..100 % | 0 |  |
+| 13 | ratio 3 | 0..19 | 1 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
+| 14 | fine 3 | 0.5..1.5 x | 1 |  |
+| 15 | detune 3 | -50..50 ct | 0 |  |
+| 16 | out 3 | -100..100 % | 60 |  |
+| 17 | ratio 4 | 0..19 | 17 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
+| 18 | fine 4 | 0.5..1.5 x | 1 |  |
+| 19 | detune 4 | -50..50 ct | 0 |  |
+| 20 | out 4 | -100..100 % | 0 |  |
+| 21 | fb 1 | -100..100 % | 0 |  |
+| 22 | 2>1 | -100..100 % | 50 |  |
+| 23 | 3>1 | -100..100 % | 0 |  |
+| 24 | 4>1 | -100..100 % | 0 |  |
+| 25 | 1>2 | -100..100 % | 0 |  |
+| 26 | fb 2 | -100..100 % | 0 |  |
+| 27 | 3>2 | -100..100 % | 0 |  |
+| 28 | 4>2 | -100..100 % | 0 |  |
+| 29 | 1>3 | -100..100 % | 0 |  |
+| 30 | 2>3 | -100..100 % | 0 |  |
+| 31 | fb 3 | -100..100 % | 0 |  |
+| 32 | 4>3 | -100..100 % | 30 |  |
+| 33 | 1>4 | -100..100 % | 0 |  |
+| 34 | 2>4 | -100..100 % | 0 |  |
+| 35 | 3>4 | -100..100 % | 0 |  |
+| 36 | fb 4 | -100..100 % | 0 |  |
+| 37 | atk 1 | 1..5000 ms | 2 |  |
+| 38 | dec 1 | 10..10000 ms | 1500 |  |
+| 39 | sus 1 | 0..100 % | 30 |  |
+| 40 | rel 1 | 5..5000 ms | 300 |  |
+| 41 | atk 2 | 1..5000 ms | 2 |  |
+| 42 | dec 2 | 10..10000 ms | 600 |  |
+| 43 | sus 2 | 0..100 % | 20 |  |
+| 44 | rel 2 | 5..5000 ms | 300 |  |
+| 45 | atk 3 | 1..5000 ms | 2 |  |
+| 46 | dec 3 | 10..10000 ms | 1500 |  |
+| 47 | sus 3 | 0..100 % | 30 |  |
+| 48 | rel 3 | 5..5000 ms | 300 |  |
+| 49 | atk 4 | 1..5000 ms | 2 |  |
+| 50 | dec 4 | 10..10000 ms | 600 |  |
+| 51 | sus 4 | 0..100 % | 20 |  |
+| 52 | rel 4 | 5..5000 ms | 300 |  |
+| 53 | spread | 0..100 % | 50 |  |
+| 54 | glide | 0..100 % | 0 |  |
 
 ### fm2
 
 Two-operator FM, 6 voices: each into the other and itself. Shelved: fm with two costs the same.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 overall, 5-8 matrix, 9-12 ops, 13-16 env, 17-20 play
+- pages: 1-4 play, 5-8 op 1, 9-12 op 2, 13-16 into 1, 17-20 into 2, 21-24 op 1, 25-28 op 2, 29-32 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -653,39 +717,39 @@ Two-operator FM, 6 voices: each into the other and itself. Shelved: fm with two 
 | 2 | time | 25..400 % | 100 |  |
 | 3 | velocity | 0..100 % | 50 |  |
 | 4 | volume | 0..100 % | 60 |  |
-| 5 | cell | 0..5 | 1 | 0 fb 1, 1 2>1, 2 1>2, 3 fb 2, 4 out 1, 5 out 2 |
-| 6 | 2>1 | -100..100 % | 45 |  |
-| 7 | sus 2 | 0..100 % | 0 |  |
-| 8 | - | | | |
-| 9 | op | 0..1 | 0 | 0 op 1, 1 op 2 |
-| 10 | ratio 1 | 0..19 | 1 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
-| 11 | fine 1 | 0.5..1.5 x | 1 |  |
-| 12 | detune 1 | -50..50 ct | 0 |  |
-| 13 | env op | 0..2 | 0 | 0 op 1, 1 op 2, 2 all |
-| 14 | atk 1 | 1..5000 ms | 2 |  |
-| 15 | dec 1 | 10..10000 ms | 800 |  |
-| 16 | rel 1 | 5..5000 ms | 200 |  |
-| 17 | spread | 0..100 % | 50 |  |
-| 18 | glide | 0..100 % | 0 |  |
-| - | fb 1 | -100..100 % | 0 | off the pages  |
-| - | 1>2 | -100..100 % | 0 | off the pages  |
-| - | fb 2 | -100..100 % | 0 | off the pages  |
-| - | out 1 | -100..100 % | 100 | off the pages  |
-| - | out 2 | -100..100 % | 0 | off the pages  |
-| - | ratio 2 | 0..19 | 3 | off the pages 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
-| - | fine 2 | 0.5..1.5 x | 1 | off the pages  |
-| - | detune 2 | -50..50 ct | 0 | off the pages  |
-| - | sus 1 | 0..100 % | 0 | off the pages  |
-| - | atk 2 | 1..5000 ms | 2 | off the pages  |
-| - | dec 2 | 10..10000 ms | 500 | off the pages  |
-| - | rel 2 | 5..5000 ms | 200 | off the pages  |
+| 5 | ratio 1 | 0..19 | 1 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
+| 6 | fine 1 | 0.5..1.5 x | 1 |  |
+| 7 | detune 1 | -50..50 ct | 0 |  |
+| 8 | out 1 | -100..100 % | 100 |  |
+| 9 | ratio 2 | 0..19 | 3 | 0 0.5, 1 1, 2 1.41, 3 2, 4 2.5, 5 3, 6 3.5, 7 4, 8 5, 9 6, 10 7, 11 8, 12 9, 13 10, 14 11, 15 12, 16 13, 17 14, 18 15, 19 16 |
+| 10 | fine 2 | 0.5..1.5 x | 1 |  |
+| 11 | detune 2 | -50..50 ct | 0 |  |
+| 12 | out 2 | -100..100 % | 0 |  |
+| 13 | fb 1 | -100..100 % | 0 |  |
+| 14 | 2>1 | -100..100 % | 45 |  |
+| 15 | - | | | |
+| 16 | - | | | |
+| 17 | 1>2 | -100..100 % | 0 |  |
+| 18 | fb 2 | -100..100 % | 0 |  |
+| 19 | - | | | |
+| 20 | - | | | |
+| 21 | atk 1 | 1..5000 ms | 2 |  |
+| 22 | dec 1 | 10..10000 ms | 800 |  |
+| 23 | sus 1 | 0..100 % | 0 |  |
+| 24 | rel 1 | 5..5000 ms | 200 |  |
+| 25 | atk 2 | 1..5000 ms | 2 |  |
+| 26 | dec 2 | 10..10000 ms | 500 |  |
+| 27 | sus 2 | 0..100 % | 0 |  |
+| 28 | rel 2 | 5..5000 ms | 200 |  |
+| 29 | spread | 0..100 % | 50 |  |
+| 30 | glide | 0..100 % | 0 |  |
 
 ### fold
 
 Waveshaper and wavefolder, poly: a slope shaped and folded, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 amp, 9-12 env, 13-16 out
+- pages: 1-4 play, 5-8 env, 9-12 motion, 13-16 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -711,6 +775,7 @@ Waveshaper and wavefolder, poly: a slope shaped and folded, after Emilie Gillet.
 General MIDI: a soundfont's 128 programs and a drum kit.
 
 - MIT, TinySoundFont
+- pages: 1-4 play
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -723,7 +788,7 @@ Macro oscillator, mono: 24 models, from analogue and FM to speech, strings and d
 
 - mono: Shuttle runs it as several voices (MIX voices)
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 env, 9-12 out
+- pages: 1-4 play, 5-8 env, 9-12 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -744,7 +809,7 @@ Macro oscillator, mono: 24 models, from analogue and FM to speech, strings and d
 Modal resonator, poly: struck strings, bars and bells, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 env, 9-12 out
+- pages: 1-4 play, 5-8 env, 9-12 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -770,6 +835,7 @@ Modal resonator, poly: struck strings, bars and bells, after Emilie Gillet.
 Modal resonator: struck or bowed bars, plates, strings and bells; bow: the keys bow it.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -778,16 +844,16 @@ Modal resonator: struck or bowed bars, plates, strings and bells; bow: the keys 
 | 3 | damping | 0..100 % | 50 |  |
 | 4 | position | 0..100 % | 70 |  |
 | 5 | exciter | 0..100 % | 20 |  |
-| 6 | voices | 1..4 | 2 |  |
-| 7 | volume | 0..100 % | 70 |  |
-| 8 | bow | 0..100 % | 0 |  |
+| 6 | bow | 0..100 % | 0 |  |
+| 7 | voices | 1..4 | 2 |  |
+| 8 | volume | 0..100 % | 70 |  |
 
 ### organism
 
 Eight sines in pairs on the set's key, each modulating the next in a ring. A key moves the root.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 shape, 9-12 key
+- pages: 1-4 play, 5-8 key, 9-12 tone
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -795,21 +861,21 @@ Eight sines in pairs on the set's key, each modulating the next in a ring. A key
 | 2 | self | 0..100 % | 15 |  |
 | 3 | hyper | 0..100 % | 50 |  |
 | 4 | rate | 0.05..12 Hz | 0.7 |  |
-| 5 | beat | 0..100 % | 30 |  |
-| 6 | motion | 0..100 % | 50 |  |
-| 7 | grit | 0..100 % | 0 |  |
-| 8 | mode | 0..2 | 0 | 0 and, 1 or, 2 xor |
-| 9 | root | -1..11 | -1 | -1 key, 0 C, 1 C#, 2 D, 3 Eb, 4 E, 5 F, 6 F#, 7 G, 8 Ab, 9 A, 10 Bb, 11 B |
-| 10 | octave | 1..4 | 2 |  |
-| 11 | pairs | 1..4 | 4 |  |
-| 12 | swell | 0..10 s | 3 |  |
+| 5 | root | -1..11 | -1 | -1 key, 0 C, 1 C#, 2 D, 3 Eb, 4 E, 5 F, 6 F#, 7 G, 8 Ab, 9 A, 10 Bb, 11 B |
+| 6 | octave | 1..4 | 2 |  |
+| 7 | pairs | 1..4 | 4 |  |
+| 8 | swell | 0..10 s | 3 |  |
+| 9 | beat | 0..100 % | 30 |  |
+| 10 | motion | 0..100 % | 50 |  |
+| 11 | grit | 0..100 % | 0 |  |
+| 12 | mode | 0..2 | 0 | 0 and, 1 or, 2 xor |
 
 ### pd
 
 Phase distortion, poly: a sine bent by a second oscillator, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 amp, 9-12 env, 13-16 out
+- pages: 1-4 play, 5-8 env, 9-12 motion, 13-16 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -835,7 +901,7 @@ Phase distortion, poly: a sine bent by a second oscillator, after Emilie Gillet.
 Plucked string, poly: a sitar's buzz to a stiff wire, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 env, 9-12 out
+- pages: 1-4 play, 5-8 env, 9-12 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -860,7 +926,7 @@ Plucked string, poly: a sitar's buzz to a stiff wire, after Emilie Gillet.
 Virtual analogue, 8 voices: saw or pulse into a resonant filter with its own envelope.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 filter, 5-8 env, 9-12 osc
+- pages: 1-4 play, 5-8 source, 9-12 env
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -868,19 +934,21 @@ Virtual analogue, 8 voices: saw or pulse into a resonant filter with its own env
 | 2 | reso | 0..95 % | 20 |  |
 | 3 | env amt | 0..6 oct | 2 |  |
 | 4 | width | 5..95 % | 50 |  |
-| 5 | attack | 1..5000 ms | 5 |  |
-| 6 | decay | 1..5000 ms | 300 |  |
-| 7 | sustain | 0..100 % | 60 |  |
-| 8 | release | 1..5000 ms | 300 |  |
-| 9 | wave | 0..1 | 0 |  |
-| 10 | spread | 0..100 % | 50 |  |
-| 11 | volume | 0..100 % | 60 |  |
+| 5 | wave | 0..1 | 0 |  |
+| 6 | spread | 0..100 % | 50 |  |
+| 7 | volume | 0..100 % | 60 |  |
+| 8 | - | | | |
+| 9 | attack | 1..5000 ms | 5 |  |
+| 10 | decay | 1..5000 ms | 300 |  |
+| 11 | sustain | 0..100 % | 60 |  |
+| 12 | release | 1..5000 ms | 300 |  |
 
 ### rain
 
 Rain, no notes: far drops, near ones pattering, a few on water. A key brings a shower.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 tone
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -897,7 +965,7 @@ Rain, no notes: far drops, near ones pattering, a few on water. A key brings a s
 Slices of samples on keys: a kit, a chop, or one slice played chromatically.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 slice, 9-12 more, 13-16 pitch
+- pages: 1-4 play, 5-8 slice, 9-12 env, 13-16 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -907,12 +975,12 @@ Slices of samples on keys: a kit, a chop, or one slice played chromatically.
 | 4 | speed | 0.25..4 x | 1 |  |
 | 5 | start | 0..100 % | 0 |  |
 | 6 | end | 0..100 % | 100 |  |
-| 7 | attack | 0..100 % | 0 |  |
-| 8 | decay | 0..100 % | 100 |  |
-| 9 | reverse | 0..1 | 0 | 0 forward, 1 reverse |
-| 10 | choke | 0..4 | 0 |  |
-| 11 | loop | 0..1 | 0 | 0 off, 1 on |
-| 12 | gate | 0..1 | 0 | 0 off, 1 on |
+| 7 | reverse | 0..1 | 0 | 0 forward, 1 reverse |
+| 8 | loop | 0..1 | 0 | 0 off, 1 on |
+| 9 | attack | 0..100 % | 0 |  |
+| 10 | decay | 0..100 % | 100 |  |
+| 11 | gate | 0..1 | 0 | 0 off, 1 on |
+| 12 | choke | 0..4 | 0 |  |
 | 13 | root | 0..127 | 60 |  |
 | 14 | fine | -100..100 ct | 0 |  |
 | 15 | tune | -24..24 st | 0 |  |
@@ -925,7 +993,7 @@ Slices of samples on keys: a kit, a chop, or one slice played chromatically.
 Speech, poly: formants, SAM and LPC words, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 amp, 9-12 env, 13-16 out
+- pages: 1-4 play, 5-8 env, 9-12 motion, 13-16 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -951,6 +1019,7 @@ Speech, poly: formants, SAM and LPC words, after Emilie Gillet.
 Waves on a shore, no notes: swell, crash, foam, the sea between. A key brings a wave.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 tone
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -967,7 +1036,7 @@ Waves on a shore, no notes: swell, crash, foam, the sea between. A key brings a 
 Wave terrain, poly: a circle read across a surface, after Emilie Gillet.
 
 - MIT, after Emilie Gillet
-- pages: 1-4 sound, 5-8 amp, 9-12 env, 13-16 out
+- pages: 1-4 play, 5-8 env, 9-12 motion, 13-16 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -993,7 +1062,7 @@ Wave terrain, poly: a circle read across a surface, after Emilie Gillet.
 A drum kit of wavetable sweeps, noise and clicks, a drum a key as drums'. A prototype.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 kit, 5-8 wave, 9-12 motion, 13-16 body, 17-20 noise, 21-24 shape
+- pages: 1-4 play, 5-8 kick, 9-12 zap, 13-16 snare, 17-20 clap, 21-24 metal, 25-28 tom, 29-32 hat, 33-36 kick, 37-40 zap, 41-44 snare, 45-48 clap, 49-52 metal, 53-56 tom, 57-60 hat, 61-64 kick, 65-68 zap, 69-72 snare, 73-76 clap, 77-80 metal, 81-84 tom, 85-88 hat, 89-92 kick, 93-96 zap, 97-100 snare, 101-104 clap, 105-108 metal, 109-112 tom, 113-116 hat
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1001,123 +1070,125 @@ A drum kit of wavetable sweeps, noise and clicks, a drum a key as drums'. A prot
 | 2 | decay | -100..100 % | 0 |  |
 | 3 | crunch | 0..100 % | 10 |  |
 | 4 | volume | 0..100 % | 70 |  |
-| 5 | wave of | 0..7 | 0 | 0 kick, 1 zap, 2 snare, 3 clap, 4 metal, 5 tom, 6 hat, 7 all |
-| 6 | kick bank | 0..11 | 0 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
-| 7 | kick start | 0..100 % | 25 |  |
-| 8 | kick end | 0..100 % | 0 |  |
-| 9 | motion of | 0..7 | 0 | 0 kick, 1 zap, 2 snare, 3 clap, 4 metal, 5 tom, 6 hat, 7 all |
-| 10 | kick sweep | 1..2000 ms | 70 |  |
-| 11 | kick curve | -100..100 % | 60 |  |
-| 12 | kick drop | -48..48 st | 26 |  |
-| 13 | body of | 0..7 | 0 | 0 kick, 1 zap, 2 snare, 3 clap, 4 metal, 5 tom, 6 hat, 7 all |
-| 14 | kick tune | 20..4000 Hz | 48 |  |
-| 15 | kick decay | 5..3000 ms | 420 |  |
-| 16 | kick level | 0..100 % | 80 |  |
-| 17 | noise of | 0..7 | 0 | 0 kick, 1 zap, 2 snare, 3 clap, 4 metal, 5 tom, 6 hat, 7 all |
-| 18 | kick noise | 0..100 % | 0 |  |
-| 19 | kick band | 100..20000 Hz | 2000 |  |
-| 20 | kick click | 0..100 % | 20 |  |
-| 21 | shape of | 0..6 | 0 | 0 kick, 1 zap, 2 snare, 3 clap, 4 metal, 5 tom, 6 hat |
-| 22 | kick tick | 0..4 | 0 | 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
-| 23 | kick scan | 0..4 | 0 | 0 once, 1 back, 2 loop, 3 swing, 4 random |
-| 24 | kick fm | 0..100 % | 0 |  |
-| - | zap bank | 0..11 | 3 | off the pages 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
-| - | zap start | 0..100 % | 100 | off the pages  |
-| - | zap end | 0..100 % | 0 | off the pages  |
-| - | zap sweep | 1..2000 ms | 140 | off the pages  |
-| - | zap curve | -100..100 % | 50 | off the pages  |
-| - | zap drop | -48..48 st | 36 | off the pages  |
-| - | zap tune | 20..4000 Hz | 140 | off the pages  |
-| - | zap decay | 5..3000 ms | 180 | off the pages  |
-| - | zap level | 0..100 % | 70 | off the pages  |
-| - | zap noise | 0..100 % | 0 | off the pages  |
-| - | zap band | 100..20000 Hz | 4000 | off the pages  |
-| - | zap click | 0..100 % | 0 | off the pages  |
-| - | snare bank | 0..11 | 4 | off the pages 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
-| - | snare start | 0..100 % | 55 | off the pages  |
-| - | snare end | 0..100 % | 15 | off the pages  |
-| - | snare sweep | 1..2000 ms | 90 | off the pages  |
-| - | snare curve | -100..100 % | 30 | off the pages  |
-| - | snare drop | -48..48 st | 10 | off the pages  |
-| - | snare tune | 20..4000 Hz | 190 | off the pages  |
-| - | snare decay | 5..3000 ms | 230 | off the pages  |
-| - | snare level | 0..100 % | 85 | off the pages  |
-| - | snare noise | 0..100 % | 65 | off the pages  |
-| - | snare band | 100..20000 Hz | 3800 | off the pages  |
-| - | snare click | 0..100 % | 25 | off the pages  |
-| - | clap bank | 0..11 | 2 | off the pages 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
-| - | clap start | 0..100 % | 40 | off the pages  |
-| - | clap end | 0..100 % | 40 | off the pages  |
-| - | clap sweep | 1..2000 ms | 10 | off the pages  |
-| - | clap curve | -100..100 % | 0 | off the pages  |
-| - | clap drop | -48..48 st | 0 | off the pages  |
-| - | clap tune | 20..4000 Hz | 900 | off the pages  |
-| - | clap decay | 5..3000 ms | 240 | off the pages  |
-| - | clap level | 0..100 % | 80 | off the pages  |
-| - | clap noise | 0..100 % | 90 | off the pages  |
-| - | clap band | 100..20000 Hz | 1300 | off the pages  |
-| - | clap click | 0..100 % | 0 | off the pages  |
-| - | metal bank | 0..11 | 5 | off the pages 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
-| - | metal start | 0..100 % | 60 | off the pages  |
-| - | metal end | 0..100 % | 15 | off the pages  |
-| - | metal sweep | 1..2000 ms | 300 | off the pages  |
-| - | metal curve | -100..100 % | 0 | off the pages  |
-| - | metal drop | -48..48 st | 0 | off the pages  |
-| - | metal tune | 20..4000 Hz | 540 | off the pages  |
-| - | metal decay | 5..3000 ms | 520 | off the pages  |
-| - | metal level | 0..100 % | 70 | off the pages  |
-| - | metal noise | 0..100 % | 10 | off the pages  |
-| - | metal band | 100..20000 Hz | 8000 | off the pages  |
-| - | metal click | 0..100 % | 20 | off the pages  |
-| - | tom bank | 0..11 | 0 | off the pages 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
-| - | tom start | 0..100 % | 45 | off the pages  |
-| - | tom end | 0..100 % | 5 | off the pages  |
-| - | tom sweep | 1..2000 ms | 110 | off the pages  |
-| - | tom curve | -100..100 % | 40 | off the pages  |
-| - | tom drop | -48..48 st | 7 | off the pages  |
-| - | tom tune | 20..4000 Hz | 105 | off the pages  |
-| - | tom decay | 5..3000 ms | 360 | off the pages  |
-| - | tom level | 0..100 % | 55 | off the pages  |
-| - | tom noise | 0..100 % | 10 | off the pages  |
-| - | tom band | 100..20000 Hz | 1500 | off the pages  |
-| - | tom click | 0..100 % | 25 | off the pages  |
-| - | hat bank | 0..11 | 5 | off the pages 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
-| - | hat start | 0..100 % | 55 | off the pages  |
-| - | hat end | 0..100 % | 30 | off the pages  |
-| - | hat sweep | 1..2000 ms | 60 | off the pages  |
-| - | hat curve | -100..100 % | 0 | off the pages  |
-| - | hat drop | -48..48 st | 0 | off the pages  |
-| - | hat tune | 20..4000 Hz | 850 | off the pages  |
-| - | hat decay | 5..3000 ms | 110 | off the pages  |
-| - | hat level | 0..100 % | 65 | off the pages  |
-| - | hat noise | 0..100 % | 70 | off the pages  |
-| - | hat band | 100..20000 Hz | 6000 | off the pages  |
-| - | hat click | 0..100 % | 10 | off the pages  |
-| - | zap tick | 0..4 | 0 | off the pages 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
-| - | zap scan | 0..4 | 0 | off the pages 0 once, 1 back, 2 loop, 3 swing, 4 random |
-| - | zap fm | 0..100 % | 0 | off the pages  |
-| - | snare tick | 0..4 | 0 | off the pages 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
-| - | snare scan | 0..4 | 0 | off the pages 0 once, 1 back, 2 loop, 3 swing, 4 random |
-| - | snare fm | 0..100 % | 0 | off the pages  |
-| - | clap claps | 1..8 | 3 | off the pages  |
-| - | clap spread | 3..40 ms | 11 | off the pages  |
-| - | clap random | 0..100 % | 0 | off the pages  |
-| - | metal tick | 0..4 | 0 | off the pages 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
-| - | metal ring | 0..100 % | 0 | off the pages  |
-| - | metal ratio | 0..7 | 0 | off the pages 0 root2, 1 root3, 2 fifth, 3 bell, 4 near, 5 pi, 6 octave, 7 wide |
-| - | tom tick | 0..4 | 0 | off the pages 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
-| - | tom scan | 0..4 | 0 | off the pages 0 once, 1 back, 2 loop, 3 swing, 4 random |
-| - | tom fm | 0..100 % | 0 | off the pages  |
-| - | hat tick | 0..4 | 0 | off the pages 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
-| - | hat ring | 0..100 % | 0 | off the pages  |
-| - | hat ratio | 0..7 | 1 | off the pages 0 root2, 1 root3, 2 fifth, 3 bell, 4 near, 5 pi, 6 octave, 7 wide |
+| 5 | kick bank | 0..11 | 0 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
+| 6 | kick start | 0..100 % | 25 |  |
+| 7 | kick end | 0..100 % | 0 |  |
+| 8 | kick sweep | 1..2000 ms | 70 |  |
+| 9 | zap bank | 0..11 | 3 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
+| 10 | zap start | 0..100 % | 100 |  |
+| 11 | zap end | 0..100 % | 0 |  |
+| 12 | zap sweep | 1..2000 ms | 140 |  |
+| 13 | snare bank | 0..11 | 4 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
+| 14 | snare start | 0..100 % | 55 |  |
+| 15 | snare end | 0..100 % | 15 |  |
+| 16 | snare sweep | 1..2000 ms | 90 |  |
+| 17 | clap bank | 0..11 | 2 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
+| 18 | clap start | 0..100 % | 40 |  |
+| 19 | clap end | 0..100 % | 40 |  |
+| 20 | clap sweep | 1..2000 ms | 10 |  |
+| 21 | metal bank | 0..11 | 5 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
+| 22 | metal start | 0..100 % | 60 |  |
+| 23 | metal end | 0..100 % | 15 |  |
+| 24 | metal sweep | 1..2000 ms | 300 |  |
+| 25 | tom bank | 0..11 | 0 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
+| 26 | tom start | 0..100 % | 45 |  |
+| 27 | tom end | 0..100 % | 5 |  |
+| 28 | tom sweep | 1..2000 ms | 110 |  |
+| 29 | hat bank | 0..11 | 5 | 0 sine, 1 trisq, 2 pulse, 3 sync, 4 tilt, 5 metal, 6 bits, 7 formnt, 8 crush, 9 fold, 10 noisy, 11 comb |
+| 30 | hat start | 0..100 % | 55 |  |
+| 31 | hat end | 0..100 % | 30 |  |
+| 32 | hat sweep | 1..2000 ms | 60 |  |
+| 33 | kick tune | 20..4000 Hz | 48 |  |
+| 34 | kick curve | -100..100 % | 60 |  |
+| 35 | kick drop | -48..48 st | 26 |  |
+| 36 | - | | | |
+| 37 | zap tune | 20..4000 Hz | 140 |  |
+| 38 | zap curve | -100..100 % | 50 |  |
+| 39 | zap drop | -48..48 st | 36 |  |
+| 40 | - | | | |
+| 41 | snare tune | 20..4000 Hz | 190 |  |
+| 42 | snare curve | -100..100 % | 30 |  |
+| 43 | snare drop | -48..48 st | 10 |  |
+| 44 | - | | | |
+| 45 | clap tune | 20..4000 Hz | 900 |  |
+| 46 | clap curve | -100..100 % | 0 |  |
+| 47 | clap drop | -48..48 st | 0 |  |
+| 48 | - | | | |
+| 49 | metal tune | 20..4000 Hz | 540 |  |
+| 50 | metal curve | -100..100 % | 0 |  |
+| 51 | metal drop | -48..48 st | 0 |  |
+| 52 | - | | | |
+| 53 | tom tune | 20..4000 Hz | 105 |  |
+| 54 | tom curve | -100..100 % | 40 |  |
+| 55 | tom drop | -48..48 st | 7 |  |
+| 56 | - | | | |
+| 57 | hat tune | 20..4000 Hz | 850 |  |
+| 58 | hat curve | -100..100 % | 0 |  |
+| 59 | hat drop | -48..48 st | 0 |  |
+| 60 | - | | | |
+| 61 | kick level | 0..100 % | 80 |  |
+| 62 | kick decay | 5..3000 ms | 420 |  |
+| 63 | kick noise | 0..100 % | 0 |  |
+| 64 | kick band | 100..20000 Hz | 2000 |  |
+| 65 | zap level | 0..100 % | 70 |  |
+| 66 | zap decay | 5..3000 ms | 180 |  |
+| 67 | zap noise | 0..100 % | 0 |  |
+| 68 | zap band | 100..20000 Hz | 4000 |  |
+| 69 | snare level | 0..100 % | 85 |  |
+| 70 | snare decay | 5..3000 ms | 230 |  |
+| 71 | snare noise | 0..100 % | 65 |  |
+| 72 | snare band | 100..20000 Hz | 3800 |  |
+| 73 | clap level | 0..100 % | 80 |  |
+| 74 | clap decay | 5..3000 ms | 240 |  |
+| 75 | clap noise | 0..100 % | 90 |  |
+| 76 | clap band | 100..20000 Hz | 1300 |  |
+| 77 | metal level | 0..100 % | 70 |  |
+| 78 | metal decay | 5..3000 ms | 520 |  |
+| 79 | metal noise | 0..100 % | 10 |  |
+| 80 | metal band | 100..20000 Hz | 8000 |  |
+| 81 | tom level | 0..100 % | 55 |  |
+| 82 | tom decay | 5..3000 ms | 360 |  |
+| 83 | tom noise | 0..100 % | 10 |  |
+| 84 | tom band | 100..20000 Hz | 1500 |  |
+| 85 | hat level | 0..100 % | 65 |  |
+| 86 | hat decay | 5..3000 ms | 110 |  |
+| 87 | hat noise | 0..100 % | 70 |  |
+| 88 | hat band | 100..20000 Hz | 6000 |  |
+| 89 | kick click | 0..100 % | 20 |  |
+| 90 | kick tick | 0..4 | 0 | 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
+| 91 | kick scan | 0..4 | 0 | 0 once, 1 back, 2 loop, 3 swing, 4 random |
+| 92 | kick fm | 0..100 % | 0 |  |
+| 93 | zap click | 0..100 % | 0 |  |
+| 94 | zap tick | 0..4 | 0 | 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
+| 95 | zap scan | 0..4 | 0 | 0 once, 1 back, 2 loop, 3 swing, 4 random |
+| 96 | zap fm | 0..100 % | 0 |  |
+| 97 | snare click | 0..100 % | 25 |  |
+| 98 | snare tick | 0..4 | 0 | 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
+| 99 | snare scan | 0..4 | 0 | 0 once, 1 back, 2 loop, 3 swing, 4 random |
+| 100 | snare fm | 0..100 % | 0 |  |
+| 101 | clap click | 0..100 % | 0 |  |
+| 102 | clap claps | 1..8 | 3 |  |
+| 103 | clap spread | 3..40 ms | 11 |  |
+| 104 | clap random | 0..100 % | 0 |  |
+| 105 | metal click | 0..100 % | 20 |  |
+| 106 | metal tick | 0..4 | 0 | 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
+| 107 | metal ring | 0..100 % | 0 |  |
+| 108 | metal ratio | 0..7 | 0 | 0 root2, 1 root3, 2 fifth, 3 bell, 4 near, 5 pi, 6 octave, 7 wide |
+| 109 | tom click | 0..100 % | 25 |  |
+| 110 | tom tick | 0..4 | 0 | 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
+| 111 | tom scan | 0..4 | 0 | 0 once, 1 back, 2 loop, 3 swing, 4 random |
+| 112 | tom fm | 0..100 % | 0 |  |
+| 113 | hat click | 0..100 % | 10 |  |
+| 114 | hat tick | 0..4 | 0 | 0 noise, 1 pulse, 2 chirp, 3 sine, 4 thump |
+| 115 | hat ring | 0..100 % | 0 |  |
+| 116 | hat ratio | 0..7 | 1 | 0 root2, 1 root3, 2 fifth, 3 bell, 4 near, 5 pi, 6 octave, 7 wide |
 
 ### wavetable
 
 Wavetable, 8 voices: 7 drawn banks, 5 from the GM font, scanned by envelope and LFO.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 sound, 5-8 scan, 9-12 env, 13-16 osc, 17-20 play
+- pages: 1-4 play, 5-8 source, 9-12 env, 13-16 scan, 17-20 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1125,26 +1196,28 @@ Wavetable, 8 voices: 7 drawn banks, 5 from the GM font, scanned by envelope and 
 | 2 | scan env | -100..100 % | 40 |  |
 | 3 | cutoff | 40..16000 Hz | 8000 |  |
 | 4 | reso | 0..95 % | 10 |  |
-| 5 | scan lfo | 0..100 % | 0 |  |
-| 6 | lfo rate | 0.05..20 Hz | 0.5 |  |
+| 5 | bank | 0..11 | 0 | 0 basic, 1 pwm, 2 sync, 3 fold, 4 formnt, 5 organ, 6 steps, 7 piano, 8 string, 9 choir, 10 reed, 11 brass |
+| 6 | sub | 0..100 % | 0 |  |
 | 7 | lfo sync | 0..8 | 0 | 0 off, 1 4 bar, 2 2 bar, 3 1 bar, 4 1/2, 5 1/4, 6 1/8, 7 1/16, 8 1/32 |
-| 8 | scan dec | 1..5000 ms | 600 |  |
+| 8 | - | | | |
 | 9 | attack | 1..5000 ms | 5 |  |
 | 10 | decay | 1..5000 ms | 400 |  |
 | 11 | sustain | 0..100 % | 70 |  |
 | 12 | release | 1..5000 ms | 300 |  |
-| 13 | bank | 0..11 | 0 | 0 basic, 1 pwm, 2 sync, 3 fold, 4 formnt, 5 organ, 6 steps, 7 piano, 8 string, 9 choir, 10 reed, 11 brass |
-| 14 | sub | 0..100 % | 0 |  |
-| 15 | volume | 0..100 % | 60 |  |
-| 16 | spread | 0..100 % | 50 |  |
-| 17 | glide | 0..100 % | 0 |  |
+| 13 | scan att | 1..5000 ms | 1 |  |
+| 14 | scan dec | 1..5000 ms | 600 |  |
+| 15 | scan lfo | 0..100 % | 0 |  |
+| 16 | lfo rate | 0.05..20 Hz | 0.5 |  |
+| 17 | volume | 0..100 % | 60 |  |
+| 18 | spread | 0..100 % | 50 |  |
+| 19 | glide | 0..100 % | 0 |  |
 
 ### weather
 
 No notes: wind, rain, surf and fire, a level each (0 is off and free). A key stirs them.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 mix, 5-8 wind, 9-12 water & fire, 13-16 out
+- pages: 1-4 play, 5-8 wind, 9-12 rain, 13-16 surf, 17-20 fire, 21-24 tone
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1156,26 +1229,29 @@ No notes: wind, rain, surf and fire, a level each (0 is off and free). A key sti
 | 6 | gusts | 0..100 % | 100 |  |
 | 7 | whistle | 0..100 % | 50 |  |
 | 8 | rumble | 0..100 % | 50 |  |
-| 9 | element | 0..2 | 0 | 0 rain, 1 surf, 2 fire |
-| 10 | amount | 0..100 % | 50 |  |
-| 11 | drops | 0..100 % | 50 |  |
-| 12 | water | 0..100 % | 7 |  |
-| 13 | low cut | 20..4000 Hz | 20 |  |
-| 14 | high cut | 300..20000 Hz | 20000 |  |
-| 15 | width | 0..100 % | 100 |  |
-| 16 | swell | 0..10 s | 3 |  |
-| - | waves | 4..30 s | 9.5 | off the pages  |
-| - | sea | 0..100 % | 32 | off the pages  |
-| - | foam | 0..100 % | 50 | off the pages  |
-| - | crackle | 0..100 % | 50 | off the pages  |
-| - | pops | 0..100 % | 50 | off the pages  |
-| - | roar | 0..100 % | 50 | off the pages  |
+| 9 | amount | 0..100 % | 50 |  |
+| 10 | drops | 0..100 % | 50 |  |
+| 11 | water | 0..100 % | 7 |  |
+| 12 | - | | | |
+| 13 | waves | 4..30 s | 9.5 |  |
+| 14 | sea | 0..100 % | 32 |  |
+| 15 | foam | 0..100 % | 50 |  |
+| 16 | - | | | |
+| 17 | crackle | 0..100 % | 50 |  |
+| 18 | pops | 0..100 % | 50 |  |
+| 19 | roar | 0..100 % | 50 |  |
+| 20 | - | | | |
+| 21 | low cut | 20..4000 Hz | 20 |  |
+| 22 | high cut | 300..20000 Hz | 20000 |  |
+| 23 | width | 0..100 % | 100 |  |
+| 24 | swell | 0..10 s | 3 |  |
 
 ### wind
 
 Wind, no notes: gusts, a rumble, whistles. A key tunes the whistle and pushes a gust.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 voice
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1194,7 +1270,7 @@ Wind, no notes: gusts, a rumble, whistles. A key tunes the whistle and pushes a 
 Stereo chorus, ensemble or flanger: copies moved by slow LFOs, free or on the beat.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 mode
+- pages: 1-4 play, 5-8 shape
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1210,6 +1286,7 @@ Stereo chorus, ensemble or flanger: copies moved by slow LFOs, free or on the be
 Stereo delay to 1.5 s, ping-pong or not, darker each time; hold keeps it, warp bends it.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 time
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1217,7 +1294,7 @@ Stereo delay to 1.5 s, ping-pong or not, darker each time; hold keeps it, warp b
 | 2 | feedback | 0..95 % | 45 |  |
 | 3 | tone | 0..100 % | 60 |  |
 | 4 | mix | 0..100 % | 30 |  |
-| 5 | sync | 0..9 | 0 | 0 off, 1 1/32, 2 1/16T, 3 1/16, 4 1/8T, 5 1/8, 6 1/8., 7 1/4, 8 1/4., 9 1/2 |
+| 5 | beat | 0..13 | 0 | 0 off, 1 1/32, 2 1/16T, 3 1/16, 4 1/8T, 5 1/16., 6 1/8, 7 1/4T, 8 1/8., 9 1/4, 10 1/2T, 11 1/4., 12 1/2, 13 1/2. |
 | 6 | hold | 0..1 | 0 |  |
 | 7 | warp | 0..100 % | 0 |  |
 | 8 | mode | 0..3 | 0 | 0 ping L, 1 ping R, 2 stereo, 3 mono |
@@ -1227,7 +1304,7 @@ Stereo delay to 1.5 s, ping-pong or not, darker each time; hold keeps it, warp b
 Drive into a soft clipper, a resonant filter, then a bit and sample-rate crusher.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 crush
+- pages: 1-4 play, 5-8 shape
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1244,7 +1321,7 @@ Drive into a soft clipper, a resonant filter, then a bit and sample-rate crusher
 A filter to sweep: low, band or high pass, resonance to a ring, drive; the level moves it.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 filter, 5-8 follow
+- pages: 1-4 play, 5-8 shape
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1260,6 +1337,7 @@ A filter to sweep: low, band or high pass, resonance to a ring, drive; the level
 Granular: pieces of the last 3 s, layered, pitched, free or on the beat; freeze holds them.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 shape, 9-12 time
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1281,7 +1359,7 @@ Granular: pieces of the last 3 s, layered, pitched, free or on the beat; freeze 
 Six strings tuned to the set's chord: whatever you send rings in key.
 
 - MIT, ELZ_1 platform
-- pages: 1-4 play, 5-8 key, 9-12 chord
+- pages: 1-4 play, 5-8 key, 9-12 time
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1318,6 +1396,7 @@ Plate reverb: a dense, slowly moving tail; shimmer climbs in octaves, freeze hol
 Worn tape: wow and flutter, saturation, hiss and dulled highs.
 
 - MIT, ELZ_1 platform
+- pages: 1-4 play, 5-8 shape
 
 | # | parameter | range | default | |
 |---|---|---|---|---|
@@ -1333,6 +1412,7 @@ Worn tape: wow and flutter, saturation, hiss and dulled highs.
 The volume swung by an LFO: rate and depth. The template to copy (modules/tremolo).
 
 - MIT, your name
+- pages: 1-4 play
 
 | # | parameter | range | default | |
 |---|---|---|---|---|

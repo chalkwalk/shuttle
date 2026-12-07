@@ -29,7 +29,7 @@ $(error $(GCC6X) lacks hako/toolchain/gcc-c6x-dp2-cost.patch: rebuild it with ha
 endif
 endif
 
-.PHONY: all app modules check test install run clean font deskrack modcheck unit-test web release site-files release-inputs hako-disk site FORCE
+.PHONY: all app modules check test install run clean font deskrack modcheck catalogue unit-test web release site-files release-inputs hako-disk site FORCE
 all: app modules
 
 # The app (app/): one program, linked where Hako's apps run. No -ffast-math: its NaN guard needs
@@ -312,6 +312,10 @@ release site-files: release-inputs
 site:
 	python3 -I tools/sitedocs.py
 	cd website && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run build
+
+# docs/CATALOGUE.md, every module's text and parameters, from the modules themselves
+catalogue: work/host/deskrack
+	work/host/deskrack -C > docs/CATALOGUE.md
 
 # The unit suite (tests/unit/SUITE) with Shuttle running on the unit: the last line ALL PASS
 unit-test:
