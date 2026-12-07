@@ -281,10 +281,15 @@ work/app/SHUTTLE.APP: work/app/APP.BIN
 	$(HAKO) pack --lz4 work/app/app.out $@
 run: work/app/APP.BIN
 	$(HAKO) run work/app/APP.BIN
-install: work/app/SHUTTLE.APP modules work/gm/tiny/GM.FNT
+# GM_FNT: the font install writes, ours unless set. local.mk (not tracked) can set it for one
+# checkout, so a recorded font (docs/GMFONT.md: GPL, never shipped) stays on that owner's unit;
+# GM_FNT=none leaves the unit's font as it is.
+-include local.mk
+GM_FNT ?= work/gm/tiny/GM.FNT
+install: work/app/SHUTTLE.APP modules $(filter-out none,$(GM_FNT))
 	@for m in $(MODULES); do n=$$(echo $$m | tr a-z A-Z); \
 	    $(HAKO) install $(GMOD)/$$m.MOD --as SHUTTLE/MODULES/$$n.MOD || exit 1; done
-	$(HAKO) install work/gm/tiny/GM.FNT --as SHUTTLE/GM.FNT
+	$(if $(filter-out none,$(GM_FNT)),$(HAKO) install $(GM_FNT) --as SHUTTLE/GM.FNT,@echo "GM.FNT: the unit's left as it is")
 	$(HAKO) install work/app/SHUTTLE.APP
 
 # A release (tools/release.py): work/release/shuttle-VERSION.zip for copying by hand, and
