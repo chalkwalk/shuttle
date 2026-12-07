@@ -102,9 +102,9 @@ check(abs(u.state()["bpm"] - base["bpm"]) < 0.2, "NO kept the tempo (%.1f)" % u.
 
 u.down("KEEP"); time.sleep(0.5); u.up("KEEP"); time.sleep(0.1)           # no USB stick here: asked (with one, LOOPS/ on it)
 m = row(14)
-check(m.startswith("no stick: save without loop T2?"), "KEEP asks: " + m)
+check(m.startswith("no stick: skip loop T2?"), "KEEP asks: " + m)
 u.tap("NO"); time.sleep(0.4)
-check("save without" not in row(14) and "saved" not in row(14), "NO: not saved: " + row(14))
+check("skip loop" not in row(14) and "saved" not in row(14), "NO: not saved: " + row(14))
 
 rec.wait()
 u.down("TRACKS"); time.sleep(0.05); u.tap("NO"); time.sleep(0.05); u.up("TRACKS"); time.sleep(3)   # BACK: before the arm
