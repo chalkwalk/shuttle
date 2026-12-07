@@ -168,10 +168,19 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, feel */
+static const uint8_t page_map[2 * 4] = {
+    0, 1, 2, 3,   /* chance, skip, repeat, hits */
+    5, 6, 4, 7,   /* octave, soften, rate, loop */
+};
+static const char *const page_names[2] = { "play", "feel" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "vary", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, MOD_F_MFX, clock, label, 0,
     "Notes dropped, ratcheted, an octave off or softer by chance, free or the same each loop.",
+    0, 0, 0,                                /* expr, pos, voices */
+    2, page_map, page_names,
 };

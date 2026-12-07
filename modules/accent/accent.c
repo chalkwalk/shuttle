@@ -280,7 +280,7 @@ static const uint8_t page_map[3 * 4] = {
     P_RUNS, P_HANDS, P_CHORD, P_SWELL,
     P_KEEP, P_BASE, P_RANGE, P_BARS,
 };
-static const char *const page_names[3] = { "accent", "more", "centre" };
+static const char *const page_names[3] = { "play", "feel", "centre" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "accent", "ELZ_1 platform", "MIT",

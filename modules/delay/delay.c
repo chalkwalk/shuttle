@@ -187,10 +187,19 @@ static const char *label(unsigned i, float x)
     return i == P_SYNC && v < NSYNC ? sync_names[v] : 0;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, time */
+static const uint8_t page_map[2 * 4] = {
+    0, 1, 2, 3,   /* time, feedback, tone, mix */
+    4, 5, 6, 7,   /* beat, hold, warp, mode */
+};
+static const char *const page_names[2] = { "play", "time" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_EFFECT, "delay", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, label, 0,
     "Stereo delay to 1.5 s, ping-pong or not, darker each time; hold keeps it, warp bends it.",
+    0, 0, 0,                                /* expr, pos, voices */
+    2, page_map, page_names,
 };

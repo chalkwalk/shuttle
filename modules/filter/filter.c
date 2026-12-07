@@ -141,7 +141,7 @@ static const uint8_t page_map[2 * 4] = {
     P_CUTOFF, P_RESO, P_DRIVE, P_TYPE,
     P_FOLLOW, P_SPEED, MOD_PAGE_NONE, MOD_PAGE_NONE,
 };
-static const char *const page_names[2] = { "filter", "follow" };
+static const char *const page_names[2] = { "play", "shape" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_EFFECT, "filter", "ELZ_1 platform", "MIT",

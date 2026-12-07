@@ -585,12 +585,12 @@ static const char *label(unsigned i, float x)
 /* The panel's pages: the four that matter first (saved songs keep the params' order). */
 static const uint8_t page_map[5 * 4] = {
     P_MODE, P_DENSITY, P_RATE, P_CONTOUR,
-    P_CHORDS, P_CHLEN, P_NOTES, P_HITS,
     P_ROOT, P_SCALE, P_BRIGHT, P_SEED,
+    P_CHORDS, P_CHLEN, P_NOTES, P_HITS,
     P_CENTRE, P_RANGE, P_SMOOTH, P_PHRASE,
     P_GATE, P_VEL, MOD_PAGE_NONE, MOD_PAGE_NONE,
 };
-static const char *const page_names[5] = { "play", "chords", "key", "shape", "notes" };
+static const char *const page_names[5] = { "play", "key", "chords", "range", "feel" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "melody", "ELZ_1 platform", "MIT",

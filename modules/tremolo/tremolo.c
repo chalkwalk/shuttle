@@ -45,10 +45,17 @@ static void process(void *mem, float *left, float *right, unsigned n)
     }
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play */
+static const uint8_t page_map[1 * 4] = {
+    0, 1, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* rate, depth */
+};
+static const char *const page_names[1] = { "play" };
+
 const struct mod_desc module_desc = {     /* fields by name: the rest are 0, "none" */
     .magic = MOD_MAGIC, .abi = MOD_ABI, .kind = MOD_EFFECT,
     .name = "tremolo", .author = "your name", .licence = "MIT",
     .state_size = sizeof(struct state), .nparams = NP, .params = params,
     .create = create, .set_param = set_param, .process = process,
     .info = "The volume swung by an LFO: rate and depth. The template to copy (modules/tremolo).",
+    .npages = 1, .page_map = page_map, .page_names = page_names,
 };

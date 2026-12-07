@@ -198,7 +198,7 @@ static const uint8_t page_map[3 * 4] = {
     P_DECAY, P_COLOUR, P_FM_ENV, P_TIMBRE_ENV,
     P_MORPH_ENV, P_AUX, P_VOLUME, MOD_PAGE_NONE,
 };
-static const char *const page_names[3] = { "sound", "env", "out" };
+static const char *const page_names[3] = { "play", "env", "voice" };
 
 /* The models by name (Plaits' order: the six of 1.2 first, then the eight of 1.0's first bank,
  * then the second's), for the panel and the header's status (abi 14). */

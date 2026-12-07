@@ -650,11 +650,11 @@ static const char *label(unsigned i, float x)
 
 static const uint8_t page_map[4 * 4] = {
     P_MODE, P_SLICE, P_LEVEL, P_SPEED,
-    P_START, P_END, P_ATTACK, P_DECAY,
-    P_REV, P_CHOKE, P_LOOP, P_GATE,
+    P_START, P_END, P_REV, P_LOOP,
+    P_ATTACK, P_DECAY, P_GATE, P_CHOKE,
     P_ROOT, P_FINE, P_TUNE, P_BEATS,
 };
-static const char *const page_names[4] = { "play", "slice", "more", "pitch" };
+static const char *const page_names[4] = { "play", "slice", "env", "voice" };
 
 const struct mod_desc module_desc = {
     .magic = MOD_MAGIC, .abi = MOD_ABI, .kind = MOD_ENGINE, .name = "sampler", .author = "ELZ_1 platform",

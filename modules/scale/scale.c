@@ -206,10 +206,19 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, key */
+static const uint8_t page_map[2 * 4] = {
+    0, 1, 2, 3,   /* mode, root, scale, bright */
+    4, 5, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* modifier, shift */
+};
+static const char *const page_names[2] = { "play", "key" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "scale", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, 0,
     0, MOD_F_MFX | MOD_F_MFX_ONLY, 0, label, 0,
     "Moves notes into a key (or drops the others), then shifts them by degrees.",
+    0, 0, 0,                                /* expr, pos, voices */
+    2, page_map, page_names,
 };

@@ -531,9 +531,9 @@ static const char *label(unsigned i, float x)
 
 static const uint8_t page_map[2 * 4] = {
     P_MODEL, P_BREATH, P_TONE, P_NOISE,
-    P_VIBRATO, P_EXPR, P_GLIDE, P_SCOOP,
+    P_VIBRATO, P_EXPR, P_SCOOP, P_GLIDE,
 };
-static const char *const page_names[2] = { "play", "feel" };
+static const char *const page_names[2] = { "play", "motion" };
 
 const struct mod_desc module_desc = {
     .magic = MOD_MAGIC, .abi = MOD_ABI, .kind = MOD_ENGINE, .name = "blow", .author = "ELZ_1 platform",

@@ -422,6 +422,12 @@ static const char *label(unsigned i, float x)
     return buf;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play */
+static const uint8_t page_map[1 * 4] = {
+    0, 1, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* program, volume */
+};
+static const char *const page_names[1] = { "play" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "gm", "TinySoundFont", "MIT",
     sizeof(struct state), NP, params,
@@ -429,7 +435,7 @@ const struct mod_desc module_desc = {
     0, 0, 0, label, 0,
     "General MIDI: a soundfont's 128 programs and a drum kit.",
     expr, 0,
-    voices, 0, 0, 0,                        /* voices; pages */
+    voices, 1, page_map, page_names,       /* voices; pages */
     0, 0, 0,                                /* grid */
     1 + P_PROGRAM,                          /* status: the program's name */
 };

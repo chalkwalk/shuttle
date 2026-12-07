@@ -249,6 +249,13 @@ void render(void *mem, float *left, float *right, unsigned n)
 
 }  // namespace
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, voice */
+static const uint8_t page_map[2 * 4] = {
+    0, 1, 2, 3,   /* structure, brightness, damping, position */
+    4, 7, 5, 6,   /* exciter, bow, voices, volume */
+};
+static const char *const page_names[2] = { "play", "voice" };
+
 extern "C" const mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "modal", "ELZ_1 platform", "MIT",
     sizeof(State), NP, params,
@@ -256,4 +263,6 @@ extern "C" const mod_desc module_desc = {
     0, 0, 0, 0, 0,
     "Modal resonator: struck or bowed bars, plates, strings and bells; bow: the keys bow it.",
     expr,
+    0, 0,                                   /* pos, voices */
+    2, page_map, page_names,
 };

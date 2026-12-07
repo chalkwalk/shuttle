@@ -170,10 +170,18 @@ static const char *label(unsigned i, float x)
     return i == P_DIV ? mt_rate_word((int)(x + (x < 0 ? -0.5f : 0.5f))) : 0;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play */
+static const uint8_t page_map[1 * 4] = {
+    0, 1, 2, 3,   /* mode, steps, octaves, gate */
+};
+static const char *const page_names[1] = { "play" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "arp", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, MOD_F_MFX, clock, label, 0,
     "Arpeggiator: the held notes one at a time, up, down, up-down or as played, over 1-3 octaves.",
+    0, 0, 0,                                /* expr, pos, voices */
+    1, page_map, page_names,
 };

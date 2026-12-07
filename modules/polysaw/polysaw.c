@@ -243,13 +243,13 @@ static void voices(void *mem, unsigned n)
  * stage knobs). Saved songs keep the params' order. */
 static const uint8_t page_map[3 * 4] = {
     2, 3, 4, 1,   /* cutoff, reso, env amt, width */
-    5, 6, 7, 8,   /* attack, decay, sustain, release */
     0, 10, 9, MOD_PAGE_NONE,   /* wave, spread, volume, - */
+    5, 6, 7, 8,   /* attack, decay, sustain, release */
 };
-static const char *const page_names[3] = { "filter", "env", "osc" };
+static const char *const page_names[3] = { "play", "source", "env" };
 
 /* The picture (2.3): the env page its envelope, the youngest sounding note on it */
-static const uint8_t page_view[3] = { MOD_VIEW_NONE, MOD_VIEW_ENV, MOD_VIEW_NONE };
+static const uint8_t page_view[3] = { MOD_VIEW_NONE, MOD_VIEW_NONE, MOD_VIEW_ENV };
 static int view(void *mem, unsigned page, struct mod_view *o)
 {
     struct state *s = mem;

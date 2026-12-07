@@ -481,6 +481,14 @@ static int view(void *mem, unsigned page, struct mod_view *o)
     return mod_view_hash(o->u.ring, sizeof o->u.ring[0] * 2, m + 1);
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, pattern, time */
+static const uint8_t page_map[3 * 4] = {
+    0, 1, 2, 3,   /* mode, octaves, pat steps, pat beats */
+    4, 5, 6, 7,   /* pat offset, rhy steps, rhy beats, rhy offset */
+    8, 9, 10, 11,   /* rate, gate, notes, order */
+};
+static const char *const page_names[3] = { "play", "pattern", "time" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "euclid", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
@@ -488,7 +496,7 @@ const struct mod_desc module_desc = {
     0, MOD_F_MFX, clock, label, 0,          /* MIDI FX too: its rhythm over a phrase's notes */
     "Euclidean arpeggiator: one even rhythm says when to play, another which held notes.",
     0, pos,
-    0, 0, 0, 0,                             /* voices; pages (four a page) */
+    0, 3, page_map, page_names,             /* voices; pages */
     0, 0, 0,                                /* grid */
     0,                                      /* status */
     0, 0, { 0 }, 0,                         /* cost, version, cost_m, pad */

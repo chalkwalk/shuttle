@@ -5915,7 +5915,7 @@ int main(int argc, char **argv)
         CHECK(sm->mem && view_kind(&kv, sm) && kv.kind == MOD_VIEW_LANES && kv.kv.n == 5
               && kv.kv.u.ring[0].steps == (unsigned)param_named(S_MIDI, "1 steps", 0), "kinds: lanes not LANES");
         se->file = find_file("polysaw", MOD_ENGINE), se->nvalues = 0, reload_all(), hr_run(5);
-        memset(&kv, 0, sizeof kv), se->param_page = 1;
+        memset(&kv, 0, sizeof kv), se->param_page = 2;
         CHECK(se->mem && view_kind(&kv, se) && kv.kind == MOD_VIEW_ENV && kv.kv.n == 5 && kv.kv.u.pt[1].y == 255
               && kv.kv.at == -1, "kinds: polysaw's env page not ENV");
         memset(&kv, 0, sizeof kv), se->param_page = 0;

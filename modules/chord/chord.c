@@ -251,10 +251,19 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, voicing */
+static const uint8_t page_map[2 * 4] = {
+    0, 1, 2, 3,   /* mode, shape, root, bright */
+    4, 5, 6, 7,   /* notes, inversion, spread, strum */
+};
+static const char *const page_names[2] = { "play", "voicing" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "chord", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, MOD_F_MFX | MOD_F_MFX_ONLY, 0, label, 0,
     "Makes each note a chord: one shape on every note, or the key's own chord on each degree.",
+    0, 0, 0,                                /* expr, pos, voices */
+    2, page_map, page_names,
 };

@@ -809,7 +809,7 @@ static int view(void *mem, unsigned page, struct mod_view *o)
 }
 
 static const uint8_t page_map[8] = { P_LEN, P_QUANT, P_ZOOM, P_OCT, P_AT, P_KEY, P_NLEN, P_NVEL };
-static const char *const page_names[2] = { "roll", "edit" };   /* (the keys page's `low` went: the roll follows the keys) */
+static const char *const page_names[2] = { "play", "pattern" };   /* (the keys page's `low` went: the roll follows the keys) */
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "seq2", "ELZ_1 platform", "MIT",

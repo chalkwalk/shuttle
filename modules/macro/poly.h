@@ -753,10 +753,10 @@ static const uint8_t page_map[4 * 4] = {
 };
 #if POLY_ENVELOPED
 #define POLY_NPAGES 3
-static const char *const page_names[3] = { "sound", "env", "out" };
+static const char *const page_names[3] = { "play", "env", "voice" };
 #else
 #define POLY_NPAGES 4
-static const char *const page_names[4] = { "sound", "amp", "env", "out" };
+static const char *const page_names[4] = { "play", "env", "motion", "voice" };
 #endif
 
 extern "C" const mod_desc module_desc = {

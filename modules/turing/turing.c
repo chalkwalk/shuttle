@@ -251,10 +251,20 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, feel, time */
+static const uint8_t page_map[3 * 4] = {
+    0, 1, 2, 3,   /* mode, length, change, range */
+    4, 5, 7, MOD_PAGE_NONE,   /* density, accent, gate */
+    6, 8, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* rate, stopped */
+};
+static const char *const page_names[3] = { "play", "feel", "time" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "turing", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, 0, midi_in, tick,
     0, 0, clock, label, 0,
     "Looping random notes from the held keys; change sets how often the loop mutates.",
+    0, 0, 0,                                /* expr, pos, voices */
+    3, page_map, page_names,
 };

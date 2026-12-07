@@ -750,12 +750,12 @@ static void voices(void *mem, unsigned n)
 /* The panel's pages: the four that matter first (saved songs keep the params' order). */
 static const uint8_t page_map[5 * 4] = {
     P_POS, P_SCAN_ENV, P_CUTOFF, P_RES,
-    P_SCAN_LFO, P_LFO_RATE, P_LFO_SYNC, P_SCAN_DEC,
+    P_BANK, P_SUB, MOD_PAGE_NONE, MOD_PAGE_NONE,
     P_ATTACK, P_DECAY, P_SUSTAIN, P_RELEASE,
-    P_BANK, P_SUB, P_VOLUME, P_SPREAD,
-    P_GLIDE, MOD_PAGE_NONE, MOD_PAGE_NONE, MOD_PAGE_NONE,
+    P_SCAN_LFO, P_LFO_RATE, P_LFO_SYNC, P_SCAN_DEC,
+    P_VOLUME, P_SPREAD, P_GLIDE, MOD_PAGE_NONE,
 };
-static const char *const page_names[5] = { "sound", "scan", "env", "osc", "play" };
+static const char *const page_names[5] = { "play", "source", "env", "motion", "voice" };
 
 /* The picture (2.3): the env page its envelope, a sounding note on it */
 static const uint8_t page_view[5] = { MOD_VIEW_NONE, MOD_VIEW_NONE, MOD_VIEW_ENV, MOD_VIEW_NONE, MOD_VIEW_NONE };

@@ -199,6 +199,13 @@ static void expr(void *mem, int note, unsigned kind, float value)
         ((struct state *)mem)->muted = value > 0.5f;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, tone */
+static const uint8_t page_map[2 * 4] = {
+    0, 1, 2, 3,   /* waves, sea, foam, low cut */
+    4, 5, 6, MOD_PAGE_NONE,   /* high cut, width, swell */
+};
+static const char *const page_names[2] = { "play", "tone" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "surf", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
@@ -206,4 +213,6 @@ const struct mod_desc module_desc = {
     0, MOD_F_DRONE, 0, 0, 0,
     "Waves on a shore, no notes: swell, crash, foam, the sea between. A key brings a wave.",
     expr,
+    0, 0,                                   /* pos, voices */
+    2, page_map, page_names,
 };

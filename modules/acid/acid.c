@@ -219,10 +219,10 @@ static void cc(void *mem, unsigned c, unsigned value)
  * stage knobs). Saved songs keep the params' order. */
 static const uint8_t page_map[3 * 4] = {
     1, 2, 3, 4,   /* cutoff, reso, env mod, decay */
-    5, 6, 7, 0,   /* accent, slide, drive, wave */
+    0, 7, 5, 6,   /* wave, drive, accent, slide */
     8, 9, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* tune, volume, -, - */
 };
-static const char *const page_names[3] = { "play", "tone", "out" };
+static const char *const page_names[3] = { "play", "tone", "voice" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "acid", "ELZ_1 platform", "MIT",

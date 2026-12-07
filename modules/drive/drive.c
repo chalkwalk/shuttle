@@ -136,7 +136,7 @@ static const uint8_t page_map[2 * 4] = {
     0, 1, 2, 6,   /* drive, cutoff, reso, mix */
     3, 4, 5, MOD_PAGE_NONE,   /* type, bits, rate, - */
 };
-static const char *const page_names[2] = { "play", "crush" };
+static const char *const page_names[2] = { "play", "shape" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_EFFECT, "drive", "ELZ_1 platform", "MIT",

@@ -259,10 +259,20 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, shape, time */
+static const uint8_t page_map[3 * 4] = {
+    0, 1, 2, 3,   /* position, size, pitch, density */
+    4, 5, 6, 7,   /* spread, texture, stereo, feedback */
+    8, 9, 10, 11,   /* freeze, mix, sync, pitches */
+};
+static const char *const page_names[3] = { "play", "shape", "time" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_EFFECT, "grains", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, label, 0,
     "Granular: pieces of the last 3 s, layered, pitched, free or on the beat; freeze holds them.",
+    0, 0, 0,                                /* expr, pos, voices */
+    3, page_map, page_names,
 };

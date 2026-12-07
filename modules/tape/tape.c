@@ -129,10 +129,19 @@ static void process(void *mem, float *left, float *right, unsigned n)
     s->pos = pos, s->rng = rng;
 }
 
+/* The pages (docs/design/2026-12-06-module-pages-design.md): the stage's order, play, shape */
+static const uint8_t page_map[2 * 4] = {
+    0, 1, 2, 3,   /* wow, flutter, sat, tone */
+    4, 5, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* hiss, mix */
+};
+static const char *const page_names[2] = { "play", "shape" };
+
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_EFFECT, "tape", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, 0, 0, 0, process, 0, 0,
     0, 0, 0, 0, 0,
     "Worn tape: wow and flutter, saturation, hiss and dulled highs.",
+    0, 0, 0,                                /* expr, pos, voices */
+    2, page_map, page_names,
 };

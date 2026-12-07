@@ -207,7 +207,7 @@ static const uint8_t page_map[3 * 4] = {
     0, 1, 6, 7,   /* root, octave, degree, chart */
     8, MOD_PAGE_NONE, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* chord len, -, -, - */
 };
-static const char *const page_names[3] = { "play", "key", "chord" };
+static const char *const page_names[3] = { "play", "key", "time" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_EFFECT, "resonator", "ELZ_1 platform", "MIT",

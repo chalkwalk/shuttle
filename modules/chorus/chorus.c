@@ -143,7 +143,7 @@ static const uint8_t page_map[2 * 4] = {
     1, 2, 4, 3,   /* rate, depth, feedback, mix */
     0, 5, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* mode, sync, -, - */
 };
-static const char *const page_names[2] = { "play", "mode" };
+static const char *const page_names[2] = { "play", "shape" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_EFFECT, "chorus", "ELZ_1 platform", "MIT",

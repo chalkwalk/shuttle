@@ -219,6 +219,7 @@ static void clock(void *mem, unsigned ev, unsigned arg)
 }
 
 static const uint8_t page_map[4] = { P_FREEZE, P_PASS, P_RESTART, MOD_PAGE_NONE };  /* (the set: on no page) */
+static const char *const page_names[1] = { "play" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_MIDI, "hold", "ELZ_1 platform", "MIT",
@@ -227,5 +228,5 @@ const struct mod_desc module_desc = {
     0, MOD_F_MFX, clock, 0, 0,              /* MIDI FX too: holds what the stage before plays */
     "Holds the notes you play: latches them, or freezes them so no key changes them.",
     0, 0,                                   /* expr, pos */
-    0, 1, page_map, 0,                      /* voices; pages */
+    0, 1, page_map, page_names,             /* voices; pages */
 };

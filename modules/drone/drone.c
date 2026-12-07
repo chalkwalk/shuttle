@@ -439,11 +439,11 @@ static const char *label(unsigned i, float x)
  * stage knobs). Saved songs keep the params' order. */
 static const uint8_t page_map[4 * 4] = {
     3, 4, 10, 12,   /* tone, motion, choir, breath */
-    2, 5, 11, 13,  /* spread, air, vowel, stack */
     0, 1, 7, 8,   /* root, octave, degree, chart */
+    2, 5, 11, 13,  /* spread, air, vowel, stack */
     9, 6, MOD_PAGE_NONE, MOD_PAGE_NONE,   /* chord len, swell, -, - */
 };
-static const char *const page_names[4] = { "play", "shape", "key", "time" };
+static const char *const page_names[4] = { "play", "key", "tone", "motion" };
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "drone", "ELZ_1 platform", "MIT",
