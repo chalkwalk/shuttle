@@ -142,7 +142,11 @@ do. New bounces take the new tempo's bars. The lock comes back (`tempo locked ag
 fit`) when a change by hand leaves every loop within 2 % of its bars, and with a song loaded.
 **Re-sync**: locked again, each loop restarts on its next bar; a restart mid-loop is a cut,
 faded over 64 frames from where the old run would have gone on (shuttle_test: the largest step
-0.014). Stopping and starting the transport re-syncs too.
+0.014). Stopping and starting the transport re-syncs too, by the loop's **phase** (2026-12-06, the
+owner: a loop recorded from bar 2 came back a bar out after a stop): the bar its first frame fell
+on, mod its bars, set at the swap. From bar 1 it starts at its bar (song bar - phase) mod bars, mid-take;
+`phase` is a knob (bars), and a turn lands on the next bar, a cut faded as above. A take of no
+known bars starts from its start.
 
 **An external clock** (USB, SYNC) can't be locked. Each loop restarts on its bar, so a
 slower clock leaves a gap and a faster one a cut, both faded. The screen says so. *Built*: the

@@ -465,6 +465,9 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
 - **Bounce a track in place**: KEEP + the track's black key: from the next bar its sound is
   recorded; the same again ends it on a bar, and the track then plays the loop, its modules freed
   (the estimate's tick and the CPU strip show what is saved). A key group bounces onto its highest track. NO calls it off.
+- **A loop keeps its bars**: the loop's `phase` (on its page, beside `take`) is the bar it came in
+  on, so PLAY after a stop (back to bar 1) plays it against the same bars as before. Turn it to shift
+  the loop a bar at a time (`+1 bar`); the change lands on the next bar.
 - **Takes are clips**: a take is a state's value, so states and scenes launch it on the grid's bar.
 - **Saving loops**: takes live in RAM. KEEP writes each unsaved one to the USB stick as
   `SHUTTLE/DATA/LOOPS/Lnnnnn.WAV` (16-bit, 48 kHz, with Shuttle's header) and says `+ N loops`; without a

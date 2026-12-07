@@ -1778,6 +1778,25 @@ static void bounce_test(void)
         hr_block();
     CHECK(ls->bar == 2 && bar_at >= 0 && ls->pos == BLOCK_FRAMES - (unsigned)bar_at,
           "bounce: the loop not started again on its bar (bar %u, at %d, pos %u)", ls->bar, bar_at, ls->pos);
+    /* its phase: the bar it came in on, so after a stop (back to bar 1) and PLAY it plays on the
+     * bars it was recorded on; phase 1 here: bar 1 plays its second bar (the owner, 2026-12-06) */
+    CHECK(ls->phase == bnc.swap_bar % 2 && tracks[4].slots_[S_ENGINE].value[1] == (float)ls->phase,
+          "bounce: the loop's phase %u (came in on the song's bar %u)", ls->phase, bnc.swap_bar);
+    {
+        unsigned ph = ls->phase;
+        track_use(4), slots[S_ENGINE].value[1] = 1, slot_set(S_ENGINE, 1, 1), track_use(focus_track);
+        play_stop(), hr_run(20);
+        CHECK(!clk.running, "bounce: not stopped");
+        hr_press(B_PLAY);
+        for (n = 0; n < lim && (!clk.running || ls->fresh); n++)
+            hr_block();
+        CHECK(bar_no == 0 && ls->bar == 1 && ls->pos >= d->frames / 2 && ls->pos <= d->frames / 2 + BLOCK_FRAMES,
+              "bounce: phase 1 from bar 1: bar %u, pos %u of %u (song bar %u)", ls->bar, ls->pos, d->frames, bar_no);
+        for (n = 0; n < lim && ls->bar < 2; n++)   /* its end: from its start on the song's bar 2 */
+            hr_block();
+        CHECK(bar_no == 1 && ls->pos == BLOCK_FRAMES - (unsigned)bar_at, "bounce: phase 1: bar 2 not its start (pos %u)", ls->pos);
+        track_use(4), slots[S_ENGINE].value[1] = (float)ph, slot_set(S_ENGINE, 1, (float)ph), track_use(focus_track);
+    }
 
     /* saving with a loop (phase 7, A6): with no USB stick KEEP asks first; with one it writes the
      * take and its feed to the stick's LOOPS/ as WAV; a second KEEP writes nothing new; with no

@@ -35,9 +35,17 @@ struct loop_state {
     uint8_t ext_said;                       /* that told on the status line */
     int32_t xf_pos;                         /* a cut's fade: where the old run would have gone on; -1 none */
     unsigned xf_n;                          /* frames of that fade done */
+    unsigned phase;                         /* the song's bars (from bar 1) its first frame falls on, mod its bars */
+    uint8_t rephase;                        /* the phase turned: placed again on the next bar */
+    uint32_t start;                         /* a restart's frame: 0, or mid-loop when placed by its phase */
 };
-static const struct mod_param loop_params[1] = {
+/* The song's bar of this block's bar tick, from 0 at bar 1 (main.c sets it with bar_at) */
+static uint32_t bar_no;
+static const struct mod_param loop_params[2] = {
     { "take", "", 0, 9999, 0, MOD_INT, 0 }, /* the pool's number of the dry stem + 1 (0: none) */
+    /* the bars it is shifted by against the song's: set at the bounce, so it keeps the bars it was
+     * recorded on when play starts again at bar 1 (the owner, 2026-12-06); turned, a bar a detent */
+    { "phase", "", 0, 63, 0, MOD_INT, 0 },
 };
 static void loops_fetch(const struct track *q, uint32_t v);    /* (loopdisk.h: a take from the disk) */
 static int take_unsaved(int id);
@@ -55,6 +63,11 @@ static void loop_set(void *mem, unsigned i, float v)
 {
     struct loop_state *s = mem;
     unsigned n = (unsigned)(v + 0.5f);
+    if (i == 1) {                           /* a turn while playing lands on the next bar */
+        if (n != s->phase)
+            s->phase = n, s->rephase = 1;
+        return;
+    }
     if (i)
         return;
     if (n && pool_by_num(n - 1) < 0)        /* not in RAM: from the disk, with its states' takes */
@@ -70,6 +83,11 @@ static const char *loop_label(unsigned i, float v)
     static char buf[POOL_NAME];
     unsigned n = (unsigned)(v + 0.5f);
     int id = n ? pool_by_num(n - 1) : -1;
+    if (i == 1) {
+        static char ph[8];
+        snprintf(ph, sizeof ph, n ? "+%u bar" : "on 1", n);
+        return ph;
+    }
     if (i)
         return 0;
     if (!n)
@@ -167,7 +185,7 @@ static void loop_render(void *mem, float *l, float *r, unsigned n)
             loop_span(s, l, r, at);
         was = s->pos;                       /* not at its end: a cut, faded from the old run */
         s->xf_pos = was > 2 && was + 2 < len ? (int32_t)was : -1, s->xf_n = 0;
-        s->pos = 0, s->restart = -1;
+        s->pos = s->start, s->start = 0, s->restart = -1;
         loop_span(s, l + at, r + at, n - at);
     } else
         loop_span(s, l, r, n);
@@ -198,7 +216,7 @@ static void loop_render(void *mem, float *l, float *r, unsigned n)
 }
 static const struct mod_desc loop_desc = {
     .magic = MOD_MAGIC, .abi = MOD_ABI, .kind = MOD_ENGINE, .name = "loop", .author = "elz_1",
-    .licence = "MIT", .state_size = sizeof(struct loop_state), .nparams = 1, .params = loop_params,
+    .licence = "MIT", .state_size = sizeof(struct loop_state), .nparams = 2, .params = loop_params,
     .create = loop_create, .set_param = loop_set, .note_on = loop_note, .note_off = loop_note_off,
     .render = loop_render, .label = loop_label, .status = 1,
     /* its cost: one stem read a block (and a feed stem a send), whatever the notes. Not measured
@@ -218,6 +236,15 @@ static unsigned bar_frames_now(void)
  * (phasing) when it doesn't (the tempo unlocked). An external clock can't be locked: the loop
  * restarts on its bars whatever its length, a gap (faded) if the clock is slower, a cut (faded)
  * if faster (docs/BOUNCE.md, tempo). */
+/* Its bar and frame at this bar tick, by its phase: the song's bar less the phase, mod its bars
+ * (a take of no bars known: from its start) */
+static void loop_place(struct loop_state *s)
+{
+    const struct pool_sample *d = &pool.s[s->id];
+    unsigned k = d->bars ? (bar_no + d->bars * 64u - s->phase) % d->bars : 0;
+    s->bar = k;
+    s->start = d->bars ? (uint32_t)((uint64_t)d->frames * k / d->bars) : 0;
+}
 static void loop_pre(unsigned t, int bar_at)
 {
     struct slot *e = &tracks[t].slots_[S_ENGINE];
@@ -239,18 +266,20 @@ static void loop_pre(unsigned t, int bar_at)
         s->ext_said = 0;
     if (s->id < 0 || !clk.running)
         return;
-    if (s->fresh) {                         /* starts on the bar it came in on, or now */
-        s->fresh = 0, s->bar = 0, s->pos = 0;
+    if (s->fresh) {                         /* starts on the bar it came in on, or now: where its */
+        s->fresh = 0, s->rephase = 0, s->bar = 0, s->pos = 0, s->start = 0;    /* phase puts it */
         if (bar_at >= 0)
-            s->restart = bar_at;
+            loop_place(s), s->restart = bar_at;
         return;
     }
     if (bar_at >= 0) {
         const struct pool_sample *d = &pool.s[s->id];
         float want = (float)d->bars * (float)bar_frames_now();
         s->bar++;
-        if (d->bars && s->bar % d->bars == 0 && (s->hold || fabsf((float)d->frames / want - 1) < LOOP_SYNC_TOL))
-            s->restart = bar_at;
+        if (s->rephase)                     /* the phase turned: a cut on this bar, faded */
+            s->rephase = 0, loop_place(s), s->restart = bar_at;
+        else if (d->bars && s->bar % d->bars == 0 && (s->hold || fabsf((float)d->frames / want - 1) < LOOP_SYNC_TOL))
+            s->restart = bar_at, s->start = 0;
     }
 }
 
@@ -349,6 +378,7 @@ static struct {
     float lead[3][2][LOOP_LEAD];            /* the frames before the take, a ring */
     unsigned lead_at;
     int swap_at;                            /* this block: the swap's frame, -1 none */
+    uint32_t swap_bar;                      /* the song's bar of that frame (bar_no) */
 } bnc = { .st = BN_IDLE, .dest = -1, .id = { -1, -1, -1 }, .swap_at = -1 };
 static int bounce_force = -1;               /* the cut-over comparisons: BT_FED or BT_AVG for shared buses */
 /* The feeds: mono. Our send effects (reverb, delay) take (L + R) / 2 as their input, so a mono
@@ -702,6 +732,7 @@ static void bounce_block(float *l, float *r)
         pool.s[bnc.id[0]].bars = (uint16_t)bnc.bars;
         bounce_splice();
         bnc.swap_at = bar_at;               /* the sources play this block out; the next one fades */
+        bnc.swap_bar = bar_no;
         return;                             /* them into the loop (bounce_after) */
     }
     bounce_append(0, BLOCK_FRAMES);
@@ -772,8 +803,10 @@ static void bounce_after(void)
         }
         slots[S_ENGINE].value[0] = (float)(pool.s[bnc.id[0]].num + 1);
         slot_set(S_ENGINE, 0, slots[S_ENGINE].value[0]);
-        s = slots[S_ENGINE].mem;
-        s->fresh = 0, s->bar = 0, s->pos = (bnc.fade_pos + BLOCK_FRAMES) % pool.s[s->id].frames;
+        s = slots[S_ENGINE].mem;            /* its phase: the bar it came in on (loop_place) */
+        slots[S_ENGINE].value[1] = (float)(bnc.bars ? bnc.swap_bar % bnc.bars : 0);
+        slot_set(S_ENGINE, 1, slots[S_ENGINE].value[1]);
+        s->fresh = 0, s->rephase = 0, s->bar = 0, s->pos = (bnc.fade_pos + BLOCK_FRAMES) % pool.s[s->id].frames;
         track_stage_defaults();
         lfo_defaults(&mix[X_L1TO]);
         trk->level = 100, trk->pan = 0, trk->send = bnc.avg[0], trk->send2 = bnc.avg[1];

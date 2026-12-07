@@ -6209,7 +6209,8 @@ static void shuttle_block(void)
                     song_go = 1, song_at = at;
             }
             if (ev[k].type == CLK_EV_TICK && ev[k].pos % (beat_ticks() * (host_time.meter ? host_time.meter : 4)) == 0)
-                bar_at = ev[k].at;          /* a bar: bounces and loops start on it */
+                bar_at = ev[k].at,          /* a bar: bounces and loops start on it */
+                bar_no = ev[k].pos / (beat_ticks() * (host_time.meter ? host_time.meter : 4));
             if (ev[k].type == CLK_EV_TICK && on_grid(ev[k].pos)) {
                 launch_pos = ev[k].pos, launch();   /* what waits, on the grid */
                 grid_at = (ui.now + ev[k].at) | 1, grid_pos = ev[k].pos;   /* (D24: a press before it) */
