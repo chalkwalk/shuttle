@@ -16,7 +16,7 @@ own processes, and only one process may hold the unit's MIDI port. One script al
 
     hako test tests/unit/undo_load.py        # or: python3 tests/unit/undo_load.py
 
-On a shared unit, take turns: set `HAKO_LOCK` (Hako's `docs/tools.md`) before running any of
+On a shared unit, take turns: set `HAKO_LOCK` (Hako's `website/docs/developers/tools.md`) before running any of
 them. The cabling: the unit's line outs into the interface's inputs 1-2; the interface's outputs
 1-2 into AUX IN (for `looper_aux`, `sync_in`, `stereo`).
 

@@ -1,7 +1,7 @@
 # Taking it on stage
 
 The plan to turn Shuttle into something to perform a set on, agreed with the user on
-2026-11-01. It goes before `docs/ROADMAP.md`; `docs/PERFORM.md` stays the design of the
+2026-11-01. It goes before `ROADMAP.md`; `docs/PERFORM.md` stays the design of the
 instrument. Costs and gains marked *guess* have not been measured (PRINCIPLES §1).
 
 > **Since the rethink (2026-11-16):** the gestures named here (MENU, SAVE, TAP, MEMORY, Setup, track
@@ -118,7 +118,7 @@ screen is the result; photograph it):
 
 ### 1. Never lose work, never clip
 
-- An unsaved mark in the title (`So01*`).
+- An unsaved mark in the title (`FaWi*`).
 - **Recovery slot**: `RECOVER.CFG`, one file of two records written in turn, within about 5 s
   of an edit, during play too: `sdk/flashbg.h` writes the flash a step per audio block, so the
   sound never waits (done 2026-11-02; at first it was written only when stopped). On start,
@@ -144,7 +144,7 @@ Most can be done with the computer standing in for the other gear, over the USB 
   what happens when clock stops or a cable comes out (keep time, say so on the screen,
   never hang a note); tempo shown steady while the clock wobbles.
 - Leading: clock out jitter measured, at 64 and 128 frames.
-  Measured 2026-11-01 (`tools/clocktest.py`, USB's own millisecond included): following 133
+  Measured 2026-11-01 (elz_1's `tools/clocktest.py`, USB's own millisecond included): following 133
   BPM within 0.1, 96 with 3 ms of wobble within 0.2; ticks gone: `LOST`, on at the tempo,
   back when they return; leading at 64 frames: 0.42 ms sd, 1.2 peak, the same at 57 % CPU.
 - A two hour soak each way: no drift, no late blocks. Done 2026-11-02 on 7951f3a, So01 playing
@@ -249,12 +249,12 @@ The grammar of track scope stays. Saved files don't change: this is all view.
      in the time left, the cut on the grid with the old song's tails ringing on, tempo and key at
      the cue, the background view; today's switch is the fallback.
 - A set list and a shorter gap: as above.
-- Modules in user mode: a stuck one is muted and the set goes on (docs/PROTECTION.md, step 3). After the stage (the user, 2026-11-02).
+- Modules in user mode: a stuck one is muted and the set goes on (elz_1's docs/PROTECTION.md, step 3). After the stage (the user, 2026-11-02).
 - A printed overlay: done (2026-11-04), every control and key named in three layers, measured from a scan (`docs/ux/overlay-a4.pdf`).
 - Snapshots: done for the song and for a track (2026-11-02, after Lockstep's marks:
   app/README.md). Open: a track going back to other modules makes them on the grid (one
   late block seen with drums); making them ahead, as the second deck would, removes it.
-  Measured 2026-11-05 (`tools/scenarios/track_back.py`): 0 late in 5 at 28 %; on the user's set
+  Measured 2026-11-05 (elz_1's `tools/scenarios/track_back.py`): 0 late in 5 at 28 %; on the user's set
   (57 %) 1 in 5, row 16 `La13/14`: the grid's audio pass made the module and ran 1.3 ms. No voice
   is cut for it (a load's window). **Moot since the rethink (2026-11-25 note):** a track's snapshot
   went with phase 4 (BACK, one copy; `track_back.py` removed then), and a state recalls values only,
@@ -268,7 +268,7 @@ The grammar of track scope stays. Saved files don't change: this is all view.
 - **A USB stick as the plan for storage**: it needs host mode, which is for MIDI here; a hub
   might carry both, but nothing depends on it. The disk stays at 8 MB, 214 KB free: new files
   must stay small.
-- **An operating system** (GOALS, part 3; docs/PROTECTION.md).
+- **An operating system** (GOALS, part 3; elz_1's docs/PROTECTION.md).
 - **Overclocking**: reliability first.
 - **SYNC OUT as the main clock**: it takes the left channel of the only output.
 

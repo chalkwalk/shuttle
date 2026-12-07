@@ -17,19 +17,19 @@ No unit and no cross-compiler are needed to write a module, check it, hear it an
     tests/host/run.sh                          # everything; the last line must say ALL PASS
 
 Every folder in `modules/` is picked up by these, with nothing to list. For the unit, build it with
-the C6x compiler (Building, below: `make work/gmod/wobble.MOD`) and send it
-(`tools/sendapp.py --install`).
+the C6x compiler (Building, below: `make work/modules/wobble.MOD`) and send it
+(`hako install work/modules/wobble.MOD --as SHUTTLE/MODULES/WOBBLE.MOD`).
 
-**Out of the tree**, in a folder or repository of its own, `sdk/module.mk` does the same two jobs:
+**Out of the tree**, in a folder or repository of its own, `msdk/module.mk` does the same two jobs:
 
-    make -f /path/to/elz_1/sdk/module.mk         # modcheck on the computer (gcc)
-    make -f /path/to/elz_1/sdk/module.mk mod     # build/NAME.MOD for the unit (the C6x GCC)
+    make -f /path/to/shuttle/msdk/module.mk      # modcheck on the computer (gcc)
+    make -f /path/to/shuttle/msdk/module.mk mod  # build/NAME.MOD for the unit (the C6x GCC)
 
 NAME is the folder's name, SRC its `.c` and `.cpp` files, FLAGS any `-I`/`-D` for both builds;
 the unit's build is the tree's own (the same sources give the same `.MOD`, byte for byte).
 
 **A module is native code with the whole unit.** It runs on the DSP beside Shuttle, with no
-isolation (PROTECTION.md: recovery, not a sandbox). Load only modules you trust or built yourself.
+isolation: after a crash the launcher comes back and the set is restored, but nothing stops one. Load only modules you trust or built yourself.
 
 ## The smallest one
 
@@ -95,8 +95,8 @@ const struct mod_desc module_desc = {     /* fields by name: the rest are 0, "no
 
 Then:
 
-    make work/gmod/tremolo.MOD                       # or make gmods: every modules/*/
-    tools/sendapp.py --install work/gmod/tremolo.MOD # onto the unit, as SHUTTLE/MODULES/TREMOLO.MOD
+    make work/modules/tremolo.MOD                    # or make modules: every modules/*/
+    hako install work/modules/tremolo.MOD --as SHUTTLE/MODULES/TREMOLO.MOD   # onto the unit
 
 and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
 `SHUTTLE/MODULES/` on the USB disk and eject.)
@@ -155,12 +155,12 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
 - **MIDI processors**:
   - Every message comes to `midi_in()`; send on with `host->midi_out(host->host_ctx, ...)`.
   - `tick(n)` advances time by n frames (a block, or part of one).
-  - `clock(event, arg)`, optional: the host's clock (`sdk/clock.h`), 24 ticks a quarter
+  - `clock(event, arg)`, optional: the host's clock (`hako/sdk/clock.h`), 24 ticks a quarter
     note: `MOD_CLK_TICK` (arg: the tick's length in frames), `MOD_CLK_START`,
     `MOD_CLK_STOP`. The host calls `tick()` up to each event's frame first, so a step taken
     on a tick lands at its frame. While the transport runs (`host->time->running`) a module
     should step on the ticks (on `pos`'s grid), so it plays in phase with USB MIDI clock and
-    SYNC IN; while it is stopped, on its own at the host's tempo (`sdk/modtime.h`:
+    SYNC IN; while it is stopped, on its own at the host's tempo (`msdk/modtime.h`:
     `mt_running`, `mt_tick_len`), from the first key. `modules/euclid` is the example.
   - `pos(mem, what)` (optional): where the module is (its own meaning), for the
     host to show as it plays; euclid gives the rhythm's step (0) and the pattern's (1).
@@ -236,7 +236,7 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
   - `cost(mem)` (optional): the share of the module's measured
     cost (COSTS.CFG) its current settings need, in thousandths; 0 or 1000: all of it. Shuttle's
     estimate and over-budget prompt scale the table by it. `fm` reports the operators in use
-    (1000, 770, 571, 325 for four to one, measured with `tools/scenarios/archive/fm_ops.py`). Measure
+    (1000, 770, 571, 325 for four to one, measured with elz_1's `tools/scenarios/archive/fm_ops.py`). Measure
     the shares on the unit; don't guess them (PRINCIPLES §4).
   - `version`: yours, from 1 up (0: none). The name stays the module's identity;
     one of your own outside this repository takes a prefix of yours.
@@ -275,7 +275,7 @@ A module says which version of `msdk/module.h` it was built for (`abi` in its de
 |---|---|
 | 2.0 | ABI 16 as it was (below), with `mod_desc.button` replaced by `mod_desc.record` (the record seam) and `MOD_F_REC_NOTES`, `MOD_F_REC_AUDIO`; `MOD_BTN_*` and the record CCs (`MOD_CC_CLEAR`, `UNDO`, `EDIT`, `RUB`) gone |
 | 2.1 | `mod_desc.npicks`, `picks` (`struct mod_pick`, `MOD_PICK_ALL`): pick pages (2026-11-18) |
-| 2.2 | samples (2026-11-22, `docs/design/2026-11-22-sampler-design.md`): `mod_host.sample` (a source's audio, `struct mod_sample`, read-only, from Shuttle's pool) and `show` (the stretch being edited, for Shuttle to draw); `mod_desc.source` (a source changed: stop its voices) and `chop` (`MOD_CHOP_*`, the chop Shuttle runs); `MOD_F_SAMPLES` (Shuttle keeps the module's `MOD_SOURCES` sources and gives it a SOURCE page); the slice table's record in `sdk/slices.h` |
+| 2.2 | samples (2026-11-22, `docs/design/2026-11-22-sampler-design.md`): `mod_host.sample` (a source's audio, `struct mod_sample`, read-only, from Shuttle's pool) and `show` (the stretch being edited, for Shuttle to draw); `mod_desc.source` (a source changed: stop its voices) and `chop` (`MOD_CHOP_*`, the chop Shuttle runs); `MOD_F_SAMPLES` (Shuttle keeps the module's `MOD_SOURCES` sources and gives it a SOURCE page); the slice table's record in `msdk/slices.h` |
 | 2.3 | pictures (2026-12-02, `docs/design/2026-12-02-screen-v2-design.md`): `mod_desc.page_view` (a page's picture, `MOD_VIEW_*`: a kind Shuttle draws in its own look, or `MOD_VIEW_CANVAS`), `view` (the kind's data, `struct mod_view`, and a change number: unchanged, nothing redrawn) and `draw` (the canvas: `struct mod_canvas`'s rect, line and text on the body, clipped, a pixel budget a draw); colours only as `MOD_R_*` roles (what a colour means, never RGB), so a theme recolours every module; `msdk/modview.h` helps fill an envelope (`mod_view_adsr`, `mod_view_adsr_at`) and a change number (`mod_view_hash`); euclid, lanes and the env pages of polysaw, wavetable and macro use it. The canvas is drawn in bands of 16 rows from the foot up, each clipped, every band of a picture with the same `frame` (take what moves once a frame); it is given the keys held, the keyboard's lowest key and the song's `scale`; seq2's roll is one |
 
 **A sample module** (2.2, `MOD_F_SAMPLES`; `modules/sampler` is the first): Shuttle owns the
@@ -285,7 +285,7 @@ draws a SOURCE page after the module's own (counted in the page budget: `modchec
 module reads a source through `mod_host.sample` (16-bit chunks of `per` frames; check it every
 time: a source can go), hears of a change through `source`, runs the chop through `chop`, and
 asks for the stretch it is editing to be drawn through `show`. Its own state (`save`/`load`) is
-the slice table of `sdk/slices.h`, which Shuttle also reads and writes (tempo, fit, an
+the slice table of `msdk/slices.h`, which Shuttle also reads and writes (tempo, fit, an
 instrument's `SLICES.TXT`), so a sample module keeps that record.
 
 Before 2.0 (the history: none of these loads now):
@@ -311,12 +311,12 @@ Before 2.0 (the history: none of these loads now):
 
 ## Building
 
-`make work/gmod/NAME.MOD` compiles `modules/NAME/*.c` and `*.cpp` with GCC and
+`make work/modules/NAME.MOD` compiles `modules/NAME/*.c` and `*.cpp` with GCC and
 `-msdata=none` (no DP-relative data: B14 is the host's). It links them three times,
 at three 64 KB-aligned addresses, and `tools/mkmod.py` derives the relocations from the
 differences and checks them against the third link. The file it writes is compressed (format 2:
 the image and relocations as one LZ4 block, Hako's `hako/tools/hako/lz4.py`; about three quarters of the bytes); 
-Shuttle unpacks each as it reads the disk at start-up (`sdk/lz4.h`, `sdk/modpack.h`) and checks the
+Shuttle unpacks each as it reads the disk at start-up (`hako/sdk/lz4.h`, `msdk/modpack.h`) and checks the
 CRC of what came out, so a load mid-set is as before. `MKMOD_PLAIN=1` writes the old format 1.
 
 - A module with code in subdirectories (vendored libraries) lists its sources and flags in
@@ -334,15 +334,15 @@ CRC of what came out, so a load mid-set is as before. `MKMOD_PLAIN=1` writes the
 
 ### With GCC (C++17)
 
-TI's compiler stops at C++14. GCC 15 still has its C6x back end: `tools/build-gcc-tic6x.sh`
-builds it with newlib into `third_party/tic6x` (about an hour), and `make work/gmod/NAME.MOD`
-(or `make gmods`) builds the same sources with it. The module format doesn't care which
-compiler made the ELF: GNU ld links at the same three bases (`sdk/module.ld`) and
-`mkmod.py` packs and checks it the same way. `make disk` puts the GCC builds in `SHUTTLE/MODULES/`,
+TI's compiler stops at C++14. GCC 15 still has its C6x back end: Hako's `hako/toolchain/build-gcc-tic6x.sh`
+builds it with newlib into `hako/third_party/tic6x` (about an hour), and `make work/modules/NAME.MOD`
+(or `make modules`) builds the same sources with it. The module format doesn't care which
+compiler made the ELF: GNU ld links at the same three bases (`msdk/module.ld`) and
+`mkmod.py` packs and checks it the same way. `make install` puts them in `SHUTTLE/MODULES/`,
 what Shuttle reads, and needs GCC: since 2026-11-16 nothing on the disk is TI's, and since
 2026-11-28 nothing is built by TI's compiler at all.
 
-- **The compiler is patched** (`tools/gcc-c6x-dp2-cost.patch`, applied by the build
+- **The compiler is patched** (`hako/toolchain/gcc-c6x-dp2-cost.patch`, applied by the build
   script). GCC 15's C6x back end gives SPDP (float to double, 2 cycles) no latency against
   a branch, so its post-reload scheduler could issue one in a branch's last delay slot and
   predicate it for the fall-through only, though the branch target used the result too. The
@@ -350,16 +350,16 @@ what Shuttle reads, and needs GCC: since 2026-11-16 nothing on the disk is TI's,
   audio rate. With the patch that code is right; the seven modules came out byte for byte the
   same as before it, so none of them had been hit. `-fno-schedule-insns2` also avoids it,
   but costs a lot: polysaw 27%, macro 78%. The Makefile stops if the compiler lacks the
-  patch: the build script names it `GCC, elz_1: dp2` (in `--version`) and leaves
-  `third_party/tic6x/ELZ_PATCHES`; a compiler patched another way passes with that file
+  patch: the build script names it `GCC, hako: dp2` (in `--version`) and leaves
+  `hako/third_party/tic6x/HAKO_PATCHES`; a compiler patched another way passes with that file
   holding `gcc-c6x-dp2-cost`.
 
 - `-msdata=none` keeps data off B14; `-fno-exceptions -fno-rtti`; newlib's libm and libgcc
   take the place of TI's run-time library.
 - libstdc++ is freestanding: `<array>`, `<algorithm>`, `<type_traits>`, `<utility>`,
   `<limits>`, `<cstdint>` and the like, no `<vector>`, `<string>` or `<iostream>` (there is
-  no heap anyway). `sdk/gcc/cmath` stands in for `<cmath>`.
-- `sdk/module_gcc.c` is linked into each: `__errno` and `sqrtf`, whose newlib versions (as
+  no heap anyway). `hako/sdk/gcc/cmath` stands in for `<cmath>`.
+- `msdk/module_gcc.c` is linked into each: `__errno` and `sqrtf`, whose newlib versions (as
   first built, without `-msdata=none`) are DP-relative. The build script now builds the
   target libraries with `-msdata=none`; anything else DP-relative stops the link
   ("SB-relative relocation") rather than going wrong at run time.
