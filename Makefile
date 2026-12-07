@@ -286,8 +286,12 @@ run: work/app/APP.BIN
 # GM_FNT=none leaves the unit's font as it is.
 -include local.mk
 GM_FNT ?= work/gm/tiny/GM.FNT
+# The modules install writes: all but the shelved (tools/shelved.py reads app/modfiles.h), which
+# the picker never offers on the unit; one is still installed by hand, `hako install
+# work/modules/NAME.MOD --as SHUTTLE/MODULES/NAME.MOD` (the owner, 2026-12-07: the disk was full).
+ON_UNIT := $(filter-out $(shell python3 -I tools/shelved.py),$(MODULES))
 install: work/app/SHUTTLE.APP modules $(filter-out none,$(GM_FNT))
-	@for m in $(MODULES); do n=$$(echo $$m | tr a-z A-Z); \
+	@for m in $(ON_UNIT); do n=$$(echo $$m | tr a-z A-Z); \
 	    $(HAKO) install $(GMOD)/$$m.MOD --as SHUTTLE/MODULES/$$n.MOD || exit 1; done
 	$(if $(filter-out none,$(GM_FNT)),$(HAKO) install $(GM_FNT) --as SHUTTLE/GM.FNT,@echo "GM.FNT: the unit's left as it is")
 	$(HAKO) install work/app/SHUTTLE.APP

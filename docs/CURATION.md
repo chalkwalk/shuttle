@@ -14,9 +14,15 @@ A module earns its place on the main list when it has:
 - **a fit with the centre**: phrases recorded live and generators, from a blank start.
 
 Listening decides in the end (blind A/B rounds in blindweb, play testing). **Shelved** means
-loadable, off the main list, and not tested for the stage: the picker leaves a shelved module
-out (the owner, 2026-12-03), so SELECT never reaches one. A song that names one still loads it;
-on that stage it stays in the list, muted, so it can be seen and turned away from.
+off the main list and not tested for the stage: the picker leaves a shelved module out (the
+owner, 2026-12-03), so SELECT never reaches one. Since 2026-12-07 shelved modules are not put on
+the unit either: `make install` and the release leave them out (`tools/shelved.py`), because the
+disk was full (the owner's unit, with Sonicware's firmware in `STOCK/` and a recorded GM font,
+had 65 KB left; the ten shelved then took 484 KB, macro alone 265). They are still built: the web
+build, the host tests, and an install by hand (`hako install work/modules/NAME.MOD --as
+SHUTTLE/MODULES/NAME.MOD`). A song that names one loads without it: "T1 macro: not on disk,
+kept", that slot silent, the module's name and values kept in the song. Where it is installed,
+the stage keeps it in the list, muted, so it can be seen and turned away from.
 The list is Shuttle's (`shelved[]` in app/modfiles.h), not the modules'.
 
 ## Decided (the user, 2026-11-05)

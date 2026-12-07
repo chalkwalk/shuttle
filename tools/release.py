@@ -16,6 +16,7 @@ with and without the stock synth's file (Sonicware's v7.0 ELZ_1.bin, 3,065,929 b
 size is used here)."""
 import argparse
 import glob
+import importlib.util
 import os
 import re
 import shutil
@@ -104,6 +105,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     inputs = [os.path.join(ROOT, p) for p in ("work/app/SHUTTLE.APP", "work/gm/tiny/GM.FNT", "LICENSE", "THIRDPARTY.md")]
     mods = sorted(glob.glob(os.path.join(ROOT, "work", "modules", "*.MOD")))
+    spec = importlib.util.spec_from_file_location("shelved", os.path.join(ROOT, "tools", "shelved.py"))
+    sh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sh)
+    off = set(sh.shelved())                 # shelved: not on the unit (tools/shelved.py)
+    mods = [m for m in mods if os.path.basename(m)[:-4].lower() not in off]
     demos = sorted(glob.glob(os.path.join(ROOT, "songs", "demo", "*.CFG")))
     missing = [p for p in inputs if not os.path.exists(p)] + ([] if mods else ["work/modules/*.MOD"])
     if missing or not os.path.isdir(a.hako_disk):
