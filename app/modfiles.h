@@ -396,7 +396,8 @@ static int32_t ui_room(void);
 
 /* Every module made once at start-up and thrown away, each one's start timed: so a load while
  * playing knows beforehand whether it fits in the time before the next block (load_fits), and
- * the modules that build something shared the first time (wavetable's bank: 70 ms) have it. */
+ * the modules that build something shared the first time have it, and all the rest of it a
+ * module's prepare() makes (wavetable's every bank, about 2 s, the bar moving). */
 static void warm_starts(void)
 {
     unsigned i;
@@ -405,13 +406,17 @@ static void warm_starts(void)
         const struct mod_desc *d;
         uint32_t t = TSCL;
         unsigned k;
-        int was;
+        int was, pc;
+        void *m0;
         if (!files[i].data || !(d = file_desc((int)i, &err)))
             continue;
         k = d->kind == MOD_ENGINE ? S_ENGINE : d->kind == MOD_MIDI ? S_MIDI : S_FX1;
         was = slots[k].file;                /* host_shared finds the block by the slot's file */
         slots[k].file = (int)i;
-        if (mod_instance(d, seed_host(k, 0))) {         /* the first makes the shared part, */
+        if ((m0 = mod_instance(d, seed_host(k, 0)))) {  /* the first makes the shared part, */
+            if (d->abi >= 0x205u && d->prepare)         /* and the rest of it, on the splash */
+                while ((pc = d->prepare(m0)) < 100)
+                    splash_prep(d->name, i, (unsigned)pc);
             mod_pool_reset(), send_bottom = 0;
             void *m;
             t = TSCL;                       /* the second is what a load costs from now on */

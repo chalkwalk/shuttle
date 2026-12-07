@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "../../modules/wavetable/wavetable.c"
 
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL: wavetable: " __VA_ARGS__); puts(""); exit(1); } } while (0)
@@ -263,6 +264,29 @@ int main(void)
         }
         CHECK(d0 < 15 && d1 > 40, "acoustic: 3rd harmonic under the fundamental %.1f dB at 0, %.1f at 100", d0, d1);
         printf("acoustic: piano in %u blocks, 3rd harmonic %.1f dB down at the start, %.1f at the end\n", ab, d0, d1);
+        {                                   /* 2.5: prepare() makes every bank at start, the percent rising */
+            int pc, last = -1;
+            unsigned calls = 0;
+            clock_t c0;
+            memset(&shm, 0, sizeof shm);
+            memset(&s, 0, sizeof s);
+            CHECK(module_desc.abi >= 0x205u && module_desc.prepare, "prepare: in the descriptor");
+            CHECK(module_desc.create(&s, &sh_host), "prepare: create");
+            c0 = clock();
+            while ((pc = module_desc.prepare(&s)) < 100 && calls < 100000) {
+                CHECK(pc >= last && pc >= 0, "prepare: the percent went back (%d after %d)", pc, last);
+                last = pc, calls++;
+            }
+            CHECK(pc == 100 && calls > 1, "prepare: done in pieces (%d, last %d, %u calls)", pc, last, calls);
+            CHECK((shm.built | shm.failed) == (1u << NB) - 1 && shm.built == (1u << (B_PIANO + 1)) - 1,
+                  "prepare: the drawn banks and piano made, the rest not in the font (built %x failed %x)", shm.built, shm.failed);
+            set(P_BANK, B_PIANO);
+            CHECK(s.bank == B_PIANO, "prepare: piano at once afterwards");
+            set(P_BANK, B_STEPS);
+            CHECK(s.bank == B_STEPS, "prepare: steps at once afterwards");
+            CHECK(module_desc.prepare(&s) == 100, "prepare: done stays done");
+            printf("prepare: every bank in %u calls, %.0f ms here\n", calls, 1000.0 * (clock() - c0) / CLOCKS_PER_SEC);
+        }
         test_font = 0;
     }
     printf("PASS: wavetable: A4 a clean sine, the scan brightens, a C7 saw's aliases %.0f dB down, the drawn banks sound, acoustic banks from a font, "

@@ -84,8 +84,9 @@ How it could work:
   The format becomes part of the ABI, so it must be settled before anyone depends on it.
 - **A generation phase**: a module registers the banks it can make (a name, a frame count, a
   function that builds one a piece at a time). Shuttle builds them on first use, a block's spare
-  time at a time, as wavetable does now. Building all of them at start isn't affordable: an
-  acoustic bank takes 2.2 s.
+  time at a time, or all at start-up as wavetable does now (prepare(), MOD_ABI 2.5): the 2.2 s
+  an acoustic bank took was a step a block while playing; flat out it is about 0.35 s, and all
+  twelve of wavetable's banks about 2 s on the splash (2026-12-07).
 - **By name, not by place.** The user asked whether a module could pick where its banks start.
   Names are safer. A song saves `fold`, not "bank 3", so banks can come and go (a module added, a
   font missing) without moving the others. A module's bank knob lists what the store holds: that

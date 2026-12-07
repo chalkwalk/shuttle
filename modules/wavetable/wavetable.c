@@ -19,7 +19,9 @@
  * Changing the bank while playing rebuilds the tables a little each block, into a second
  * set, and switches when done (about 0.4 s): the audio never waits for it. A host that
  * shares memory (abi 11) keeps each bank once built, for every instance: the first bank is
- * built at the first create (59 ms on the unit), and a bank used before is there at once.
+ * built at the first create (59 ms on the unit), and a bank used before is there at once. And
+ * a host that calls prepare() (2.5; Shuttle, on the splash) has every bank made at start-up,
+ * about 2 s with nothing playing, so none is ever built while playing there (2026-12-07).
  * SPDX-License-Identifier: MIT */
 #include <math.h>
 #include <string.h>
@@ -434,6 +436,45 @@ static void bank_step(struct state *s)
         s->cur = !s->cur, s->bank = s->bl.bank;
 }
 
+/* Steps of the builder a bank takes (build_step), for prepare's percent */
+static unsigned bank_steps(unsigned b) { return b >= NB_DRAWN ? NFA * AST_N : NF * ST_N; }
+
+/* 2.5: every bank made at start-up, while the splash is up (about 2 s on the unit, the owner's
+ * choice, 2026-12-07: a bank turned to then plays at once, where it took 0.4 s, or 2.2 s from the
+ * font, a step a block). A piece a call, so the bar moves; the percent of the steps done. */
+#define PREP_STEPS      64
+static int prepare(void *mem)
+{
+    struct state *s = mem;
+    struct shared *sh = s->sh;
+    unsigned b, n, all = 0, done = 0;
+    int r;
+    if (!sh)
+        return 100;                         /* alone: the drawn banks as asked, as ever */
+    for (n = 0; n < PREP_STEPS; n++) {
+        if (!sh->b.active) {
+            for (b = 0; b < NB && (sh->built | sh->failed) >> b & 1; b++)
+                ;
+            if (b == NB)
+                return 100;
+            sh->b.bank = b, sh->b.step = 0, sh->b.active = 1;
+        }
+        r = build_step(&sh->b, sh->sine, bank_frames(sh, sh->b.bank));
+        if (r > 0)
+            sh->built |= 1u << sh->b.bank;
+        else if (r < 0)
+            sh->failed |= 1u << sh->b.bank;
+    }
+    for (b = 0; b < NB; b++) {
+        all += bank_steps(b);
+        if ((sh->built | sh->failed) >> b & 1)
+            done += bank_steps(b);
+    }
+    if (sh->b.active)
+        done += sh->b.step;
+    return done >= all ? 99 : (int)(done * 100u / all);
+}
+
 static float coef(float ms) { return 1.0f - expf(-1000.0f / (ms * MOD_RATE)); }
 
 static void set_param(void *mem, unsigned i, float x)
@@ -787,5 +828,7 @@ const struct mod_desc module_desc = {
     0,                                      /* status */
     0, 0, { 0 }, 0,                         /* cost, version, cost_m, pad */
     0, 0, 0, 0, 0, 0,                       /* save, load; picks; source, chop */
-    page_view, view,
+    page_view, view, 0,
+    0, 0,                                   /* tables */
+    prepare,
 };

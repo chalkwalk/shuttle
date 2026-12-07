@@ -40,7 +40,8 @@ static void splash_show(void)
 /* One bar, shared out by how long each part takes: the font is most of a start when there is
  * one, and the audio's nine steps are over at once. Without a font the bar just jumps over it. */
 #define SPLASH_FONT_FROM 5
-#define SPLASH_FONT_TO  80
+#define SPLASH_FONT_TO  65
+#define SPLASH_PREP_TO  88                  /* then the modules' prepare(): wavetable's banks */
 
 static void splash_to(unsigned percent)
 {
@@ -64,6 +65,21 @@ static void splash_font(unsigned percent)
     if ((int)percent != shown)
         splash_to(SPLASH_FONT_FROM + (SPLASH_FONT_TO - SPLASH_FONT_FROM) * (percent > 100 ? 100 : percent) / 100);
     shown = (int)percent;
+}
+
+/* A module's prepare() at start (wavetable's banks, about 2 s): its name under the bar in place
+ * of the font's, and the bar from the font's end on. Called with the file's number, once per
+ * piece; the name is drawn when the file changes. */
+static void splash_prep(const char *name, unsigned file, unsigned percent)
+{
+    static int named = -1;
+    if ((int)file != named) {
+        int n = (int)strlen(name);
+        fill(0, SPLASH_BAR_Y + 12, W, 16, C_BLACK);
+        text((W - n * 8) / 2, SPLASH_BAR_Y + 12, name, SPLASH_DIM, C_BLACK);
+        named = (int)file;
+    }
+    splash_to(SPLASH_FONT_TO + (SPLASH_PREP_TO - SPLASH_FONT_TO) * (percent > 100 ? 100 : percent) / 100);
 }
 
 #endif

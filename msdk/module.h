@@ -31,7 +31,8 @@
  * 2.3 (2026-12-02, docs/design/2026-12-02-screen-v2-design.md): pictures: mod_desc.page_view,
  * view and draw (struct mod_view, struct mod_canvas, MOD_R_*), read only from 2.3 or later.
  * 2.4 (2026-12-06, docs/design/2026-12-06-module-pages-design.md): tables: mod_desc.ntables and
- * tables (struct mod_table), read only from 2.4 or later.
+ * tables (struct mod_table), read only from 2.4 or later. 2.5 (2026-12-07): mod_desc.prepare,
+ * the start's work, read only from 2.5 or later.
  *
  * Every argument and return value across this interface is 32 bits or a float: no char,
  * short, uint8_t or bool. TI's compiler and GCC (both build modules) disagree about who
@@ -43,7 +44,7 @@
 
 #include <stdint.h>
 
-#define MOD_ABI         0x204u              /* 2.4: tables (mod_desc.ntables, tables) */
+#define MOD_ABI         0x205u              /* 2.5: the start's work (mod_desc.prepare) */
 #define MOD_ABI_MIN     0x200u              /* the oldest a host of this one still runs: 2.0 */
 #define MOD_BLOCK       64                  /* frames per call, as the audio DMA block */
 #define MOD_RATE        48000
@@ -280,6 +281,12 @@ struct mod_desc {
     /* 2.4, optional (0: none): groups of pages shown as tables. See struct mod_table. */
     uint32_t ntables;
     const struct mod_table *tables;
+    /* 2.5, optional (0: none): work done at start-up, while the splash is up and nothing plays,
+     * for what is costly to make and kept in shared memory (wavetable's banks). The host calls
+     * it on the first instance it makes, again and again until it returns 100: each call a piece
+     * of a few ms, returning the percent done, so the splash's bar moves. A host that never calls
+     * it is fine: the module makes things as they are asked for. */
+    int (*prepare)(void *mem);
 };
 enum { MOD_CHOP_START = 1, MOD_CHOP_CUT, MOD_CHOP_END, MOD_CHOP_OFF };
 

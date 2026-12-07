@@ -174,6 +174,11 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
     the first time. For tables that cost much to make and are the same for all: wavetable
     keeps each bank there once built, so its create takes 59 ms once instead of every time.
     Put a magic word in it and check it; work without it when it is 0.
+  - `prepare(mem)` (2.5, optional): the rest of that costly work, done at start-up while the
+    splash is up. Shuttle calls it on the first instance it makes, again and again until it
+    returns 100; do a piece of a few ms each call and return the percent done, which moves the
+    splash's bar. wavetable makes every bank there (about 2 s), so a bank turned to plays at
+    once. A host that never calls it is fine: make things as they are asked for.
   - `host->time` (0 on a test's host), the host's timeline, the same for
     every module: `running`, `pos` (the song position, ticks from bar 1; in
     `clock(MOD_CLK_TICK)` the tick's own), `tick_len` and `bpm` (the tempo), and the
@@ -255,10 +260,10 @@ and in Shuttle, EFFECTS then TYPE until it shows `tremolo`. (Or copy the file to
 ## The ABI: what stays
 
 A module says which version of `msdk/module.h` it was built for (`abi` in its descriptor):
-`MOD_ABI`, major.minor in one word (`0x200` is 2.0, `0x201` 2.1, `0x202` 2.2, `0x203` 2.3). The promise, for module authors:
+`MOD_ABI`, major.minor in one word (`0x200` is 2.0, `0x201` 2.1, `0x202` 2.2, `0x203` 2.3, `0x205` 2.5). The promise, for module authors:
 
 - **A module keeps working within its major.** Shuttle runs every module from `MOD_ABI_MIN`
-  to `MOD_ABI` (2.0 to 2.3 now) and refuses others with a reason on screen ("built for another
+  to `MOD_ABI` (2.0 to 2.5 now) and refuses others with a reason on screen ("built for another
   ABI"). A minor only **adds at the end** of `mod_desc`, `mod_host` and `mod_time`; nothing is
   moved, retyped or given a new meaning, so a module built for 2.0 keeps working on 2.1.
 - **The host reads nothing past where your descriptor ends.** Once `MOD_ABI` passes 2.0, every

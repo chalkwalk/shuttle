@@ -125,3 +125,20 @@ switch fades out first. From the panel's pass that fade counts as meant; from th
 the bar it counts as late. The first guess, that wavetable's estimate was too low, was wrong: it
 is too high. The fix touches the audio core and was left for the owner (tests/unit/state_cued.py
 shows it); bounce_states now taps early in a bar, which is what it meant to test.
+
+## 2026-12-07: wavetable's banks on the splash
+
+The owner noticed a wavetable bank often wasn't heard when turned to. Each bank was built a step a
+block while the old one played: 0.4 s for a drawn bank, 2.2 s for one from the GM font, and a bank
+turned past was finished before the one asked for, so up to 4.4 s with nothing on screen to say so.
+A note in WAVE_DRUMS.md had ruled out building them all at start ("an acoustic bank takes 2.2 s"),
+but that was the pacing, not the work: flat out a step is about 0.2 ms, a font bank about 0.35 s,
+all twelve about 2 s. The owner took 2 s more on the splash. warm_starts already made wavetable's
+2.6 MB shared block at every start, so it costs no memory; MOD_ABI 2.5 adds prepare(), called there
+until it returns 100, its percent moving the bar under the module's name.
+
+The same day, a measurement of what the font banks hold (64 frames each, from attack to loop end):
+from our own font, strings, choir, reed and brass are one frame 64 times over (a 19 ms span, the
+loop alone), piano four to ten distinct; from TimGM6mb, 1.1-2.5 s spans and 20-60 distinct frames,
+but neighbours in string and choir differ by as much as the whole bank (an ensemble's beating,
+caught frame by frame).
