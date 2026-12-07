@@ -12,10 +12,11 @@
  * played for 2 s through tsf as gm plays it (every layer, its envelopes: modules/gm/tsfhost.h;
  * until 2026-12-07 the first layer's raw sample), two periods at each of 64 points (more of them
  * near the start), each frame's harmonic levels by a DFT, with fixed phases so neighbours blend.
- * So position runs from the attack to 2 s in. They are made only in shared memory (2.9 MB);
- * without a font they say "no font" and the bank playing stays. One is made in 2039 blocks, the
+ * So position runs from the attack to 2 s in. They are made only in shared memory (1.8 MB in all);
+ * without a font they say "no font" and the bank playing stays. One is made in 2583 blocks, the
  * old bank playing meanwhile (the user's choice, 2026-11-15: the drawn banks stay at 16 frames,
- * the acoustic ones need 64 for smooth motion). tools/wtbanks.c measures what a font's give.
+ * the acoustic ones needed 64 for smooth motion; 16 since 2026-12-07, each averaged over its
+ * stretch of the note, as the 64 were mostly one frame or one moment's beating). tools/wtbanks.c measures what a font's give.
  *
  * Changing the bank while playing rebuilds the tables a little each block, into a second
  * set, and switches when done (about 0.4 s): the audio never waits for it. A host that
@@ -36,7 +37,8 @@
 #define LEN             256                 /* samples a frame */
 #define NH              (LEN / 2)           /* harmonics in the top level */
 #define NF              16                  /* frames a drawn bank */
-#define NFA             64                  /* frames an acoustic bank (from the GM font) */
+#define NFA             16                  /* frames an acoustic bank (from the GM font) */
+#define AW              8                   /* snapshots of the note a frame, their levels averaged */
 #define NL              8                   /* band-limited levels: NH >> l harmonics */
 #define TWO_PI          6.2831853f
 
@@ -120,7 +122,7 @@ struct builder {                            /* a bank being made, a step a call 
 
 /* The host's shared memory (abi 11): every bank once made, for all instances. The acoustic
  * banks are made only with it (2.6 MB): alone, an instance has the drawn banks. */
-#define SH_MAGIC        0x57544233u         /* "WTB3": this layout */
+#define SH_MAGIC        0x57544234u         /* "WTB4": this layout */
 struct shared {
     uint32_t magic, built, failed;          /* a bit a bank: made; not made (no font, no program) */
     struct render rd;
@@ -316,12 +318,18 @@ static int font_sample(struct builder *bd, unsigned prog, unsigned key)
     return 1;
 }
 
-/* Frame f of an acoustic bank: two periods of the sample, resampled to 2 LEN, windowed. The
- * frames crowd the start (the square of f), where a sound changes fastest. */
-static void take_frame(struct builder *bd, unsigned f)
+/* Snapshot w of frame f of an acoustic bank: two periods of the note, resampled to 2 LEN,
+ * windowed. A frame's AW snapshots spread over its stretch of the note (half way to each
+ * neighbour), so its levels are the stretch's, not one moment's: an ensemble's beating, caught
+ * differently at each moment, made neighbouring frames as far apart as the whole bank (the
+ * owner, 2026-12-07: 16 frames, not 64, each the average of its stretch). The frames crowd the
+ * start (the square of f), where a sound changes fastest. */
+static void take_frame(struct builder *bd, unsigned f, unsigned w)
 {
-    float x = (float)f / (NFA - 1), pos = x * x * bd->span, d = bd->per / LEN;
+    float x = ((float)f + ((float)w + 0.5f) / AW - 0.5f) / (NFA - 1), pos, d = bd->per / LEN;
     unsigned i;
+    x = x < 0 ? 0 : x > 1 ? 1 : x;
+    pos = x * x * bd->span;
     for (i = 0; i < 2 * LEN; i++) {
         float q = pos + i * d, fr, a, b;
         unsigned j = (unsigned)q;
@@ -345,7 +353,7 @@ static void take_frame(struct builder *bd, unsigned f)
  * level and takes a fixed phase (Schroeder's: a low peak), the same in every frame, so two
  * frames mixed by the scan never cancel. */
 #define ACHUNK          8
-#define AST_SUM         (ST_DFT + NH / ACHUNK)
+#define AST_SUM         (ST_DFT + AW * NH / ACHUNK)
 #define AST_SCALE       (AST_SUM + NH / CHUNK)
 #define AST_N           (AST_SCALE + 1)
 
@@ -409,7 +417,7 @@ static int build_step(struct builder *bd, const float *sine, frame_t *t)
                 if (bd->rd && !r)
                     return 0;               /* more of the note: the step stays */
             }
-            take_frame(bd, f);
+            take_frame(bd, f, 0);
         } else if (b == B_FORMANT || b == B_ORGAN) {
             draw_spectrum(b, f, bd->im);
             for (h = 1; h <= NH; h++)
@@ -419,8 +427,11 @@ static int build_step(struct builder *bd, const float *sine, frame_t *t)
             draw_frame(b, f, bd->x);
         for (i = 0; i < LEN; i++)
             bd->acc[i] = 0;
-    } else if (ac && k < sum) {
-        for (h = 1 + (k - ST_DFT) * ACHUNK; h <= (k - ST_DFT + 1) * ACHUNK; h++) {
+    } else if (ac && k < sum) {             /* snapshot w's DFT, chunk c; the powers summed in re */
+        unsigned c = (k - ST_DFT) % (NH / ACHUNK), w = (k - ST_DFT) / (NH / ACHUNK);
+        if (c == 0 && w > 0)
+            take_frame(bd, f, w);
+        for (h = 1 + c * ACHUNK; h <= (c + 1) * ACHUNK; h++) {
             float re = 0, im = 0, m;
             unsigned j;
             for (i = 0; i < 2 * LEN; i++) { /* bin 2h of 2 LEN: h cycles a LEN */
@@ -428,9 +439,12 @@ static int build_step(struct builder *bd, const float *sine, frame_t *t)
                 re += bd->x[i] * sine[(j + LEN / 4) & (LEN - 1)];
                 im += bd->x[i] * sine[j];
             }
-            m = sqrtf(re * re + im * im) * (2.0f / LEN);
-            j = h * h & (LEN - 1);          /* pi h^2 / NH */
-            bd->re[h] = m * sine[(j + LEN / 4) & (LEN - 1)], bd->im[h] = m * sine[j];
+            bd->re[h] = (w ? bd->re[h] : 0) + re * re + im * im;
+            if (w == AW - 1) {              /* the last: the level, its fixed phase */
+                m = sqrtf(bd->re[h] / AW) * (2.0f / LEN);
+                j = h * h & (LEN - 1);      /* pi h^2 / NH */
+                bd->re[h] = m * sine[(j + LEN / 4) & (LEN - 1)], bd->im[h] = m * sine[j];
+            }
         }
     } else if (k < sum) {
         for (h = 1 + (k - ST_DFT) * CHUNK; h <= (k - ST_DFT + 1) * CHUNK; h++) {

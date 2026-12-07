@@ -152,3 +152,10 @@ needs a channel. Measured with tools/wtbanks.c, our font's string and brass went
 ensembles, now step between neighbours by about as much as across the whole bank: rough to scan.
 Smoothing that (more periods a frame, or frames averaged) is the next question, by ear. On the
 unit the splash's prepare took 1.07 s with TimGM6mb.
+
+Then 16 frames a font bank, not 64 (the owner: most of the 64 were one frame, or noise). Each is
+now the average of 8 snapshots over its stretch of the note, so a moment's beating doesn't make
+the frame. The shared block went from 2.9 MB to 1.8 MB; the splash's prepare took 1.25 s on the
+unit. Piano now moves smoothly (wtbanks: neighbour steps falling from -22 to -71 dB); our font's
+string and brass still jump by up to -3 dB between neighbours mid-note: vibrato (12 cents at
+5.2 Hz from 0.35 s) and layers detuned by 8 cents, against a snapshot that assumes middle C exactly.
