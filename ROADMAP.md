@@ -20,6 +20,10 @@ the work stands today is [HANDOFF.md](HANDOFF.md).
 - **Templates** (GOALS P5; the screen v2 design left them for after it): any saved song started
   from with its chains and sounds, its phrases, loops, states and scenes emptied, and no new file
   format. (A proposal, not yet confirmed by the owner.)
+- **Trim a seq's start** (the owner, 2026-12-06): delete its first N steps or its first bar, for
+  a take whose REC was hit a bar early and starts with empty space. Everything after moves up and
+  the length shortens by as much. Not designed yet: the gesture, and whether it trims by step or by
+  bar (or to the first note).
 - **`accent` play-tested** with the panel's `key vel` (GOALS P12; the setting built 2026-12-05).
 
 - **A shared math library for modules**, at the next ABI change: `sinf`, `tanhf`, `expf`, `powf`
