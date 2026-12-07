@@ -217,7 +217,7 @@ song's name is two words picked with encoders 1 and 2 (no keys as letters).
 | OK | yes; else all that waits, now | switch it (bypass, solo; keys: free) | | |
 | NO | call off all; held + a waiting target: that one off | recording: wipe (+ a key: that note) | BACK; + a waiting target: that one off | |
 | REC | record | a track: there. PLAY: tap the tempo | | keep the last bars |
-| PLAY | play / stop | a track: relaunch | | |
+| PLAY | play / stop | a track: relaunch | | bounce the focused track (bouncing: end) |
 | KEEP | save the song | | | |
 | UP / DOWN | octave | | transpose | |
 

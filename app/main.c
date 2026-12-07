@@ -2037,6 +2037,7 @@ static int track_empty(unsigned t)
 }
 
 static void track_mute(unsigned t, unsigned on);
+static unsigned bounce_sources(void);    /* the bounce's sources while armed or running (bounce.h) */
 static int solo_t = -1;                     /* the track soloed (a stage button held + OK in the scope), -1 none */
 /* the heard mute from the layers and the solo */
 static void mute_apply(unsigned t)
@@ -5657,6 +5658,7 @@ static void view_cols(struct shuttle_view *v)
         o->level = (unsigned)(q->level + 0.5f), o->state = q->scenes_[q->scene_].used ? q->scene_ + 1 : 0;
         o->deviated = q->deviated, o->changed = q->changed;
         o->muted = q->muted, o->focus = t == focus_track, o->group = key_group >> t & 1;
+        o->bouncing = bounce_sources() >> t & 1;
         o->mute_dev = set_on >= 0 && sets[set_on].used && !track_empty(t) && (q->muted != (sets[set_on].mute[t] != 0));
         o->cost = est_trk[t];               /* (twice a second: 5 of them were most of the scope's view) */
         o->due = q->mute_due ? (q->muted ? "on" : "mute") : q->state_due >= 0 ? "state" : q->relaunch_due ? "again" : 0;

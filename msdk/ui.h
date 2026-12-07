@@ -83,7 +83,8 @@ enum {
     UI_KEEP_STATE,  /* KEEP held + middle black: keep what plays as state k */
     UI_KEEP_SCENE,  /* KEEP held + high black: scene k */
     UI_KEEP_CUR,    /* KEEP held + OK: update the current scene in place */
-    UI_BOUNCE,      /* KEEP held + low black: track k kept as audio (the bounce in place) */
+    UI_BOUNCE,      /* KEEP held + low black: track k kept as audio (the bounce in place); k 0xFF: KEEP +
+                     * PLAY, the focused track; stage: the other low black keys held (a chord) */
     UI_KEEP_LAST,   /* KEEP held + REC: keep the last bars just played */
     UI_OK,          /* yes; else all that waits, now */
     UI_BYPASS,      /* SOUND: a stage held + OK: bypass it */
@@ -168,7 +169,8 @@ static const struct ui_rule ui_grammar[] = {
     { "black keys", "", "SET", "tap", "the grid, as with TRACKS held (low: mutes)", "", "key", UI_MUTE },
     { "black keys", "shift:KEEP", "any", "hold + press", "middle five: keep a state there", "", "key", UI_KEEP_STATE },
     { "black keys", "shift:KEEP", "any", "hold + press", "high five: keep what is heard as a scene", "", "key", UI_KEEP_SCENE },
-    { "black keys", "shift:KEEP", "any", "hold + press", "low five: the track kept as audio", "", "key", UI_BOUNCE },
+    { "black keys", "shift:KEEP", "any", "hold + press", "low five: the track kept as audio (bouncing: end there)", "", "key", UI_BOUNCE },
+    { "PLAY", "shift:KEEP", "any", "hold + press", "the focused track kept as audio (bouncing: end)", "", "", UI_BOUNCE },
     { "white keys", "", "any", "tap", "notes", "", "", UI_NOTE_ON },
     { "OK", "", "any", "tap", "yes; else all that waits, now", "", "", UI_OK },
     { "OK", "a stage", "SOUND", "hold + press", "bypass the stage", "", "", UI_BYPASS },
@@ -342,6 +344,8 @@ static int ui_key(const struct event *e, struct ui_action *a)
             ui.target_keys |= bit;
             if (keep) {
                 a->type = tier == 0 ? UI_BOUNCE : tier == 1 ? UI_KEEP_STATE : UI_KEEP_SCENE, a->k = (uint8_t)k;
+                if (tier == 0)              /* the other low keys still held: a chord, they bounce too */
+                    a->stage = (uint8_t)(ui.target_keys & 0x1F & ~bit);
                 return 1;
             }
             if (ui.no_down) {               /* NO held: a waiting mute, state or scene off */
@@ -570,6 +574,12 @@ static int ui_down(const struct event *e, struct ui_action *a)
         ui_used();
         return 1;
     case UI_BTN_PLAY:
+        if (ui.keep_down) {                 /* KEEP held + PLAY: the focused track kept as audio; again:
+                                             * the bounce's end (the owner, 2026-12-07) */
+            ui_used();
+            a->type = UI_BOUNCE, a->k = 0xFF;
+            return 1;
+        }
         if (ui.held_stage >= 0 && face == UI_SET_FACE) {
             ui_used();
             a->type = UI_RELAUNCH, a->stage = (uint8_t)ui.held_stage;

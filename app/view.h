@@ -990,6 +990,7 @@ static int show(void)
     v.set_dev = (unsigned)scene_mix_ridden();
     v.dirty = view_dirty();
     v.track = focus_track + 1, v.tscope = ui_tscope();
+    v.group_mask = key_group, v.bounce_mask = bounce_sources();
     v.estimate = est_line;
     {                                       /* a late block: red too, as the governor's cut */
         static unsigned late_seen, late_init;

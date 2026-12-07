@@ -92,7 +92,10 @@ swap, 2026-11-13.)
 
 1. **Choose S and arm.** The destination is shown (below). It records from the next bar, so
    the length is whole bars. A bar's pre-roll keeps a few ms before the first bar (the lead).
-2. **Stop**: press again, or it stops after a set N bars, at the next bar boundary.
+2. **Stop**: press again (KEEP + PLAY, or KEEP + a source's key), or it stops after a set N bars,
+   at the next bar boundary. KEEP + another track's key ends it on that track instead: the loop
+   goes there (what that track held emptied, asked first) and the sources stay, muted (the
+   owner, 2026-12-07).
 3. **The splice** (chalkwalk-tape's `Seam.h`, an idea only): the lead is faded into the
    loop's end, with equal power over a few ms. The sample before the loop's first sample is
    then what precedes it in the recording, so the wrap is continuous whatever the material.

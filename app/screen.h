@@ -226,6 +226,7 @@ struct track_col {                          /* a column of the track scope's scr
     unsigned midi, out_ch;                  /* no voice (an external synth's); MIDI out's channel, 0 off */
     unsigned changed;                       /* played with since its state was kept: "*" */
     unsigned mute_dev;                      /* mute differs from the active scene: "+" */
+    unsigned bouncing;                      /* a source of the bounce armed or running */
 };
 
 /* A column's state: "S2", "+" picked by hand (scenes pass it by), "*" changed since kept; "S-" if none stored. */
@@ -270,6 +271,7 @@ struct shuttle_view {
     uint8_t battery;                        /* 0: AC (hidden), 1: BAT!, 2: B1, 3: B2, 4: B3 */
     unsigned mute_mask;                     /* bit t: track t + 1 muted (the strip's red line) */
     float tpeak[5];                         /* each track's output peak now, 0-1 (the strip's meters) */
+    unsigned group_mask, bounce_mask;       /* the key group's tracks, the bounce's sources (bits) */
     unsigned mixer;                         /* track scope: a mixer page (TYPE is track 1) */
     unsigned bar, beat;                     /* the song position: bar and beat from 1 */
     int octave, transpose;
@@ -741,6 +743,14 @@ static int sc_status(const struct shuttle_view *v)
 /* The track strip (screen v2): under the top bar, a column a track over its button, its level
  * now (green, amber near the top), muted a red line in its place, the focused track framed
  * white. A live readout: rate limited as the master's meters. */
+/* A track's frame, on the strip and TRACKS' columns (the owner, 2026-12-07: a key group was hard
+ * to see): white the focus alone, cyan a group member, amber the focus in the group (the stages
+ * show it, the keys play them all), red a bounce's source. 0: none. */
+static uint16_t sc_track_frame(unsigned focus, unsigned group, unsigned bouncing)
+{
+    return bouncing ? SR(R_RECORD) : focus && group ? SR(R_FOCUS) : group ? SR(R_GROUP) : focus ? S_TEXT : 0;
+}
+
 /* The strip sits under the top bar, over the stage buttons: the screen goes from the song to
  * all tracks to the focused track to its page (2026-12-02: tried under the buttons, where it
  * joined TRACKS' columns, but it cut the buttons from the page they pick; the owner kept it here). */
@@ -761,7 +771,7 @@ static int sc_strip(const struct shuttle_view *v)
         float p = v->tpeak[t] > 1 ? 1 : v->tpeak[t] < 0 ? 0 : v->tpeak[t];
         lv[t] = v->mute_mask >> t & 1 ? -1 : (int)(p * 41 + 0.5f);
     }
-    snprintf(head, sizeof head, "%u|%x|%x", v->track, v->mute_mask, v->trk_used);
+    snprintf(head, sizeof head, "%u|%x|%x|%x|%x", v->track, v->mute_mask, v->trk_used, v->group_mask, v->bounce_mask);
     snprintf(sig, sizeof sig, "%s|%d %d %d %d %d", head, lv[0], lv[1], lv[2], lv[3], lv[4]);
     n = strlen(head);                       /* only a level changed: it can wait its turn */
     if (sc_sig[SC_STRIP_SIG][0] && !strncmp(sc_sig[SC_STRIP_SIG], head, n) && sc_sig[SC_STRIP_SIG][n] == '|'
@@ -783,8 +793,11 @@ static int sc_strip(const struct shuttle_view *v)
             if (lv[t] > 31)
                 fb_rect(mx + 31, my, lv[t] - 31, 3, SR(R_LEVEL_HOT));
         }
-        if (foc)
-            fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, S_TEXT);
+        {
+            uint16_t fr = sc_track_frame(foc, v->group_mask >> t & 1, v->bounce_mask >> t & 1);
+            if (fr)
+                fb_frame(x, SC_STRIP_Y, SC_STRIP_COL - 1, SC_STRIP_H, fr);
+        }
     }
     return 1;
 }
@@ -1892,8 +1905,11 @@ static void sc_col(const struct track_col *c, unsigned t, unsigned half)
     fb_text_centre(mid - 1 + key_ofs[t], SC_BODY_Y, s, c->group ? SR(R_GROUP) : c->focus || half ? S_TEXT : S_MUTED, FB_CLEAR, 1);
     snprintf(s, sizeof s, "%.6s", c->name);   /* (eight pixels a letter, the column is 48) */
     fb_text_centre(mid - 1, 75 - 12, s, on ? S_TEXT : S_DIM, FB_CLEAR, 1);
-    if (c->focus)
-        fb_frame(x, SC_BODY_Y, w, 144, S_TEXT);
+    {
+        uint16_t fr = sc_track_frame(c->focus, c->group, c->bouncing);
+        if (fr)
+            fb_frame(x, SC_BODY_Y, w, 144, fr);
+    }
     if (!on)
         return;
     if (c->midi) {                          /* no voice: where its notes go instead */
@@ -1948,7 +1964,7 @@ static int sc_tracks(const struct shuttle_view *v)
     for (t = 0; t < 5; t++) {
         const struct track_col *c = &v->col[t];
         snprintf(sig, sizeof sig, "%s|%u|%u|%u|%u|%u%u|%u%u|%u|%u|%u|%s|%u|%u|%u", c->name, c->voices, c->limit, c->level, c->state,
-                 c->deviated, c->changed, c->muted, c->mute_dev, c->focus, c->group, c->cost, c->due ? c->due : "", c->wait,
+                 c->deviated, c->changed, c->muted, c->mute_dev, c->focus, c->group * 2 + c->bouncing, c->cost, c->due ? c->due : "", c->wait,
                  c->midi ? c->out_ch + 1 : 0, v->half);
         if (sc_changed(13 + t, sig)) {
             sc_col(c, t, v->half);

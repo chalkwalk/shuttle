@@ -124,6 +124,12 @@ int main(int argc, char **argv)
     hr_down(B_TRACKS), hr_run(500);
     shot("tracks");
     hr_up(B_TRACKS), hr_run(200);
+    key_group = 1u << focus_track | 1u << (focus_track + 2) % NTRACKS, hr_run(100);  /* a key group: */
+    shot("group");                          /* the strip's frames (the owner, 2026-12-07) */
+    hr_down(B_TRACKS), hr_run(500);
+    shot("group-tracks");
+    hr_up(B_TRACKS), hr_run(200);
+    key_group = 0, hr_run(100);
     hr_press(B_KEEP), hr_run(50);
     shot("message");
     hr_press(BTN_ARPSEQ), hr_run(200);

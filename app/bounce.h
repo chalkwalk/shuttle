@@ -369,6 +369,7 @@ static void loop_feeds(unsigned t, float m0, float dm, float g, float *sl, float
 /* --- the bounce --- */
 static struct {
     unsigned st, src, stop, bars, bars_max, said;
+    unsigned keep;                          /* ended on a track not a source: the sources stay, muted */
     int dest, id[3];                        /* the dry stem, the feeds A and B (-1 none) */
     uint8_t treat[2];
     unsigned shared;                        /* bit b: a track outside the sources used bus b */
@@ -380,6 +381,7 @@ static struct {
     int swap_at;                            /* this block: the swap's frame, -1 none */
     uint32_t swap_bar;                      /* the song's bar of that frame (bar_no) */
 } bnc = { .st = BN_IDLE, .dest = -1, .id = { -1, -1, -1 }, .swap_at = -1 };
+static int bnc_ask = -1;                    /* ending on a track with a sound: asked (OK, or its key again) */
 static int bounce_force = -1;               /* the cut-over comparisons: BT_FED or BT_AVG for shared buses */
 /* The feeds: mono. Our send effects (reverb, delay) take (L + R) / 2 as their input, so a mono
  * feed on both sides gives them exactly what the live sends did, in half the room (measured
@@ -528,13 +530,27 @@ static void bounce_say(void)
     if (bnc.st == BN_ARMED)
         snprintf(p, sizeof status - (p - status), " > T%d at the bar", bnc.dest + 1);
     else                                    /* (its sources said when it was armed) */
-        snprintf(status, sizeof status, "bounce > T%d bar %u%s", bnc.dest + 1, bnc.bars + 1, bnc.stop ? ", the last" : "");
+        snprintf(status, sizeof status, "bounce > T%d bar %u%s", bnc.dest + 1, bnc.bars + 1,
+                 bnc.stop ? (bnc.keep ? ", the last; kept" : ", the last") : "");
     if (bnc.st != BN_ARMED && !bnc.stop)
-        status_hint("KEEP+key: end");
+        status_hint("KEEP+PLAY: end");
     status_hint("NO: off");
 }
 
+static unsigned bounce_sources(void) { return bnc.st == BN_ARMED || bnc.st == BN_REC ? bnc.src : 0; }
+
 static void bounce_stop(void) { if (bnc.st == BN_REC) bnc.stop = 1; else if (bnc.st == BN_ARMED) bnc.st = BN_IDLE; }
+
+/* The end on track t, not a source (KEEP + its key while recording; the owner, 2026-12-07): the
+ * loop goes there, whatever t held emptied (asked first), and the sources stay, muted, to bring
+ * back or tweak (a mute frees most of their CPU: their notes stop, their effects sleep). */
+static void bounce_end_on(unsigned t)
+{
+    if (bnc.st != BN_REC)
+        return;
+    bnc.dest = (int)t, bnc.keep = 1, bnc_ask = -1;
+    bounce_stop();
+}
 
 static void bounce_clear(void) { memset(bd, 0, sizeof bd); }
 
@@ -788,8 +804,12 @@ static void bounce_after(void)
     float e = 0, w[2] = { 0, 0 };
     if (bnc.st == BN_SWAP) {                /* the crossfade done: the sources out, the loop on */
         for (t = 0; t < NTRACKS; t++)
-            if (bnc_fading >> t & 1)
-                track_clear_quiet(t);
+            if (bnc_fading >> t & 1) {
+                if (bnc.keep && bnc.src >> t & 1)  /* kept: muted, as a stage button mutes */
+                    tracks[t].live_mute = 1, mute_apply(t);
+                else
+                    track_clear_quiet(t);
+            }
         bnc_fading = 0;
         track_use((unsigned)bnc.dest);
         for (f = 0; f < (int)nfiles && (files[f].data || strcmp(files[f].title, "loop")); f++)
@@ -819,6 +839,8 @@ static void bounce_after(void)
         if (loop_noted != load_gen + 1)    /* the song's first: where it lives, once (docs/BOUNCE.md, saving) */
             loop_noted = load_gen + 1,
             snprintf(status, sizeof status, "T%d: %.10s, RAM only", bnc.dest + 1, pool.s[bnc.id[0]].name);
+        else if (bnc.keep)
+            snprintf(status, sizeof status, "%.10s on T%d, sources muted", pool.s[bnc.id[0]].name, bnc.dest + 1);
         else
             snprintf(status, sizeof status, "bounce: %s on T%d (%u bars)", pool.s[bnc.id[0]].name, bnc.dest + 1, bnc.bars);
         track_use(focus_track);
@@ -835,6 +857,8 @@ static void bounce_after(void)
     for (b = 0; b < 2; b++)
         bnc.avg[b] = bnc.treat[b] != BT_AVG ? 0 : e > 0 ? w[b] / e : bnc.lvl[b];
     bnc_fading = bnc.src;                   /* out over the next block, the loop in, then emptied */
+    if (bnc.dest >= 0 && track_has((unsigned)bnc.dest))
+        bnc_fading |= 1u << bnc.dest;       /* (ended on a track with a sound: it goes with them) */
     for (b = 0; b < 2; b++)                 /* a baked bus hushed with them: its tail is in the loop */
         if (bnc.treat[b] == BT_BAKED && tracks[b].slots_[S_FX2].mem)
             bus_hush[b] = 1;

@@ -2010,7 +2010,7 @@ static void bounce_test(void)
     for (n = 0; n < lim && bnc.st != BN_REC; n++)
         hr_block();
     hr_run(1000);
-    CHECK(strstr(status, "bounce > T2 bar 1  KEEP+key: end"), "bounce: recording says \"%s\"", status);
+    CHECK(strstr(status, "bounce > T2 bar 1  KEEP+PLAY: end"), "bounce: recording says \"%s\"", status);
     {                                       /* in place, the loop's track was a source: no jump at the swap
                                              * (it once came in at the gain the source faded to, 0: a
                                              * click of 0.17 on the unit, 2026-11-17) */
@@ -2047,6 +2047,41 @@ static void bounce_test(void)
     if (set_focus)
         set_back();
     CHECK(!key_group, "bounce: the group not let go (%u)", key_group);
+
+    /* KEEP + PLAY: the focused track; low keys held together under KEEP: all of them; while
+     * recording, KEEP + another track's key: the loop there (asked first: it has a sound), the
+     * sources kept, muted (the owner, 2026-12-07) */
+    bounce_drone(2, "wind", 0);
+    track_use(focus_track = 0);
+    with(B_KEEP, B_PLAY), hr_run(2);
+    CHECK(bnc.st == BN_ARMED && bnc.src == 1 && ui.running, "bounce: KEEP + PLAY: state %u, tracks %u, playing %u (\"%s\")",
+          bnc.st, bnc.src, ui.running, status);
+    CHECK(bounce_sources() == 1, "bounce: its sources not shown (%x)", bounce_sources());
+    with(B_KEEP, B_PLAY), hr_run(2);
+    CHECK(bnc.st == BN_IDLE && ui.running, "bounce: KEEP + PLAY again before the bar: not called off (\"%s\")", status);
+    hr_down(B_KEEP), hr_key_down(BLACK(0)), hr_run(2), hr_key_down(BLACK(1)), hr_run(2);
+    hr_key_up(BLACK(1)), hr_key_up(BLACK(0)), hr_up(B_KEEP), hr_run(2);
+    CHECK(bnc.st == BN_ARMED && bnc.src == 3, "bounce: a chord of T1 and T2: state %u, tracks %u (\"%s\")", bnc.st, bnc.src, status);
+    for (n = 0; n < lim && bnc.st != BN_REC; n++)
+        hr_block();
+    hr_run(1000);
+    with_key(B_KEEP, 2), hr_run(2);
+    CHECK(bnc.st == BN_REC && !bnc.stop && bnc_ask == 2 && strstr(status, "T3 has a sound"),
+          "bounce: ending on T3 (a sound) not asked (\"%s\")", status);
+    hr_press(B_NO), hr_run(2);
+    CHECK(bnc.st == BN_REC && !bnc.stop && bnc_ask < 0, "bounce: NO to the question ended it (\"%s\")", status);
+    with_key(B_KEEP, 2), hr_run(2), hr_press(B_OK), hr_run(2);
+    CHECK(bnc.stop && bnc.keep && bnc.dest == 2, "bounce: OK did not end it on T3 (\"%s\")", status);
+    for (n = 0; n < lim && bnc.st != BN_IDLE; n++)
+        hr_block();
+    hr_run(4);
+    CHECK(tracks[2].slots_[S_ENGINE].desc == &loop_desc && !tracks[2].muted, "bounce: no loop on T3 (\"%s\")", status);
+    CHECK(tracks[0].slots_[S_ENGINE].desc && !strcmp(tracks[0].slots_[S_ENGINE].desc->name, "wind") && tracks[0].muted
+          && tracks[1].slots_[S_ENGINE].desc && !strcmp(tracks[1].slots_[S_ENGINE].desc->name, "drone") && tracks[1].muted,
+          "bounce: the sources not kept muted (T1 %u, T2 %u; \"%s\")", tracks[0].muted, tracks[1].muted, status);
+    CHECK(strstr(status, "sources muted") || strstr(status, "RAM only"), "bounce: the end kept says \"%s\"", status);
+    for (t = 0; t < NTRACKS; t++)
+        tracks[t].live_mute = 0, mute_apply(t);
 
     for (t = 0; t < NTRACKS; t++)
         track_clear_quiet(t), tracks[t].level = 100, tracks[t].send = 0;

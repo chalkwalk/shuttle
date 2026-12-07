@@ -45,7 +45,7 @@ static int anything_due(void)
 static int asked_other(void)                /* (all but the list's song shown) */
 {
     return recover_asked || empty_asked >= 0 || tempo_asked || save_asked || pending > -2
-           || over_ask || keep_ask >= 0 || trash_at >= 0 || trash_asked || trash_del;
+           || over_ask || keep_ask >= 0 || trash_at >= 0 || trash_asked || trash_del || bnc_ask >= 0;
 }
 static int anything_asked(void) { return asked_other() || patch_shown != patch; }
 
@@ -802,6 +802,11 @@ static int call_off(void)
             snprintf(status, sizeof status, "unsaved work kept for next start");
         return 1;
     }
+    if (bnc_ask >= 0) {                     /* the bounce's end elsewhere: not after all; it goes on */
+        bnc_ask = -1;
+        snprintf(status, sizeof status, "bounce goes on");
+        return 1;
+    }
     if (glide_song && !song_due) {          /* a glide first: called off where it got to */
         tempo_ramp_off();
         snprintf(status, sizeof status, "glide: called off at %.0f", mix[X_TEMPO]);
@@ -914,6 +919,9 @@ static void act(const struct ui_action *a)
     if (keep_ask >= 0 && a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_NONE
             && a->type != UI_KEEP_SCENE && a->type != UI_KEEP_STATE && a->type != UI_KEEP_CUR)
         keep_ask = -1;                      /* the hands moved on: nothing kept */
+    if (bnc_ask >= 0 && a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_NONE
+            && a->type != UI_BOUNCE && a->type != UI_NOTE_ON && a->type != UI_NOTE_OFF)
+        bnc_ask = -1;                       /* the hands moved on: the bounce goes on */
     if (over_ask && a->type != UI_TYPE && a->type != UI_OK && a->type != UI_NO && a->type != UI_WIPE && a->type != UI_HOLD_UP
             && a->type != UI_NOTE_ON && a->type != UI_NOTE_OFF && a->type != UI_NONE)
         over_ask = 0;                       /* the hands moved on: dropped, as a choice is */
@@ -1268,18 +1276,44 @@ static void act(const struct ui_action *a)
             bk_note();
         break;
     }
-    case UI_BOUNCE:                         /* KEEP + low black k: track k (or its key group) kept as */
-        if (bnc.st == BN_REC) {             /* audio in place (D16: on the group's highest track), from
-                                             * the next bar; again: the end (docs/BOUNCE.md) */
-            bounce_stop();
-            bounce_say();
-        } else if (bnc.st == BN_ARMED) {
+    case UI_BOUNCE: {                       /* KEEP + low black k (or KEEP + PLAY: the focused track):
+                                             * track k, or its key group, kept as audio in place (D16:
+                                             * on the group's highest track), from the next bar
+                                             * (docs/BOUNCE.md). Bouncing: KEEP + PLAY or a source's
+                                             * key ends it there; another track's ends it on that track,
+                                             * the sources kept, muted (the owner, 2026-12-07) */
+        unsigned k = a->k < NTRACKS ? a->k : focus_track, g = key_group >> k & 1 ? key_group : 1u << k;
+        if (a->stage) {                     /* a chord: low keys held, this one joins them */
+            if (bnc.st == BN_ARMED || bnc.st == BN_IDLE) {
+                unsigned src = (bnc.st == BN_ARMED ? bnc.src : (unsigned)a->stage) | g;
+                bnc.st = BN_IDLE;
+                if (bounce_arm(src, 0, bounce_top(src)))
+                    bounce_say();
+            } else if (!(bnc.src >> k & 1))
+                snprintf(status, sizeof status, "bounce: T%u too late (join before the bar)", k + 1);
+            break;
+        }
+        if (bnc.st == BN_REC && !bnc.stop) {
+            if (a->k >= NTRACKS || bnc.src >> k & 1) {
+                bnc_ask = -1;
+                bounce_stop();
+                bounce_say();
+            } else if (track_has(k) && bnc_ask != (int)k) {
+                bnc_ask = (int)k;
+                snprintf(status, sizeof status, "T%u has a sound: replace? OK", k + 1);
+            } else {
+                bounce_end_on(k);
+                bounce_say();
+            }
+        } else if (bnc.st == BN_REC)
+            bounce_say();                   /* (ending already: at the bar) */
+        else if (bnc.st == BN_ARMED) {
             bnc.st = BN_IDLE;
             snprintf(status, sizeof status, "bounce: called off");
-        } else if (bounce_arm(key_group >> a->k & 1 ? key_group : 1u << a->k, 0,
-                              bounce_top(key_group >> a->k & 1 ? key_group : 1u << a->k)))
+        } else if (bnc.st == BN_IDLE && bounce_arm(g, 0, bounce_top(g)))
             bounce_say();
         break;
+    }
     case UI_KEEP_LAST:                      /* KEEP + REC: what was just played, kept (notes: the */
         if (rec_k((unsigned)(trk - tracks)) == S_ENGINE)    /* capture; audio: the looper's ring) */
             rec_verb((unsigned)(trk - tracks), MOD_REC_KEEP_LAST);
@@ -1295,7 +1329,12 @@ static void act(const struct ui_action *a)
         song_edit(), track_changed((unsigned)(trk - tracks));
         break;
     case UI_OK:                             /* yes; else all that waits, now */
-        if (chop_st)                        /* the chop: ends, its cuts kept */
+        if (bnc_ask >= 0) {                 /* the bounce's end on a track with a sound: yes */
+            unsigned t = (unsigned)bnc_ask;
+            bnc_ask = -1;
+            if (bnc.st == BN_REC && !bnc.stop)
+                bounce_end_on(t), bounce_say();
+        } else if (chop_st)                        /* the chop: ends, its cuts kept */
             chop_end(1);
         else if (!anything_asked() && src_page())   /* the SOURCE page: its line done */
             src_ok();

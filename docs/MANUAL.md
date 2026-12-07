@@ -111,7 +111,9 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
   unless a shift is held, whatever the face.
 - **Two tracks from the keys (a key group)**: TRACKS held + the focused track's key held, tap
   others. The next focus (TRACKS + a track key) ends it, the keys following the focus again; the
-  focused track's own key only ends it (it doesn't open the set then).
+  focused track's own key only ends it (it doesn't open the set then). The strip over the stage
+  buttons frames the group: cyan a track in it, amber the focused one in it (white: the focus
+  alone).
 - **Hold a chord: the `hold` module** (in SOURCE; or in MIDI FX, holding what the stage before it
   plays). It shows as a stage, saves with the song, and each state keeps its own chord and settings.
   - **freeze** off, it **latches**: the first key after all were up starts a new chord, keys
@@ -462,9 +464,15 @@ Every field has a fixed place; nothing moves or opens to push others aside. From
 - **Take the last layer back**: TRACKS + NO (or the take being made, called off).
 - **Its knobs**: page 1 `length` (x1/2 to x4), `speed` (rev, x1/2, x1, x2), `feedback`, `keep`;
   page 2 `take`, `input`, `bars` (a free take's bars set the tempo), `from`; page 3 `start`.
-- **Bounce a track in place**: KEEP + the track's black key: from the next bar its sound is
-  recorded; the same again ends it on a bar, and the track then plays the loop, its modules freed
-  (the estimate's tick and the CPU strip show what is saved). A key group bounces onto its highest track. NO calls it off.
+- **Bounce a track in place**: KEEP + PLAY (the focused track) or KEEP + the track's black key:
+  from the next bar its sound is recorded; KEEP + PLAY (or any of its tracks' keys) ends it on a
+  bar, and the track then plays the loop, its modules freed (the estimate's tick and the CPU strip
+  show what is saved). A key group bounces onto its highest track, and so do keys held together
+  under KEEP (hold one, press the others, before the bar). Its tracks are framed red on the strip
+  while it runs. NO calls it off.
+- **Bounce onto another track**: while it records, KEEP + another track's key ends it there: the
+  loop goes on that track and the bounced tracks stay, muted, to bring back or tweak (a mute frees
+  most of their CPU). A track with a sound asks first: OK (or its key again) replaces it, NO goes on.
 - **A loop keeps its bars**: the loop's `phase` (on its page, beside `take`) is the bar it came in
   on, so PLAY after a stop (back to bar 1) plays it against the same bars as before. Turn it to shift
   the loop a bar at a time (`+1 bar`); the change lands on the next bar.
