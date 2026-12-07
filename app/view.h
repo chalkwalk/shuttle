@@ -553,6 +553,11 @@ static void view_slot_pages(struct shuttle_view *v, const struct slot *sl)
             && sl->param_page - sl->desc->grid_first < sl->desc->grid_rows
             && sl->desc->grid_first + sl->desc->grid_rows <= v->npages)
         v->grid_first = sl->desc->grid_first, v->grid_rows = sl->desc->grid_rows, v->grid_cols = sl->desc->grid_cols;
+    {                                       /* a table (2.4): drawn as the grid is */
+        const struct mod_table *t = slot_table_on(sl, sl->param_page);
+        if (t)
+            v->grid_first = t->first, v->grid_rows = t->rows, v->grid_cols = t->cols;
+    }
     {
         const struct mod_pick *pk = slot_pick(sl);
         static uint8_t m[4 * 64];           /* the map with the pick's three knobs */
@@ -1075,9 +1080,24 @@ static int show(void)
         const char *const *names;
         const struct slot *sp;
         if ((pg = pager(&n, &names, &sp)) && n > 0) {
-            v.pg_n = n > 8 ? 8 : n, v.pg_cur = *pg;
-            for (s = 0; s < v.pg_n; s++)
-                v.pg_name[s] = names ? names[s] : 0;
+            /* a table (2.4) is one tab: its name, and the row's number while in it (env 2) */
+            static char tab[8][12];
+            unsigned p;
+            v.pg_n = 0, v.pg_cur = 0;
+            for (p = 0; p < n && v.pg_n < 8; p++) {
+                const struct mod_table *t = sp ? slot_table_on(sp, p) : 0;
+                if (t && p != t->first)
+                    continue;               /* (its first row stands for it) */
+                if (t && *pg >= t->first && *pg - t->first < t->rows) {
+                    snprintf(tab[v.pg_n], sizeof tab[0], "%.6s %u", t->name ? t->name : "", *pg - t->first + 1);
+                    v.pg_name[v.pg_n] = tab[v.pg_n], v.pg_cur = v.pg_n;
+                } else {
+                    v.pg_name[v.pg_n] = t ? t->name : names ? names[p] : 0;
+                    if (p == *pg)
+                        v.pg_cur = v.pg_n;
+                }
+                v.pg_n++;
+            }
         }
     }
     if (v.tscope)

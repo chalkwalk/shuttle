@@ -339,7 +339,7 @@ int main(int argc, char **argv)
     }
     {   /* ABI 2.3 (screen v2 stage 5): view kinds and a canvas appended to the desc; modules draw in
          * roles, MOD_R_* the same numbers as the screen's */
-        CHECK(MOD_ABI == 0x203u && MOD_ABI_MIN == 0x200u, "MOD_ABI %x", MOD_ABI);
+        CHECK(MOD_ABI == 0x204u && MOD_ABI_MIN == 0x200u, "MOD_ABI %x", MOD_ABI);
         CHECK(offsetof(struct mod_desc, page_view) > offsetof(struct mod_desc, chop)
               && offsetof(struct mod_desc, view) > offsetof(struct mod_desc, page_view)
               && offsetof(struct mod_desc, draw) > offsetof(struct mod_desc, view), "2.3's fields not appended");

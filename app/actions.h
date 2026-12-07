@@ -941,7 +941,9 @@ static void act(const struct ui_action *a)
             int sl = stage_slot(a->stage);
             unsigned n = sl < 0 ? MIX_PAGES : slot_is_seq(sl) ? SEQ_PAGES : slot_pages(&slots[sl]);
             unsigned *pg = sl < 0 ? &mix_page : &slots[sl].param_page;
-            *pg = *pg + 1 < n ? *pg + 1 : 0;
+            const struct mod_table *t = sl < 0 ? 0 : slot_table_on(&slots[sl], *pg);
+            unsigned nx = t ? t->first + t->rows : *pg + 1;     /* a table (2.4): past it, the next tab */
+            *pg = nx < n ? nx : 0;
         } else {
             ui.focus = a->stage;
             pending = -2;

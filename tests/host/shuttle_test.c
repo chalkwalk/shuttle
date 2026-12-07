@@ -10109,56 +10109,43 @@ int main(int argc, char **argv)
             for (q = 0; q < 21; q++)
                 slot_set(S_ENGINE, q, slots[S_ENGINE].value[q]);
         }
-        CHECK(slot_mapped(&slots[S_ENGINE]) && slot_pages(&slots[S_ENGINE]) == 5, "fm: not paged");
+        CHECK(slot_mapped(&slots[S_ENGINE]) && slot_pages(&slots[S_ENGINE]) == 14, "fm: not paged");
         ui.focus = 2, slots[S_ENGINE].param_page = 0;
         hr_run(40);                         /* (the body clears in six pieces) */
-        CHECK(strstr(con_want[3], "fm [overall]"), "fm: lab row 3: %s", con_want[3]);   /* PLAN 4.2: the playable four */
+        CHECK(strstr(con_want[3], "fm [play]"), "fm: lab row 3: %s", con_want[3]);   /* PLAN 4.2: the playable four */
         CHECK(strstr(con_want[7], "depth") && strstr(con_want[10], "volume"), "fm: page 1: %s / %s", con_want[7], con_want[10]);
-        {   /* the pick pages (abi 2.1, the user's design 2026-11-18): encoder 1 chooses, 2-4 set it */
+        {   /* the tables (abi 2.4, the owner 2026-12-06): a row a page, SELECT walks the rows */
             struct slot *sl = &slots[S_ENGINE];
             const struct mod_desc *d = sl->desc;
             struct shuttle_view gv;
-            unsigned q, a4 = 0, s4 = 0, cell = 0, atk[4], ch;
-            float was, at0[4];
+            unsigned q, a4 = 0, atk2 = 0;
+            float was;
             for (q = 0; q < d->nparams; q++) {
                 if (!strcmp(d->params[q].name, "4>1")) a4 = q;
-                if (!strcmp(d->params[q].name, "sus 4")) s4 = q;
-                if (!strcmp(d->params[q].name, "cell")) cell = q;
-                if (d->params[q].name[0] == 'a' && !strncmp(d->params[q].name, "atk ", 4))
-                    atk[d->params[q].name[4] - '1'] = q;
+                if (!strcmp(d->params[q].name, "atk 2")) atk2 = q;
             }
             memset(&gv, 0, sizeof gv);
             view_slot_pages(&gv, sl);
-            CHECK(!gv.grid_rows && !gv.pick, "fm: a table on the overall page");
-            sl->param_page = 1;
+            CHECK(!gv.grid_rows && !gv.pick, "fm: a table on the play page");
+            sl->param_page = 5;             /* the matrix's first row: into operator 1 */
             memset(&gv, 0, sizeof gv);
             view_slot_pages(&gv, sl);
-            CHECK(gv.pick && gv.pick_c == 1 && gv.map[5] == 1, "fm: matrix not a pick page at 2>1 (%u)", gv.pick_c);
+            CHECK(gv.grid_first == 5 && gv.grid_rows == 4 && gv.map[4 * 5 + 3] == a4, "fm: matrix not a table (%u, %u)",
+                  gv.grid_first, gv.grid_rows);
             hr_run(40);
-            CHECK(strstr(con_want[3], "fm [matrix]") && strstr(con_want[7], "cell") && strstr(con_want[7], "2>1")
-                  && strstr(con_want[8], "2>1"), "fm: matrix: %s / %s / %s", con_want[3], con_want[7], con_want[8]);
-            hr_turn(ENC_1, 2), hr_run(2);   /* two cells on: 4>1, the sustain of operator 4 on knob 3 */
-            CHECK(sl->value[cell] == 3 && slot_cell(sl, 1) == (int)a4 && slot_cell(sl, 2) == (int)s4,
-                  "fm: cell %g: knobs %d, %d", sl->value[cell], slot_cell(sl, 1), slot_cell(sl, 2));
+            CHECK(strstr(con_want[3], "fm [into 1]") && strstr(con_want[10], "4>1"), "fm: matrix: %s / %s",
+                  con_want[3], con_want[10]);
             was = sl->value[a4];
-            hr_turn(ENC_2, 3), hr_run(2);
-            CHECK(sl->value[a4] != was, "fm: knob 2 didn't turn 4>1");
-            CHECK(tgt_offered(S_ENGINE, a4) && tgt_offered(S_ENGINE, atk[1]) && !tgt_offered(S_ENGINE, cell),
-                  "fm: an LFO's offers: through the picks, not the chooser");
+            hr_turn(ENC_4, 3), hr_run(2);
+            CHECK(sl->value[a4] != was, "fm: knob 4 didn't turn 4>1");
             slot_set(S_ENGINE, a4, sl->value[a4] = was);
-            hr_turn(ENC_1, -2), hr_run(2);
-            sl->param_page = 3;             /* env: all four at once */
-            for (q = 0; q < 4; q++)
-                at0[q] = sl->value[atk[q]];
-            hr_turn(ENC_1, 4), hr_run(2);
-            ch = (unsigned)sl->value[cell + 2];
-            hr_turn(ENC_2, 2), hr_run(2);
-            for (q = 0; q < 4; q++)
-                CHECK(ch == 4 && sl->value[atk[q]] > at0[q], "fm: env all: atk %u %g (was %g; choice %u)", q + 1,
-                      sl->value[atk[q]], at0[q], ch);
-            for (q = 0; q < 4; q++)
-                slot_set(S_ENGINE, atk[q], sl->value[atk[q]] = at0[q]);
-            hr_turn(ENC_1, -4), hr_run(2);
+            hr_turn(ENC_TYPE, 5), hr_run(2);    /* SELECT on through the rows: into the env table */
+            CHECK(sl->param_page == 10 && d->page_map[4 * 10] == atk2, "fm: SELECT 5 rows on: page %u", sl->param_page);
+            CHECK(tgt_offered(S_ENGINE, a4) && tgt_offered(S_ENGINE, atk2), "fm: an LFO's offers");
+            memset(&gv, 0, sizeof gv);
+            view_slot_pages(&gv, sl);
+            CHECK(gv.grid_first == 9 && view_kind(&gv, sl) && gv.view == VIEW_KIND && gv.kind == MOD_VIEW_ENV,
+                  "fm: env's row: its envelope over the table");
         }
         slots[S_ENGINE].param_page = 0;
         {   /* past the 32nd parameter (2026-11-09: fm's envelopes, 33-54, were out of reach) */
@@ -10196,16 +10183,16 @@ int main(int argc, char **argv)
                 slots[S_MIDI].file = was, swap_slot(S_MIDI), hr_run(10), stage(1);
             }
         }
-        for (k = 1; k < 5; k++)
+        for (k = 1; k < 5; k++)             /* the stage again: its next tab (a table at once) */
             hr_press(BTN_FILTER), hr_run(2);
-        CHECK(slots[S_ENGINE].param_page == 4, "fm: paged to %u", slots[S_ENGINE].param_page);
+        CHECK(slots[S_ENGINE].param_page == 13, "fm: paged to %u", slots[S_ENGINE].param_page);
         hr_run(20);
-        CHECK(strstr(con_want[3], "[play]") && strstr(con_want[7], "spread") && strstr(con_want[8], "glide"),
-              "fm4 play page: %s / %s / %s", con_want[3], con_want[7], con_want[8]);
+        CHECK(strstr(con_want[3], "[voice]") && strstr(con_want[7], "spread") && strstr(con_want[8], "glide"),
+              "fm4 voice page: %s / %s / %s", con_want[3], con_want[7], con_want[8]);
         hr_press(BTN_FILTER), hr_run(2);
         CHECK(slots[S_ENGINE].param_page == 0, "fm: didn't wrap: %u", slots[S_ENGINE].param_page);
         hr_turn(ENC_TYPE, 16);              /* SELECT (D34): to its last page, the end stops it */
-        CHECK(slots[S_ENGINE].param_page == 4, "fm: SELECT to the end %u", slots[S_ENGINE].param_page);
+        CHECK(slots[S_ENGINE].param_page == 13, "fm: SELECT to the end %u", slots[S_ENGINE].param_page);
         slots[S_ENGINE].param_page = 0;
     }
     {                                       /* a state's program: out to the external synth */

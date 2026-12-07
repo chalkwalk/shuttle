@@ -3,9 +3,11 @@
  * in a few named states, each written as a PPM: screen v2's captures when the unit is away
  * (tools/lab_screen.py --host; docs/design/2026-12-02-screen-v2-plan.md).
  *
- *   screen_shots DISK.img SONG.CFG OUTDIR
+ *   screen_shots DISK.img SONG.CFG OUTDIR [MODULE...]
  *
- * DISK.img as tests/host/run.sh makes it; SONG.CFG a song with material (songs/demo). */
+ * DISK.img as tests/host/run.sh makes it; SONG.CFG a song with material (songs/demo). With
+ * modules named: instead of the states, every page of each, on its stage, a note held
+ * (MODULE-NN.ppm): the module pages' review (docs/design/2026-12-06-module-pages-design.md). */
 #define main shuttle_main
 #include "main.c"
 #undef main
@@ -49,8 +51,8 @@ static void shot(const char *name)
 
 int main(int argc, char **argv)
 {
-    if (argc != 4) {
-        puts("usage: screen_shots DISK.img SONG.CFG OUTDIR");
+    if (argc < 4) {
+        puts("usage: screen_shots DISK.img SONG.CFG OUTDIR [MODULE...]");
         return 2;
     }
     out = argv[3];
@@ -71,6 +73,39 @@ int main(int argc, char **argv)
     if (!cfg_load(0))
         return printf("screen_shots: %s not loaded (%s)\n", argv[2], status), 1;
     reload_all(), set_tempo(mix[X_TEMPO]), hr_run(50);
+    if (argc > 4) {                         /* every page of the modules named */
+        int a;
+        for (a = 4; a < argc; a++) {
+            static const unsigned kinds[3] = { MOD_ENGINE, MOD_MIDI, MOD_EFFECT };
+            static const int ss_of[3] = { S_ENGINE, S_MIDI, S_FX1 };
+            static const unsigned btn[3] = { BTN_FILTER, BTN_OSCILLATOR, BTN_EFFECTS };
+            unsigned k, p, n;
+            char name[64];
+            for (k = 0; k < 3 && find_file(argv[a], kinds[k]) < 0; k++)
+                ;
+            if (k == 3) {
+                printf("screen_shots: no %s\n", argv[a]);
+                continue;
+            }
+            struct slot *sl = &slots[ss_of[k]];
+            sl->file = find_file(argv[a], kinds[k]), sl->nvalues = 0, reload_all(), hr_run(50);
+            if (!sl->mem && k == 1) {       /* a MIDI FX only: on MIDI FX */
+                sl->file = -1, sl = &slots[S_MFX];
+                sl->file = find_file(argv[a], kinds[k]), sl->nvalues = 0, reload_all(), hr_run(50);
+                hr_press(BTN_ENVELOPE), hr_run(100);
+            } else
+                hr_press(btn[k]), hr_run(100);
+            n = slot_pages(sl);
+            for (p = 0; p < n; p++) {
+                sl->param_page = p;
+                hr_key_down(WHITE(7)), hr_run(150);
+                snprintf(name, sizeof name, "%s-%02u", argv[a], p + 1);
+                shot(name);
+                hr_key_up(WHITE(7)), hr_run(30);
+            }
+        }
+        return 0;
+    }
     hr_press(B_PLAY), hr_run(3000);
     hr_press(B_REC), hr_run(300);           /* over its loop: a dub at once */
     tracks[1].live_mute = 1, mute_apply(1), hr_run(100);   /* T2 muted (set, not played: the

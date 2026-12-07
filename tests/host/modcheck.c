@@ -202,6 +202,21 @@ static void check(const struct mod_desc *d)
                 else
                     seen[d->page_map[i]] = 1;
             }
+        if (d->abi >= 0x204u && d->ntables) {   /* tables (2.4): inside the pages, named, apart */
+            unsigned k, j;
+            if (!d->tables)
+                FAIL("ntables %u and no tables", (unsigned)d->ntables);
+            for (k = 0; d->tables && k < d->ntables; k++) {
+                const struct mod_table *t = &d->tables[k];
+                if (!t->rows || t->first + t->rows > d->npages || !t->name || !t->name[0])
+                    FAIL("table %u: pages %u + %u of %u, or no name", k, t->first, t->rows, (unsigned)d->npages);
+                for (j = 0; j < k; j++)
+                    if (t->first < d->tables[j].first + d->tables[j].rows && d->tables[j].first < t->first + t->rows)
+                        FAIL("tables %u and %u overlap", j, k);
+                if (t->name && strlen(t->name) > 6)
+                    FAIL("table %u: '%s' over six letters (the tab)", k, t->name);
+            }
+        }
         if (d->abi >= 0x201 && d->npicks) {  /* pick pages (2.1): a chooser on its page's first knob, */
             unsigned k;                     /* MOD_INT 0 .. n-1; what they reach in range */
             if (!d->picks)
@@ -287,13 +302,16 @@ int main(int argc, char **argv)
 {
     unsigned i, checked = 0;
     host_gm_font(0);                        /* gm with the font a release ships (ELZ_GM_FNT=none: without) */
-    if (argc == 2 && !strcmp(argv[1], "--pages")) {    /* for tools/budget.py: each module's pages */
+    if (argc == 2 && !strcmp(argv[1], "--pages")) {    /* for tools/budget.py: each module's pages (tabs) */
         for (i = 0; i < NMODS; i++) {                  /* of four knobs (no map: four a page, the */
             const struct mod_desc *d = mods[i];        /* parameters not hidden, in order) */
             unsigned n = 0, k;
-            if (d->npages && d->page_map)
+            if (d->npages && d->page_map) {
                 n = d->npages;
-            else {
+                if (d->abi >= 0x204u && d->tables)     /* a table is one tab (2.4): its rows */
+                    for (k = 0; k < d->ntables; k++)   /* are walked, not remembered */
+                        n -= d->tables[k].rows > 1 ? d->tables[k].rows - 1u : 0;
+            } else {
                 for (k = 0; k < d->nparams; k++)
                     n += !(d->params[k].flags & MOD_P_HIDDEN);
                 n = (n + 3) / 4;

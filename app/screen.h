@@ -1164,6 +1164,8 @@ static int sc_body(const struct shuttle_view *v)
     case VIEW_KIND:
         sc_sig[SC_KIND][0] = 0;             /* its picture: sc_kind or sc_canvas, on the cleared body */
         sc_sig[SC_CANVAS][0] = 0;
+        for (i = 23; i < 29; i++)           /* (and a table under it, 2.4) */
+            sc_sig[i][0] = 0;
         break;
     case VIEW_FX: {
         float wet = v->wet;
@@ -1504,7 +1506,13 @@ static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, con
             nm += 2;                        /* on a page whose name the prefix stands for, "e.pick" on
                                              * env is "pick" (the review, 2026-11-11: e.time, e.pitch
                                              * said nothing) */
-        nm = sc_knob_word(nm, v->pick != 0, (narrow ? 6 : 7) - m);
+        if (v->grid_rows && v->page >= v->grid_first && v->page - v->grid_first < v->grid_rows) {
+            static char cut[16];            /* a table's row (2.4): its name says which, "ratio 1" is "ratio" */
+            const char *sp = strrchr(nm, ' ');
+            if (sp && sp[1] >= '0' && sp[1] <= '9' && sp - nm < (int)sizeof cut)
+                snprintf(cut, sizeof cut, "%.*s", (int)(sp - nm), nm), nm = cut;
+        }
+        nm = sc_knob_word(nm, v->pick != 0 || v->grid_rows != 0, (narrow ? 6 : 7) - m);
         snprintf(s, sizeof s, "%s%.*s", m ? "~" : "", (narrow ? 6 : 7) - m, nm);
         sc_small(mid - sc_small_width(s) / 2, SC_KNOB_Y + 1, s, m ? SR(R_EDIT) : S_MUTED, S_CELL);
         if (sc_laned(v, i))
@@ -1691,6 +1699,7 @@ static const char *sc_col_name(char *s, size_t n, const char *name, int w)
 }
 
 #define SC_GRID_ROWS    5                   /* (the grid's and a pick page's table) */
+#define SC_TBL_Y        128                 /* a table under a picture (2.4): its column names' row */
 /* A pick page (abi 2.1, msdk/module.h): its choices as a table, the one chosen lit. cols > 1:
  * rows of choices, each cell knob 2's value (fm's matrix: an amount a cell); cols 1: a row a
  * choice, knobs 2-4's values across (fm's operators). The grid's regions (23-28), a row a call. */
@@ -1777,31 +1786,40 @@ static int sc_pick(const struct shuttle_view *v)
     return 0;
 }
 
-/* A module's grid (abi 13): its pages grid_first.. as one table, a row a page, the row the
- * knobs turn lit; the column names over it. A row a call (sigs 23-28: the names, five rows). */
+/* A module's grid (abi 13) or table (2.4): its pages as one table, a row a page, the row the
+ * knobs turn lit; the column names over it. Under a picture (a row page with a kind: fm's
+ * envelopes) from SC_TBL_Y, four rows; alone five; more rows than show: scrolled so the lit one
+ * does. A row a call (sigs 23-28: the names, five rows). */
 static int sc_mgrid(const struct shuttle_view *v)
 {
     char sig[96], s[16];
-    unsigned r, c, n = v->grid_rows < SC_GRID_ROWS ? v->grid_rows : SC_GRID_ROWS;
-    const int x0 = 52, cw = 46, y0 = 112 - SC_UP, rh = 20;
-    if (v->view != VIEW_GRID || v->pending)
+    int under = v->view == VIEW_KIND;
+    unsigned r, c, lit = v->page - v->grid_first, vis = under ? 4 : SC_GRID_ROWS, n, first;
+    const int x0 = 52, cw = 46, y0 = under ? SC_TBL_Y : 112 - SC_UP, rh = 20;
+    if (!(v->view == VIEW_GRID || (under && v->grid_rows && v->kind != MOD_VIEW_CANVAS)) || v->pending)
         return 0;
     if (v->pick)
         return sc_pick(v);
-    if (sc_changed(23, "cols")) {
+    n = v->grid_rows < vis ? v->grid_rows : vis;
+    first = lit < n ? 0 : lit - n + 1;
+    snprintf(sig, sizeof sig, "cols %u", v->grid_first);
+    if (sc_changed(23, sig)) {
+        fb_rect(SC_SIDE_W, y0 - 2, W - 2 * SC_SIDE_W, 16, S_BG);
         for (c = 0; c < 4; c++) {
             const char *name = v->grid_cols ? v->grid_cols[c] : 0;
-            if (!v->grid_cols)
-                snprintf(s, sizeof s, "%u", c + 1), name = s;
+            if (!v->grid_cols) {
+                unsigned i = v->map[4 * v->page + c];   /* the lit row's knobs name the columns */
+                name = i < v->nparams ? sc_col_name(s, sizeof s, v->params[i].name, cw - 2) : 0;
+            }
             if (name)
                 fb_text_centre(x0 + (int)c * cw + cw / 2 - 1, y0, name, S_MUTED, FB_CLEAR, 1);
         }
         return 1;
     }
     for (r = 0; r < n; r++) {
-        unsigned page = v->grid_first + r, lit = page == v->page;
+        unsigned page = v->grid_first + first + r, on = page == v->page;
         int y = y0 + 16 + rh * (int)r;
-        snprintf(sig, sizeof sig, "%u", lit);
+        snprintf(sig, sizeof sig, "%u:%u", page, on);
         for (c = 0; c < 4; c++) {
             unsigned i = 4 * page + c < 4 * v->npages ? v->map[4 * page + c] : VIEW_NONE;
             uint32_t bits = 0;
@@ -1813,7 +1831,7 @@ static int sc_mgrid(const struct shuttle_view *v)
             continue;
         fb_rect(SC_SIDE_W, y - 2, W - 2 * SC_SIDE_W, rh, S_BG);
         if (v->page_names)
-            fb_text(6, y + 3, v->page_names[page], lit ? S_TEXT : S_MUTED, FB_CLEAR, 1);
+            fb_text(6, y + 3, v->page_names[page], on ? S_TEXT : S_MUTED, FB_CLEAR, 1);
         for (c = 0; c < 4; c++) {
             unsigned i = v->map[4 * page + c];
             int x = x0 + (int)c * cw;
@@ -1821,13 +1839,12 @@ static int sc_mgrid(const struct shuttle_view *v)
             if (i >= v->nparams)
                 continue;
             val = v->values[i];
-            fb_rect(x, y - 1, cw - 3, rh - 3, lit ? S_LINE : S_CELL);
-            if (v->label && v->label(i, val))
-                snprintf(s, sizeof s, "%.6s", v->label(i, val));
-            else
-                snprintf(s, sizeof s, "%d", (int)(val + (val < 0 ? -0.5f : 0.5f)));
-            fb_text_centre(x + (cw - 3) / 2, y + 3, s,
-                           val > 0.5f ? SR(R_POS) : val < -0.5f ? SR(R_NEG) : S_DIM, FB_CLEAR, 1);
+            fb_rect(x, y - 1, cw - 3, rh - 3, on ? S_LINE : S_CELL);
+            sc_value_text(s, sizeof s, v, i, 1);
+            if (v->params[i].min < 0 && val > -0.05f && val < 0.05f)
+                strcpy(s, ".");             /* an amount of nothing: the amounts that are stand out */
+            fb_text_centre(x + (cw - 3) / 2, y + 3, s, on ? S_TEXT : v->params[i].min >= 0 ? S_MUTED
+                           : val > 0.5f ? SR(R_POS) : val < -0.5f ? SR(R_NEG) : S_DIM, FB_CLEAR, 1);
         }
         return 1;
     }
@@ -2125,7 +2142,8 @@ static void sc_klane(const struct shuttle_view *v, unsigned l)
 }
 
 /* ENV: the points as a line across the picture over a floor; a held note a tick on the floor */
-#define SC_ENV_FLOOR    (SC_PIC_Y1 - 14)
+#define SC_ENV_FLOOR    sc_env_floor
+static int sc_env_floor = SC_PIC_Y1 - 14;   /* (over a table: above it) */
 static int sc_kenv_x(unsigned x) { return SC_PIC_X0 + 4 + (int)(x * (SC_PIC_W - 8) / 255); }
 static int sc_kenv_y(unsigned y) { return SC_ENV_FLOOR - (int)(y * (SC_ENV_FLOOR - SC_PIC_Y0 - 4) / 255); }
 static void sc_kenv(const struct shuttle_view *v)
@@ -2195,6 +2213,7 @@ static int sc_kind(const struct shuttle_view *v)
     if (v->view != VIEW_KIND || v->kind == MOD_VIEW_CANVAS || v->pending || !sc_sig[5][0])   /* (the body first) */
         return 0;
     nparts = v->kind == MOD_VIEW_STEPS ? 4 : v->kind == MOD_VIEW_RINGS ? 2 : v->kind == MOD_VIEW_LANES ? 5 : 1;
+    sc_env_floor = v->grid_rows ? SC_TBL_Y - 12 : SC_PIC_Y1 - 14;
     if (!sc_sig[SC_KIND][0])                /* the body cleared (perhaps mid-shape): from the first part */
         part = 0;
     if (!sc_sig[SC_KIND][0] || part) {      /* the shape, a part a call */
@@ -2524,9 +2543,9 @@ static int sc_canvas(const struct shuttle_view *v)
 #define SC_PAGE_H       10
 static int sc_page_w(const struct shuttle_view *v, unsigned i)
 {
-    char s[8];
+    char s[12];
     if (v->pg_name[i] && v->pg_name[i][0])
-        snprintf(s, sizeof s, "%.6s", v->pg_name[i]);
+        snprintf(s, sizeof s, "%.9s", v->pg_name[i]);
     else
         snprintf(s, sizeof s, "%u", i + 1);
     return sc_small_width(s) + 4;           /* (2 a side: the chip) */
@@ -2566,7 +2585,7 @@ static int sc_pagerow(const struct shuttle_view *v)
     int room;
     snprintf(sig, sizeof sig, "%u|%u|%s", n, v->pg_cur, v->status && !v->pending && !v->tscope ? v->status : "");
     for (i = 0; i < n; i++)
-        snprintf(sig + strlen(sig), sizeof sig - strlen(sig), "|%.6s", v->pg_name[i] ? v->pg_name[i] : "");
+        snprintf(sig + strlen(sig), sizeof sig - strlen(sig), "|%.9s", v->pg_name[i] ? v->pg_name[i] : "");
     if (!sc_changed(SC_PAGE, sig))
         return 0;
     fb_rect(0, SC_PAGE_Y, W, SC_PAGE_H + 1, S_BG);
@@ -2577,7 +2596,7 @@ static int sc_pagerow(const struct shuttle_view *v)
             if (x + w > room)
                 break;
             if (v->pg_name[i] && v->pg_name[i][0])
-                snprintf(s, sizeof s, "%.6s", v->pg_name[i]);
+                snprintf(s, sizeof s, "%.9s", v->pg_name[i]);
             else
                 snprintf(s, sizeof s, "%u", i + 1);
             if (on)

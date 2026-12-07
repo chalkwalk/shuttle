@@ -26,6 +26,7 @@
  * SPDX-License-Identifier: MIT */
 #include <stdint.h>
 #include "module.h"
+#include "modview.h"
 
 #define NOPS            FMX_OPS
 #define NV              6
@@ -45,12 +46,7 @@
 #define P_DETUNE(j)     (P_VOLUME + 3 + (j))
 #define P_ENV(j, k)     (P_VOLUME + 3 + NOPS + 4 * (j) + (k))   /* k: attack, decay, sustain, release */
 #define P_GLIDE         (P_VOLUME + 3 + 5 * NOPS)   /* a voice slides from its last note */
-/* the pick pages' choosers (encoder 1 of matrix, ops, env): the host's, ignored here */
-#define NCELLS          ((NOPS + 1) * NOPS)         /* the matrix: into each operator, then out */
-#define P_CELL          (P_GLIDE + 1)
-#define P_OPSEL         (P_GLIDE + 2)
-#define P_ENVSEL        (P_GLIDE + 3)               /* NOPS: all of them */
-#define NP              (P_ENVSEL + 1)
+#define NP              (P_GLIDE + 1)
 
 static const float ratios[] = { 0.5f, 1, 1.414f, 2, 2.5f, 3, 3.5f, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
 static const char *const ratio_names[] = { "0.5", "1", "1.41", "2", "2.5", "3", "3.5", "4", "5", "6", "7", "8",
@@ -72,9 +68,6 @@ static const char *const ratio_names[] = { "0.5", "1", "1.41", "2", "2.5", "3", 
 /* glide: each voice slides from its last note (a time constant of 5 ms to 1.3 s); at one voice
  * (MIX voices 1) a key over a held one is legato, and letting it go goes back to the one held */
 #define GLIDE           { "glide", "%", 0, 100, 0, MOD_LIN, 0 }
-#define PICKS           { "cell", "", 0, NCELLS - 1, 1, MOD_INT, MOD_P_NO_STATE }, \
-                        { "op", "", 0, NOPS - 1, 0, MOD_INT, MOD_P_NO_STATE }, \
-                        { "env op", "", 0, NOPS, 0, MOD_INT, MOD_P_NO_STATE }
 static const struct mod_param params[NP] = {
 #if FMX_OPS == 4
     AMT("fb 1", 0), AMT("2>1", 50), AMT("3>1", 0), AMT("4>1", 0),
@@ -88,7 +81,7 @@ static const struct mod_param params[NP] = {
     LEVELS,
     DETUNE("1"), DETUNE("2"), DETUNE("3"), DETUNE("4"),
     ENV("1", 2, 1500, 30, 300), ENV("2", 2, 600, 20, 300), ENV("3", 2, 1500, 30, 300), ENV("4", 2, 600, 20, 300),
-    GLIDE, PICKS,
+    GLIDE,
 #else
     AMT("fb 1", 0), AMT("2>1", 45),
     AMT("1>2", 0), AMT("fb 2", 0),
@@ -99,7 +92,7 @@ static const struct mod_param params[NP] = {
     LEVELS,
     DETUNE("1"), DETUNE("2"),
     ENV("1", 2, 800, 0, 200), ENV("2", 2, 500, 0, 200),
-    GLIDE, PICKS,
+    GLIDE,
 #endif
 };
 
@@ -183,16 +176,6 @@ static void set_param(void *mem, unsigned i, float x)
     if (i >= NP)
         return;
     s->p[i] = x;
-    /* One operator chosen for ops and env (wavedrum's way, the user 2026-11-19): encoder 1 on
-     * either picks it for both; env's "all" leaves ops on its operator (ops has no "all") */
-    if ((i == P_OPSEL || (i == P_ENVSEL && x < NOPS - 0.5f)) && s->host) {
-        unsigned o = i == P_OPSEL ? P_ENVSEL : P_OPSEL;
-        if (s->p[o] != x) {
-            s->p[o] = x;
-            if (s->host->param_out)
-                s->host->param_out(s->host->host_ctx, o, x);
-        }
-    }
 }
 
 static int create(void *mem, const struct mod_host *host)
@@ -595,15 +578,8 @@ static void expr(void *mem, int note, unsigned kind, float value)
 static const char *label(unsigned i, float x)
 {
     int v = (int)(x + 0.5f);
-    static const char *const ops[] = { "op 1", "op 2", "op 3", "op 4", "all" };
     if (i >= P_RATIO(0) && i < P_RATIO(NOPS) && v >= 0 && v < NRATIOS)
         return ratio_names[v];
-    if (i == P_CELL && v >= 0 && v < NCELLS)        /* "2>1", "fb 1", "out 3": the amount's name */
-        return params[v / NOPS < NOPS ? P_M(v / NOPS, v % NOPS) : P_OUT(v % NOPS)].name;
-    if ((i == P_OPSEL && v >= 0 && v < NOPS) || (i == P_ENVSEL && v >= 0 && v < NOPS))
-        return ops[v];
-    if (i == P_ENVSEL && v == NOPS)
-        return ops[4];
     return 0;
 }
 
@@ -613,54 +589,73 @@ static void voices(void *mem, unsigned n)
     s->nv = n < 1 ? 1 : n > NV ? NV : n;
 }
 
-/* The pages (the user's design, 2026-11-18): the overall page first, the four most playable
- * (PLAN 4.2: depth is the brightness, time every envelope at once); then three pick pages
- * (msdk/module.h, 2.1), where encoder 1 chooses and 2-4 set what it chose: the matrix (a cell,
- * its amount, and the sustain of the operator it comes from: how the amount holds), the
- * operators (ratio, fine, detune) and their envelopes (attack, decay, release; all four at
- * once); then play. Fourteen pages before, one a row of the matrix: it didn't scale. */
+/* The pages (the owner, 2026-12-06; docs/design/2026-12-06-module-pages-design.md): play, the
+ * four most playable (depth is the brightness, time every envelope at once); then three tables
+ * (msdk/module.h, 2.4), a row an operator and four values across, which SELECT walks as pages:
+ * ops (ratio, fine, detune, and its output: there is no matrix "out" row), the matrix (a row an
+ * operator's input, from each operator; the diagonal is feedback) and env (attack, decay, sustain,
+ * release, the row's envelope drawn over the table); then voice. Until 2026-12-06 pick pages: a
+ * cell at a time, 20 of them for the matrix. */
 #define X_              MOD_PAGE_NONE
-#define N_PAGES         5
-static const uint8_t page_map[N_PAGES * 4] = {      /* (knobs 2-4 of a pick page: its first choice's) */
+#define T_OPS           1
+#define T_MAT           (1 + NOPS)
+#define T_ENV           (1 + 2 * NOPS)
+#define N_PAGES         (2 + 3 * NOPS)
+#define OPS_ROW(j)      P_RATIO(j), P_FINE(j), P_DETUNE(j), P_OUT(j)
+#define ENV_ROW(j)      P_ENV(j, 0), P_ENV(j, 1), P_ENV(j, 2), P_ENV(j, 3)
+#if FMX_OPS == 4
+#define MAT_ROW(i)      P_M(i, 0), P_M(i, 1), P_M(i, 2), P_M(i, 3)
+static const uint8_t page_map[N_PAGES * 4] = {
     P_DEPTH, P_TIME, P_VELOCITY, P_VOLUME,
-    P_CELL, P_M(0, 1), P_ENV(1, 2), X_,
-    P_OPSEL, P_RATIO(0), P_FINE(0), P_DETUNE(0),
-    P_ENVSEL, P_ENV(0, 0), P_ENV(0, 1), P_ENV(0, 3),
+    OPS_ROW(0), OPS_ROW(1), OPS_ROW(2), OPS_ROW(3),
+    MAT_ROW(0), MAT_ROW(1), MAT_ROW(2), MAT_ROW(3),
+    ENV_ROW(0), ENV_ROW(1), ENV_ROW(2), ENV_ROW(3),
     P_SPREAD, P_GLIDE, X_, X_,
 };
-static const char *const page_names[N_PAGES] = { "overall", "matrix", "ops", "env", "play" };
-#define CELL(i, j)      P_M(i, j), P_ENV(j, 2), X_
-#define OUTC(j)         P_OUT(j), P_ENV(j, 2), X_
-#define OPC(j)          P_RATIO(j), P_FINE(j), P_DETUNE(j)
-#define ENVC(j)         P_ENV(j, 0), P_ENV(j, 1), P_ENV(j, 3)
-#define ALL_            MOD_PICK_ALL
-#if FMX_OPS == 4
-static const uint8_t cell_map[3 * NCELLS] = {
-    CELL(0, 0), CELL(0, 1), CELL(0, 2), CELL(0, 3), CELL(1, 0), CELL(1, 1), CELL(1, 2), CELL(1, 3),
-    CELL(2, 0), CELL(2, 1), CELL(2, 2), CELL(2, 3), CELL(3, 0), CELL(3, 1), CELL(3, 2), CELL(3, 3),
-    OUTC(0), OUTC(1), OUTC(2), OUTC(3),
-};
-static const uint8_t op_map[3 * NOPS] = { OPC(0), OPC(1), OPC(2), OPC(3) };
-static const uint8_t env_map[3 * (NOPS + 1)] = { ENVC(0), ENVC(1), ENVC(2), ENVC(3), ALL_, ALL_, ALL_ };
-static const char *const cell_rows[NOPS + 1] = { "into 1", "into 2", "into 3", "into 4", "out" };
-static const char *const cell_cols[NOPS] = { "op 1", "op 2", "op 3", "op 4" };
+static const char *const page_names[N_PAGES] = { "play", "op 1", "op 2", "op 3", "op 4",
+    "into 1", "into 2", "into 3", "into 4", "op 1", "op 2", "op 3", "op 4", "voice" };
+static const char *const mat_cols[4] = { "op 1", "op 2", "op 3", "op 4" };
 #else
-static const uint8_t cell_map[3 * NCELLS] = { CELL(0, 0), CELL(0, 1), CELL(1, 0), CELL(1, 1), OUTC(0), OUTC(1) };
-static const uint8_t op_map[3 * NOPS] = { OPC(0), OPC(1) };
-static const uint8_t env_map[3 * (NOPS + 1)] = { ENVC(0), ENVC(1), ALL_, ALL_, ALL_ };
-static const char *const cell_rows[NOPS + 1] = { "into 1", "into 2", "out" };
-static const char *const cell_cols[NOPS] = { "op 1", "op 2" };
-#endif
-static const struct mod_pick picks[3] = {
-    { 1, P_CELL, NCELLS, NOPS, cell_map, cell_rows, cell_cols },
-    { 2, P_OPSEL, NOPS, 1, op_map, 0, 0 },
-    { 3, P_ENVSEL, NOPS + 1, 1, env_map, 0, 0 },
+#define MAT_ROW(i)      P_M(i, 0), P_M(i, 1), X_, X_
+static const uint8_t page_map[N_PAGES * 4] = {
+    P_DEPTH, P_TIME, P_VELOCITY, P_VOLUME,
+    OPS_ROW(0), OPS_ROW(1),
+    MAT_ROW(0), MAT_ROW(1),
+    ENV_ROW(0), ENV_ROW(1),
+    P_SPREAD, P_GLIDE, X_, X_,
 };
-#undef CELL
-#undef OUTC
-#undef OPC
-#undef ENVC
-#undef ALL_
+static const char *const page_names[N_PAGES] = { "play", "op 1", "op 2", "into 1", "into 2", "op 1", "op 2", "voice" };
+static const char *const mat_cols[4] = { "op 1", "op 2", 0, 0 };
+#endif
+static const char *const ops_cols[4] = { "ratio", "fine", "detune", "out" };
+static const char *const env_cols[4] = { "atk", "dec", "sus", "rel" };
+static const struct mod_table tables[3] = {
+    { T_OPS, NOPS, { 0, 0 }, "ops", ops_cols },
+    { T_MAT, NOPS, { 0, 0 }, "matrix", mat_cols },
+    { T_ENV, NOPS, { 0, 0 }, "env", env_cols },
+};
+/* env's rows ask for their operator's envelope over the table */
+static const uint8_t page_view[N_PAGES] = {
+#if FMX_OPS == 4
+    0, 0, 0, 0, 0, 0, 0, 0, 0, MOD_VIEW_ENV, MOD_VIEW_ENV, MOD_VIEW_ENV, MOD_VIEW_ENV, 0,
+#else
+    0, 0, 0, 0, 0, MOD_VIEW_ENV, MOD_VIEW_ENV, 0,
+#endif
+};
+static int view(void *mem, unsigned page, struct mod_view *out)
+{
+    const struct state *s = (const struct state *)mem;
+    unsigned j = page - T_ENV;
+    float t = s->p[P_TIME] / 100.0f;        /* (time scales every envelope: drawn as heard) */
+    if (page < T_ENV || j >= NOPS)
+        return 0;
+    mod_view_adsr(out, s->p[P_ENV(j, 0)] * t, s->p[P_ENV(j, 1)] * t, s->p[P_ENV(j, 2)] / 100.0f,
+                  s->p[P_ENV(j, 3)] * t, -1);
+    return mod_view_hash(out->u.pt, sizeof out->u.pt, page + 1);
+}
+#undef OPS_ROW
+#undef ENV_ROW
+#undef MAT_ROW
 #undef X_
 
 #ifdef __cplusplus
@@ -675,8 +670,10 @@ const struct mod_desc module_desc = {
     expr,
     0, voices,
     N_PAGES, page_map, page_names,
-    0, 0, 0,                                /* (the grid: the matrix is a pick page now) */
+    0, 0, 0,                                /* grid (tables now) */
     0, cost,
     0, { 0, 0, 0, 0, 0 }, 0, 0, 0,
-    3, picks,
+    0, 0, 0, 0,                             /* picks; source, chop */
+    page_view, view, 0,
+    3, tables,
 };

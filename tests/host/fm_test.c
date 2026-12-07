@@ -67,17 +67,6 @@ int main(void)
 {
     unsigned i, j, a;
     float f, h2, h3, quiet = 0, bright = 0, pure, up, down;
-    {   /* one operator chosen for ops and env, told to the host; env's "all" leaves ops */
-        fresh();
-        module_desc.set_param(&s, P_OPSEL, 2);
-        CHECK(s.p[P_ENVSEL] == 2 && told_i == P_ENVSEL && told_v == 2, "ops' op 3: env on %g", s.p[P_ENVSEL]);
-        module_desc.set_param(&s, P_ENVSEL, 1);
-        CHECK(s.p[P_OPSEL] == 1 && told_i == P_OPSEL, "env's op 2: ops on %g", s.p[P_OPSEL]);
-        module_desc.set_param(&s, P_ENVSEL, NOPS);
-        CHECK(s.p[P_OPSEL] == 1, "env's all moved ops to %g", s.p[P_OPSEL]);
-        CHECK(module_desc.params[P_OPSEL].flags & MOD_P_NO_STATE, "a state leaves the op chosen");
-    }
-
     fresh();                                /* operator 1 only: a sine at the note */
     alone();
     module_desc.note_on(&s, 69, 127);
@@ -224,40 +213,38 @@ int main(void)
 
     CHECK(!strcmp(module_desc.label(P_RATIO(1), 2), "1.41") && !module_desc.label(P_M(0, 1), 3), "labels");
     CHECK(!strcmp(params[P_M(0, 1)].name, "2>1") && !strcmp(params[P_M(2, 2)].name, "fb 3")
-          && !strcmp(params[P_ENV(3, 3)].name, "rel 4") && NP == 57 && !strcmp(params[P_GLIDE].name, "glide") && P_TIME < 32 && P_FINE(3) < 32, "names");
+          && !strcmp(params[P_ENV(3, 3)].name, "rel 4") && NP == 54 && !strcmp(params[P_GLIDE].name, "glide") && P_TIME < 32 && P_FINE(3) < 32, "names");
     CHECK(module_desc.page_map[0] == P_DEPTH && module_desc.page_map[1] == P_TIME, "page 1: depth, time");  /* PLAN 4.2 */
-    {                                       /* the pick pages (abi 2.1, the user's design 2026-11-18) */
-        const struct mod_pick *pk = module_desc.picks;
+    {                                       /* the tables (abi 2.4, the owner 2026-12-06): a row an
+                                             * operator, four values across, walked by SELECT */
+        const struct mod_table *t = module_desc.tables;
         unsigned seen[NP] = { 0 }, n, k;
-        CHECK(module_desc.abi >= 0x201 && module_desc.npicks == 3 && module_desc.npages == 5 && !module_desc.grid_rows,
-              "picks: %u, pages %u", module_desc.npicks, module_desc.npages);
-        CHECK(pk[0].page == 1 && pk[0].param == P_CELL && pk[0].n == 20 && pk[0].cols == 4
-              && pk[1].page == 2 && pk[1].param == P_OPSEL && pk[1].n == 4 && pk[1].cols == 1
-              && pk[2].page == 3 && pk[2].param == P_ENVSEL && pk[2].n == 5, "the three pick pages");
-        for (i = 0; i < 4; i++)             /* row i: into operator i, column j from operator j */
+        struct mod_view v;
+        CHECK(module_desc.abi >= 0x204 && module_desc.ntables == 3 && module_desc.npages == 14 && !module_desc.npicks,
+              "tables: %u, pages %u", module_desc.ntables, module_desc.npages);
+        CHECK(t[0].first == 1 && t[0].rows == 4 && !strcmp(t[0].name, "ops") && t[1].first == 5 && t[1].rows == 4
+              && !strcmp(t[1].name, "matrix") && t[2].first == 9 && t[2].rows == 4 && !strcmp(t[2].name, "env"), "the three tables");
+        for (i = 0; i < 4; i++)             /* matrix row i: into operator i, column j from operator j */
             for (j = 0; j < 4; j++)
-                CHECK(pk[0].map[3 * (4 * i + j)] == P_M(i, j) && pk[0].map[3 * (4 * i + j) + 1] == P_ENV(j, 2),
-                      "matrix cell %u,%u", i, j);
+                CHECK(module_desc.page_map[4 * (5 + i) + j] == P_M(i, j), "matrix cell %u,%u", i, j);
         for (j = 0; j < 4; j++)
-            CHECK(pk[0].map[3 * (16 + j)] == P_OUT(j) && pk[1].map[3 * j] == P_RATIO(j) && pk[2].map[3 * j + 2] == P_ENV(j, 3),
-                  "out %u, ratio, release", j);
-        CHECK(pk[2].map[12] == MOD_PICK_ALL && pk[2].map[13] == MOD_PICK_ALL && pk[2].map[14] == MOD_PICK_ALL, "env: all");
-        CHECK(!strcmp(module_desc.label(P_CELL, 1), "2>1") && !strcmp(module_desc.label(P_CELL, 17), "out 2")
-              && !strcmp(module_desc.label(P_CELL, 10), "fb 3") && !strcmp(module_desc.label(P_ENVSEL, 4), "all")
-              && !strcmp(module_desc.label(P_OPSEL, 3), "op 4"), "the choices' names");
-        for (n = 0; n < module_desc.npages; n++)    /* every parameter reachable: a page or a pick */
+            CHECK(module_desc.page_map[4 * (1 + j)] == P_RATIO(j) && module_desc.page_map[4 * (1 + j) + 3] == P_OUT(j)
+                  && module_desc.page_map[4 * (9 + j) + 2] == P_ENV(j, 2) && module_desc.page_map[4 * (9 + j) + 3] == P_ENV(j, 3),
+                  "ops %u: ratio .. out; env: sustain, release", j);
+        CHECK(!strcmp(module_desc.page_names[13], "voice") && module_desc.page_view[10] == MOD_VIEW_ENV
+              && module_desc.page_view[1] == MOD_VIEW_NONE, "env's rows draw their envelope");
+        fresh();
+        memset(&v, 0, sizeof v);
+        CHECK(module_desc.view(&s, 10, &v) && v.n == 5 && v.u.pt[1].y == 255, "op 2's envelope drawn");
+        for (n = 0; n < module_desc.npages; n++)    /* every parameter on a page */
             for (k = 0; k < 4; k++)
                 if (module_desc.page_map[4 * n + k] < NP)
                     seen[module_desc.page_map[4 * n + k]] = 1;
-        for (n = 0; n < 3; n++)
-            for (k = 0; k < 3u * pk[n].n; k++)
-                if (pk[n].map[k] < NP)
-                    seen[pk[n].map[k]] = 1;
         for (n = 0; n < NP; n++)
-            CHECK(seen[n], "%s on no page and no pick", params[n].name);
+            CHECK(seen[n], "%s on no page", params[n].name);
     }
     printf("PASS: fm: a clean sine alone (2nd harmonic %.0f dB down), ratios, an amount brightens "
            "either way, a modulator's envelope, depth, fine, time, upwards, all amounts bounded, release, voices, envelope "
-           "times, spread, page 1 the overall four, then the matrix, ops and env picked\n", pure);
+           "times, spread, page 1 the overall four, then ops, matrix and env as tables\n", pure);
     return 0;
 }

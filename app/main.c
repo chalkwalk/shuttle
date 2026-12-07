@@ -591,6 +591,20 @@ static const struct mod_pick *slot_pick_on(const struct slot *sl, unsigned page)
     return 0;
 }
 static const struct mod_pick *slot_pick(const struct slot *sl) { return slot_pick_on(sl, sl->param_page); }
+/* A table (abi 2.4, msdk/module.h): the one page is a row of, or 0. Rows past the module's
+ * pages or a table of none are not tables. */
+static const struct mod_table *slot_table_on(const struct slot *sl, unsigned page)
+{
+    unsigned n;
+    if (!slot_mapped(sl) || sl->desc->abi < 0x204u || !sl->desc->tables)
+        return 0;
+    for (n = 0; n < sl->desc->ntables; n++) {
+        const struct mod_table *t = &sl->desc->tables[n];
+        if (t->rows && page >= t->first && page - t->first < t->rows && t->first + t->rows <= sl->desc->npages)
+            return t;
+    }
+    return 0;
+}
 /* Its pages' names, a sample module's with "source" after them (0: none) */
 static const char *const *slot_names(const struct slot *sl)
 {

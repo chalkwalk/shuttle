@@ -30,6 +30,8 @@
  * module's mod_desc.source and chop, MOD_F_SAMPLES; the desc's read only from 2.2 or later.
  * 2.3 (2026-12-02, docs/design/2026-12-02-screen-v2-design.md): pictures: mod_desc.page_view,
  * view and draw (struct mod_view, struct mod_canvas, MOD_R_*), read only from 2.3 or later.
+ * 2.4 (2026-12-06, docs/design/2026-12-06-module-pages-design.md): tables: mod_desc.ntables and
+ * tables (struct mod_table), read only from 2.4 or later.
  *
  * Every argument and return value across this interface is 32 bits or a float: no char,
  * short, uint8_t or bool. TI's compiler and GCC (both build modules) disagree about who
@@ -41,7 +43,7 @@
 
 #include <stdint.h>
 
-#define MOD_ABI         0x203u              /* 2.3: pictures (mod_desc.page_view, view, draw) */
+#define MOD_ABI         0x204u              /* 2.4: tables (mod_desc.ntables, tables) */
 #define MOD_ABI_MIN     0x200u              /* the oldest a host of this one still runs: 2.0 */
 #define MOD_BLOCK       64                  /* frames per call, as the audio DMA block */
 #define MOD_RATE        48000
@@ -139,6 +141,7 @@ static inline int mod_round(float x)
 }
 
 struct mod_pick;                            /* (2.1, below) */
+struct mod_table;                           /* (2.4, below) */
 struct mod_view;                            /* (2.3, below) */
 struct mod_canvas;
 struct mod_desc {
@@ -274,6 +277,9 @@ struct mod_desc {
      * colours as MOD_R_* roles). Called only when view() returned a new number. Clipped to the
      * body; past a budget of pixels a draw's calls do nothing and it is drawn a frame later. */
     void (*draw)(void *mem, unsigned page, const struct mod_canvas *c);
+    /* 2.4, optional (0: none): groups of pages shown as tables. See struct mod_table. */
+    uint32_t ntables;
+    const struct mod_table *tables;
 };
 enum { MOD_CHOP_START = 1, MOD_CHOP_CUT, MOD_CHOP_END, MOD_CHOP_OFF };
 
@@ -292,6 +298,19 @@ struct mod_pick {
     const char *const *col_names;
 };
 #define MOD_PICK_ALL    0xFE
+
+/* A table (2.4): pages first .. first + rows - 1, a row a page, each page's four knobs its four
+ * columns (MOD_PAGE_NONE: no cell). SELECT walks the rows as it pages any pages. While a row is
+ * shown the host draws the whole table, the row being turned lit, rows named by page_names and
+ * columns by cols (four names, or 0); the page row shows the table as one tab, `name` and the
+ * row's number. A row page whose page_view asks for a picture gets it over the table (fm's
+ * envelopes: the row's operator's). For four values of one kind for each of several things (an
+ * FM matrix, an operator's envelope, a drum's settings). Tables don't overlap. */
+struct mod_table {
+    uint8_t first, rows, pad[2];
+    const char *name;
+    const char *const *cols;
+};
 #define MOD_STATE_MAX   1024
 #define MOD_PAGE_NONE   0xFF
 
