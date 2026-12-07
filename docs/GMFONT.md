@@ -45,12 +45,15 @@ release on it:
 So the recorded font fits beside the stock synth's file, leaving about 650 KB, enough for songs
 but not for many other apps. Your songs are small (a few KB each), but samples on the unit's disk
 and other apps use the same room. Starting Shuttle takes a few seconds longer on the splash, while
-it reads the bigger file.
+it reads the bigger file, and wavetable makes its five banks from it (1.13 s of the splash, measured
+with TimGM6mb, 2026-12-07).
 
 **On the owner's unit (2026-12-07)** the numbers were tighter: its `STOCK/ELZ_1.BIN` takes
 3,066,880 bytes, and with Shuttle's own font 1,955 KB was free, about 200 KB short of TimGM6mb's
 2.30 MB. Made with `--snr 42` instead of 48, the font is 2,034,962 bytes and fits, leaving 65 KB
-(42 dB has not been through a blind round as 48 dB was). The launcher clears the old file before
+(42 dB has not been through a blind round as 48 dB was). With the shelved modules off the unit
+(docs/CURATION.md) 549 KB more was free, and the regular 48 dB font went on instead, leaving
+about 285 KB. The launcher clears the old file before
 it writes the new one, so an install refused as "disk full" leaves no `GM.FNT` at all: put one
 back at once (`gm` is silent without it).
 

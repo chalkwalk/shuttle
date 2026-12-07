@@ -398,6 +398,7 @@ static int32_t ui_room(void);
  * playing knows beforehand whether it fits in the time before the next block (load_fits), and
  * the modules that build something shared the first time have it, and all the rest of it a
  * module's prepare() makes (wavetable's every bank, about 2 s, the bar moving). */
+static volatile uint32_t prep_cycles;      /* the modules' prepare() at start, in all (read by peek) */
 static void warm_starts(void)
 {
     unsigned i;
@@ -414,9 +415,12 @@ static void warm_starts(void)
         was = slots[k].file;                /* host_shared finds the block by the slot's file */
         slots[k].file = (int)i;
         if ((m0 = mod_instance(d, seed_host(k, 0)))) {  /* the first makes the shared part, */
-            if (d->abi >= 0x205u && d->prepare)         /* and the rest of it, on the splash */
+            if (d->abi >= 0x205u && d->prepare) {       /* and the rest of it, on the splash */
+                uint32_t tp = TSCL;
                 while ((pc = d->prepare(m0)) < 100)
                     splash_prep(d->name, i, (unsigned)pc);
+                prep_cycles += TSCL - tp;
+            }
             mod_pool_reset(), send_bottom = 0;
             void *m;
             t = TSCL;                       /* the second is what a load costs from now on */
