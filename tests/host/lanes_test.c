@@ -141,20 +141,27 @@ int main(void)
             on += (out[i].st & 0xF0) == 0x90 && out[i].d2;
         CHECK(on > 60 && on < 140, "chance 25 %%: %u of 400", on);
     }
-    {   /* the keys through; the lane choice shared and told; beats and offset kept inside */
+    {   /* the keys through; the tables (2.4): a lane a row; beats and offset kept inside */
         s = fresh(1);
         module_desc.midi_in(s, 0x90, 60, 99);
         CHECK(nout == 1 && out[0].d1 == 60 && out[0].d2 == 99, "a key through");
-        module_desc.set_param(s, P_SR, 3);
-        CHECK(s->p[P_SN] == 3 && ntold == 1 && told[P_SN] == 3, "the lane chosen on both pages");
-        CHECK(module_desc.params[P_SR].flags & MOD_P_NO_STATE, "a state leaves the lane chosen");
+        CHECK(module_desc.ntables == 2 && module_desc.tables[0].first == 1 && module_desc.tables[0].rows == NL
+              && module_desc.tables[1].first == 1 + NL && module_desc.page_map[4 * 4 + 1] == P_L(3, K_BEATS)
+              && module_desc.page_map[4 * (1 + NL + 2)] == P_L(2, K_NOTE), "rhythm and notes, a lane a row");
+        {
+            struct mod_view v;
+            memset(&v, 0, sizeof v);
+            module_desc.view(s, 3, &v);
+            CHECK(v.lit == 2, "rhythm's third row lights lane 3 (%u)", v.lit);
+            module_desc.view(s, 0, &v);
+            CHECK(v.lit == 255, "play lights no lane");
+        }
         module_desc.set_param(s, P_L(2, K_BEATS), 9), module_desc.set_param(s, P_L(2, K_OFF), 12);
         module_desc.set_param(s, P_L(2, K_STEPS), 6);
         CHECK(s->p[P_L(2, K_BEATS)] == 6 && s->p[P_L(2, K_OFF)] == 5 && told[P_L(2, K_BEATS)] == 6,
               "beats %g offset %g inside 6 steps", s->p[P_L(2, K_BEATS)], s->p[P_L(2, K_OFF)]);
         CHECK(!strcmp(label(P_L(0, K_NOTE), 36), "C2") && !strcmp(label(P_L(0, K_NOTE), 0), "C-1")   /* (Shuttle's
-              names, 48 = C3: one way across Shuttle, 2026-11-23) */
-              && !strcmp(label(P_SR, NL), "all"), "labels %s %s", label(P_L(0, K_NOTE), 36), label(P_L(0, K_NOTE), 0));
+              names, 48 = C3: one way across Shuttle, 2026-11-23) */, "labels %s %s", label(P_L(0, K_NOTE), 36), label(P_L(0, K_NOTE), 0));
     }
     {   /* the song position: a pause plays on in place; no timeline: its own count of ticks */
         s = fresh(1);

@@ -54,7 +54,7 @@ BUDGET = [  # (name, budget) in PLAN.md section 3's order
 # Over budget and held at what they are while the cut is made, so --enforce fails on any rise but not
 # on today's count. A module not named here keeps the budget. Lower a number when its pages are cut;
 # remove a line when it is within budget.
-HELD_MODULES = {"wavedrum": 6}               # its shape page: the user, 2026-11-19 (weather went to a pick page, 2026-11-18)
+HELD_MODULES = {}                            # (wavedrum held 6 till its tables, 2026-12-06)
 
 # Exceptions to the rules the user chose and wants kept, counted against the budget with the grammar's
 # flagged rows (it counted 0 of 3 while these were in the code: the review 2026-11-19). A new one

@@ -34,7 +34,6 @@ enum {
     P_WAVES, P_SEA, P_FOAM,
     P_CRACKLE, P_POPS, P_ROAR,
     P_LOW, P_HIGH, P_WIDTH, P_SWELL,
-    P_ELEMENT,                              /* the pick page's chooser: rain, surf or fire (not ours to use) */
     NP
 };
 
@@ -60,7 +59,6 @@ static const struct mod_param params[NP] = {
     { "high cut", "Hz", 300, WX_HIGH_MAX, WX_HIGH_MAX, MOD_EXP },
     { "width",    "%", 0, 100, 100, MOD_LIN },      /* 100: each element's own default width */
     { "swell",    "s", 0, 10, 3, MOD_LIN },         /* all four's */
-    { "element",  "", 0, 2, 0, MOD_INT, MOD_P_NO_STATE },
 };
 
 /* where a parameter goes: an element's parameter of that name (OWN: ours alone, ALL: every element's) */
@@ -73,7 +71,6 @@ static const struct { uint8_t e; char name[10]; } fwd[NP] = {
     { E_SURF, "waves" }, { E_SURF, "sea" }, { E_SURF, "foam" },
     { E_FIRE, "crackle" }, { E_FIRE, "pops" }, { E_FIRE, "roar" },
     { OWN, "" }, { OWN, "" }, { ALL, "width" }, { ALL, "swell" },
-    { OWN, "" },
 };
 
 struct state {
@@ -182,27 +179,22 @@ static void expr(void *mem, int note, unsigned kind, float value)
             els[e]->expr(el_mem(s, e), note, kind, value);
 }
 
-/* Four pages (the budget is five, the user 2026-11-18; there were six): rain, surf and fire have
- * three knobs each, so they share a pick page (msdk/module.h 2.1): encoder 1 the element, 2-4 its
- * knobs. Wind has four, so it keeps its own. */
-static const uint8_t page_map[4 * 4] = {
+/* The pages (the owner, 2026-12-06; docs/design/2026-12-06-module-pages-design.md): play, the four
+ * levels; then the elements as a table (msdk/module.h, 2.4), a row each walked by SELECT, its own
+ * knobs across (wind four, the others three); then tone, on the sum. Until 2026-12-06 a pick page
+ * for rain, surf and fire. */
+#define X_              MOD_PAGE_NONE
+static const uint8_t page_map[6 * 4] = {
     P_WIND, P_RAIN, P_SURF, P_FIRE,
     P_STRENGTH, P_GUSTS, P_WHISTLE, P_RUMBLE,
-    P_ELEMENT, P_AMOUNT, P_DROPS, P_WATER,          /* (knobs 2-4: the pick's) */
+    P_AMOUNT, P_DROPS, P_WATER, X_,
+    P_WAVES, P_SEA, P_FOAM, X_,
+    P_CRACKLE, P_POPS, P_ROAR, X_,
     P_LOW, P_HIGH, P_WIDTH, P_SWELL,
 };
-static const char *const page_names[4] = { "mix", "wind", "water & fire", "out" };
-static const uint8_t element_map[3 * 3] = {
-    P_AMOUNT, P_DROPS, P_WATER,  P_WAVES, P_SEA, P_FOAM,  P_CRACKLE, P_POPS, P_ROAR,
-};
-static const struct mod_pick picks[1] = { { 2, P_ELEMENT, 3, 1, element_map, 0, 0 } };
-
-static const char *label(unsigned i, float x)
-{
-    static const char *const names[3] = { "rain", "surf", "fire" };
-    int v = (int)(x + 0.5f);
-    return i == P_ELEMENT && v >= 0 && v < 3 ? names[v] : 0;
-}
+#undef X_
+static const char *const page_names[6] = { "play", "wind", "rain", "surf", "fire", "tone" };
+static const struct mod_table tables[1] = { { 1, 4, { 0, 0 }, "source", 0 } };  /* (each row's own names) */
 
 /* abi 15: the share of the measured cost (COSTS.CFG's weather row: all four on) the elements
  * turned up need, in thousandths: each element's peak alone on the unit over all four's, one
@@ -224,12 +216,14 @@ const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "weather", "ELZ_1 platform", "MIT",
     sizeof(struct state), NP, params,
     create, set_param, note_on, note_off, render, 0, 0, 0,
-    0, MOD_F_DRONE, 0, label, 0,
+    0, MOD_F_DRONE, 0, 0, 0,
     "No notes: wind, rain, surf and fire, a level each (0 is off and free). A key stirs them.",
     expr, 0, 0,
-    4, page_map, page_names,
+    6, page_map, page_names,
     0, 0, 0,
     0, cost,
     0, { 0, 0, 0, 0, 0 }, 0, 0, 0,
-    1, picks,
+    0, 0, 0, 0,                             /* picks; source, chop */
+    0, 0, 0,                                /* pictures */
+    1, tables,
 };

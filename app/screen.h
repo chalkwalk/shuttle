@@ -1468,6 +1468,27 @@ static int sc_laned(const struct shuttle_view *v, unsigned i)
 
 /* One knob in its cell: parameter i of the view at x, cw wide (narrow: the EQ's five). k: the
  * cell's moving part to remember, or -1. */
+/* A name in a table's row (2.4) without what the row already says: the row's own name before it
+ * ("zap end" in row zap: "end"), a lane's number before it ("2 steps"), or a number after it
+ * ("ratio 1"). */
+static const char *sc_in_row(const char *nm, const char *row, char *buf, size_t n)
+{
+    size_t k = row ? strlen(row) : 0;
+    const char *sp;
+    if (k && !strncmp(nm, row, k) && nm[k] == ' ' && nm[k + 1])
+        return nm + k + 1;
+    for (sp = nm; *sp >= '0' && *sp <= '9'; sp++)
+        ;
+    if (sp > nm && *sp == ' ' && sp[1])
+        return sp + 1;
+    sp = strrchr(nm, ' ');
+    if (sp && sp > nm && sp[1] >= '0' && sp[1] <= '9') {
+        snprintf(buf, n, "%.*s", (int)(sp - nm), nm);
+        return buf;
+    }
+    return nm;
+}
+
 /* A knob's name over its ring, in max letters: on a pick page, where encoder 1 and the table name
  * the choice, a name too long goes from its last word ("metal end": "end", not "metal e") */
 static const char *sc_knob_word(const char *nm, int pick, int max)
@@ -1508,9 +1529,7 @@ static void sc_knob(const struct shuttle_view *v, unsigned i, int x, int cw, con
                                              * said nothing) */
         if (v->grid_rows && v->page >= v->grid_first && v->page - v->grid_first < v->grid_rows) {
             static char cut[16];            /* a table's row (2.4): its name says which, "ratio 1" is "ratio" */
-            const char *sp = strrchr(nm, ' ');
-            if (sp && sp[1] >= '0' && sp[1] <= '9' && sp - nm < (int)sizeof cut)
-                snprintf(cut, sizeof cut, "%.*s", (int)(sp - nm), nm), nm = cut;
+            nm = sc_in_row(nm, v->page_title, cut, sizeof cut);
         }
         nm = sc_knob_word(nm, v->pick != 0 || v->grid_rows != 0, (narrow ? 6 : 7) - m);
         snprintf(s, sizeof s, "%s%.*s", m ? "~" : "", (narrow ? 6 : 7) - m, nm);
@@ -1793,23 +1812,26 @@ static int sc_pick(const struct shuttle_view *v)
 static int sc_mgrid(const struct shuttle_view *v)
 {
     char sig[96], s[16];
-    int under = v->view == VIEW_KIND;
+    int under = v->view == VIEW_KIND;       /* (only an envelope leaves room: a picture that fills the
+                                             * body, lanes' rows, stands for the table itself) */
     unsigned r, c, lit = v->page - v->grid_first, vis = under ? 4 : SC_GRID_ROWS, n, first;
     const int x0 = 52, cw = 46, y0 = under ? SC_TBL_Y : 112 - SC_UP, rh = 20;
-    if (!(v->view == VIEW_GRID || (under && v->grid_rows && v->kind != MOD_VIEW_CANVAS)) || v->pending)
+    if (!(v->view == VIEW_GRID || (under && v->grid_rows && v->kind == MOD_VIEW_ENV)) || v->pending)
         return 0;
     if (v->pick)
         return sc_pick(v);
     n = v->grid_rows < vis ? v->grid_rows : vis;
     first = lit < n ? 0 : lit - n + 1;
-    snprintf(sig, sizeof sig, "cols %u", v->grid_first);
+    snprintf(sig, sizeof sig, "cols %u %u", v->grid_first, v->grid_cols ? 0 : v->page);   /* (no names: the lit row's) */
     if (sc_changed(23, sig)) {
         fb_rect(SC_SIDE_W, y0 - 2, W - 2 * SC_SIDE_W, 16, S_BG);
         for (c = 0; c < 4; c++) {
             const char *name = v->grid_cols ? v->grid_cols[c] : 0;
             if (!v->grid_cols) {
                 unsigned i = v->map[4 * v->page + c];   /* the lit row's knobs name the columns */
-                name = i < v->nparams ? sc_col_name(s, sizeof s, v->params[i].name, cw - 2) : 0;
+                char w[16];
+                name = i < v->nparams ? sc_col_name(s, sizeof s, sc_in_row(v->params[i].name,
+                       v->page_names ? v->page_names[v->page] : 0, w, sizeof w), cw - 2) : 0;
             }
             if (name)
                 fb_text_centre(x0 + (int)c * cw + cw / 2 - 1, y0, name, S_MUTED, FB_CLEAR, 1);
@@ -2213,7 +2235,7 @@ static int sc_kind(const struct shuttle_view *v)
     if (v->view != VIEW_KIND || v->kind == MOD_VIEW_CANVAS || v->pending || !sc_sig[5][0])   /* (the body first) */
         return 0;
     nparts = v->kind == MOD_VIEW_STEPS ? 4 : v->kind == MOD_VIEW_RINGS ? 2 : v->kind == MOD_VIEW_LANES ? 5 : 1;
-    sc_env_floor = v->grid_rows ? SC_TBL_Y - 12 : SC_PIC_Y1 - 14;
+    sc_env_floor = v->grid_rows && v->kind == MOD_VIEW_ENV ? SC_TBL_Y - 12 : SC_PIC_Y1 - 14;
     if (!sc_sig[SC_KIND][0])                /* the body cleared (perhaps mid-shape): from the first part */
         part = 0;
     if (!sc_sig[SC_KIND][0] || part) {      /* the shape, a part a call */

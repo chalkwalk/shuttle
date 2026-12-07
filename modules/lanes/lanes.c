@@ -10,9 +10,9 @@
  * It plays while the host's transport runs, from the song position (each 24/rate ticks a step),
  * so it keeps to the bar, plays on in place after a pause, and is swung with its track. With no
  * timeline (a test's host): its clock events. The keys pass straight through: a drum played
- * over the lanes. Its pages are pick pages: encoder 1 chooses the lane (or all of them), 2-4 set
- * it; the lane chosen is the same on both (wavedrum's way, the user 2026-11-19), and a state or
- * scene leaves it (MOD_P_NO_STATE).
+ * over the lanes. Its pages: play, then two tables (msdk/module.h, 2.4), a lane a row walked by
+ * SELECT: rhythm (steps, beats, offset, chance) and notes (note, velocity), the row's lane lit in
+ * the picture (the owner, 2026-12-06; pick pages before).
  * SPDX-License-Identifier: MIT */
 #include <string.h>
 #include "module.h"
@@ -23,7 +23,7 @@
 #define MAXON           16
 enum { K_NOTE, K_STEPS, K_BEATS, K_OFF, K_VEL, K_CHANCE, NK };
 #define P_L(l, k)       ((l) * NK + (k))
-enum { P_RATE = NL * NK, P_GATE, P_ACCENT, P_SR, P_SN, NP };
+enum { P_RATE = NL * NK, P_GATE, P_ACCENT, NP };
 
 #define LANE(n, note, steps, beats, off, vel) \
     { n " note",   "",  0, 127, note, MOD_INT }, \
@@ -44,8 +44,6 @@ static const struct mod_param params[NP] = {
     { "rate",   "/bt", -2, 8, 4, MOD_INT },     /* steps a beat (euclid's): 4, sixteenths */
     { "gate",   "%",   5, 100, 50, MOD_LIN },   /* of a step */
     { "accent", "%",   0, 100, 20, MOD_LIN },   /* louder on a lane's first beat of its round */
-    { "rhythm of", "", 0, NL, 0, MOD_INT, MOD_P_NO_STATE },    /* the pick pages' choosers: */
-    { "note of",   "", 0, NL, 0, MOD_INT, MOD_P_NO_STATE },    /* a lane, or NL all of them */
 };
 #undef LANE
 
@@ -104,12 +102,6 @@ static void set_param(void *mem, unsigned i, float x)
     if (i >= NP)
         return;
     s->p[i] = x;
-    if (i == P_SR || i == P_SN) {           /* one lane chosen for both pages */
-        unsigned o = i == P_SR ? P_SN : P_SR;
-        if (s->p[o] != x)
-            s->p[o] = x, param_tell(s, o);
-        return;
-    }
     for (l = 0; l < NL; l++) {              /* beats at most the steps, an offset below them */
         int n = ip(s, P_L(l, K_STEPS));
         if (ip(s, P_L(l, K_BEATS)) > n)
@@ -235,12 +227,9 @@ static int pos(void *mem, unsigned what)
 
 static const char *label(unsigned i, float x)
 {
-    static const char *const lanes[NL + 1] = { "lane 1", "lane 2", "lane 3", "lane 4", "lane 5", "all" };
     static const char *const names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     static char s[8];
     int v = (int)(x + (x < 0 ? -0.5f : 0.5f));
-    if (i == P_SR || i == P_SN)
-        return v >= 0 && v <= NL ? lanes[v] : 0;
     if (i == P_RATE)
         return mt_rate_word(v);
     if (i < NL * NK && i % NK == K_NOTE && v >= 0 && v < 128) {
@@ -256,34 +245,37 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
-#define TRIO(l, a, b, c)    P_L(l, a), P_L(l, b), P_L(l, c)
-#define ALL3                MOD_PICK_ALL, MOD_PICK_ALL, MOD_PICK_ALL
-static const uint8_t rhythm_map[3 * (NL + 1)] = {
-    TRIO(0, K_STEPS, K_BEATS, K_OFF), TRIO(1, K_STEPS, K_BEATS, K_OFF), TRIO(2, K_STEPS, K_BEATS, K_OFF),
-    TRIO(3, K_STEPS, K_BEATS, K_OFF), TRIO(4, K_STEPS, K_BEATS, K_OFF), ALL3 };
-static const uint8_t note_map[3 * (NL + 1)] = {
-    TRIO(0, K_NOTE, K_VEL, K_CHANCE), TRIO(1, K_NOTE, K_VEL, K_CHANCE), TRIO(2, K_NOTE, K_VEL, K_CHANCE),
-    TRIO(3, K_NOTE, K_VEL, K_CHANCE), TRIO(4, K_NOTE, K_VEL, K_CHANCE), ALL3 };
-static const uint8_t page_map[3 * 4] = {
-    P_SR, P_L(0, K_STEPS), P_L(0, K_BEATS), P_L(0, K_OFF),
-    P_SN, P_L(0, K_NOTE), P_L(0, K_VEL), P_L(0, K_CHANCE),
-    P_RATE, P_GATE, P_ACCENT, MOD_PAGE_NONE,
+#define X_                  MOD_PAGE_NONE
+#define RH_(l)              P_L(l, K_STEPS), P_L(l, K_BEATS), P_L(l, K_OFF), P_L(l, K_CHANCE)
+#define NT_(l)              P_L(l, K_NOTE), P_L(l, K_VEL), X_, X_
+#define T_RHYTHM            1
+#define T_NOTES             (1 + NL)
+#define N_PAGES             (1 + 2 * NL)
+static const uint8_t page_map[N_PAGES * 4] = {
+    P_RATE, P_GATE, P_ACCENT, X_,
+    RH_(0), RH_(1), RH_(2), RH_(3), RH_(4),
+    NT_(0), NT_(1), NT_(2), NT_(3), NT_(4),
 };
-static const char *const page_names[3] = { "rhythm", "notes", "play" };
-static const struct mod_pick picks[2] = {
-    { 0, P_SR, NL + 1, 1, rhythm_map, 0, 0 },
-    { 1, P_SN, NL + 1, 1, note_map, 0, 0 },
+#define LANES_              "lane 1", "lane 2", "lane 3", "lane 4", "lane 5"
+static const char *const page_names[N_PAGES] = { "play", LANES_, LANES_ };
+static const char *const rhythm_cols[4] = { "steps", "beats", "offset", "chance" };
+static const char *const note_cols[4] = { "note", "vel", 0, 0 };
+static const struct mod_table tables[2] = {
+    { T_RHYTHM, NL, { 0, 0 }, "rhythm", rhythm_cols },
+    { T_NOTES, NL, { 0, 0 }, "notes", note_cols },
 };
-#undef TRIO
-#undef ALL3
+#undef RH_
+#undef NT_
+#undef LANES_
+#undef X_
 
-/* The picture (2.3): the lanes as rows, every page; the lane the pick pages have chosen lit */
-static const uint8_t page_view[3] = { MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES };
+/* The picture (2.3): the lanes as rows, every page; a table's row lights its lane */
+static const uint8_t page_view[N_PAGES] = { MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES,
+    MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES, MOD_VIEW_LANES };
 static int view(void *mem, unsigned page, struct mod_view *o)
 {
     struct state *s = mem;
-    unsigned l, lit = (unsigned)ip(s, P_SR);
-    (void)page;
+    unsigned l, lit = page >= T_NOTES ? page - T_NOTES : page >= T_RHYTHM ? page - T_RHYTHM : NL;
     o->n = NL, o->lit = (uint8_t)(lit >= NL ? 255 : lit);
     for (l = 0; l < NL; l++) {
         int note = ip(s, P_L(l, K_NOTE));
@@ -302,11 +294,12 @@ const struct mod_desc module_desc = {
     0, 0, clock, label, 0,
     "Euclidean drum lanes: up to five, each a note with its own steps, beats and offset.",
     0, pos, 0,
-    3, page_map, page_names,
+    N_PAGES, page_map, page_names,
     0, 0, 0,
     0, 0,
     0, { 0, 0, 0, 0, 0 }, 0, 0, 0,
-    2, picks,
+    0, 0,                                   /* picks */
     0, 0,                                   /* source, chop */
-    page_view, view,
+    page_view, view, 0,
+    2, tables,
 };

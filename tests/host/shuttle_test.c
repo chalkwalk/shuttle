@@ -8411,20 +8411,18 @@ int main(int argc, char **argv)
                 ui.focus = fo;
                 sk_restore();
             }
-            {                               /* the review's: a pick's "all", shift + TYPE's level, a
-                                             * module's clamp in a recall, a hand morph */
+            {                               /* the review's: a table's row turned, shift + TYPE's level,
+                                             * a module's clamp in a recall, a hand morph */
                 int mf = slots[S_MIDI].file;
-                const struct mod_pick *pk;
                 unsigned fo = ui.focus, j, a, b;
                 sk_save();
                 sk_clear();
                 slots[S_MIDI].file = find_file("lanes", MOD_MIDI), slots[S_MIDI].nvalues = 0;
-                CHECK(slots[S_MIDI].file >= 0 && load_slot(S_MIDI) && (pk = slot_pick(&slots[S_MIDI])) != 0, "review: lanes");
-                ui.focus = ST_SOURCE, slots[S_MIDI].param_page = 0;
-                slot_set(S_MIDI, pk->param, (float)(pk->n - 1)), slots[S_MIDI].value[pk->param] = (float)(pk->n - 1);
+                CHECK(slots[S_MIDI].file >= 0 && load_slot(S_MIDI) && slot_table_on(&slots[S_MIDI], 1), "review: lanes");
+                ui.focus = ST_SOURCE, slots[S_MIDI].param_page = 1;     /* rhythm, lane 1 */
                 hr_run(2), tracks[0].changed = 0;
                 hr_turn(ENC_2, 1), hr_run(5);
-                CHECK(tracks[0].changed, "review: a pick's \"all\" turned did not mark (%s)", status);
+                CHECK(tracks[0].changed, "review: a table's row turned did not mark (%s)", status);
                 tracks[0].changed = 0;
                 level(ST_VOICE, -3);
                 CHECK(tracks[0].changed, "review: shift + TYPE's level did not mark");

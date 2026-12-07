@@ -85,14 +85,13 @@ enum { D_BANK, D_START, D_END,              /* wave */
        D_TUNE, D_DECAY, D_LEVEL,            /* body */
        D_NOISE, D_BAND, D_CLICK,            /* noise */
        DN };
-enum { P_TONE, P_KDECAY, P_CRUNCH, P_VOLUME, P_SW, P_SM, P_SB, P_SN, P_DRUM0 };
+enum { P_TONE, P_KDECAY, P_CRUNCH, P_VOLUME, P_DRUM0 };
 #define P_D(d, k)       (P_DRUM0 + (d) * DN + (k))
-/* The shape page (2026-11-19, after the first twelve, so a song's names still land): its chooser,
- * then three a drum, each drum's own three. A tone drum (kick, zap, snare, tom): the click's
+/* The shape (2026-11-19, after the first twelve): three a drum, each drum's own three. A tone drum (kick, zap, snare, tom): the click's
  * shape, how the sweep scans, FM. The clap: how many claps, their spread, how random. Metal and
  * hat: the click's shape, sum to ring, the second sweep's ratio. */
-#define P_SX            P_D(ND, 0)
-#define P_E(d, k)       (P_SX + 1 + (d) * 3 + (k))
+#define P_SX            P_D(ND, 0)         /* (the shape's three, from here) */
+#define P_E(d, k)       (P_SX + (d) * 3 + (k))
 #define NP              P_E(ND, 0)
 enum { E_CLICK, E_SCAN, E_FM };             /* a tone drum's */
 enum { E_CLAPS, E_SPREAD, E_RANDOM };       /* the clap's */
@@ -129,11 +128,6 @@ static const struct mod_param params[NP] = {
     { "decay",  "%", -100, 100, 0, MOD_LIN },       /* every decay: x4 at +100, /4 at -100 */
     { "crunch", "%", 0, 100, 10,   MOD_LIN },
     { "volume", "%", 0, 100, 70,   MOD_LIN },
-    { "wave of",   "", 0, ND, 0, MOD_INT, MOD_P_NO_STATE },  /* the pick pages' choosers: a drum or all
-                                             * (a state or scene leaves the drum being edited) */
-    { "motion of", "", 0, ND, 0, MOD_INT, MOD_P_NO_STATE },
-    { "body of",   "", 0, ND, 0, MOD_INT, MOD_P_NO_STATE },
-    { "noise of",  "", 0, ND, 0, MOD_INT, MOD_P_NO_STATE },
     /*    name     bank      start end sweep curve drop tune decay level noise band click */
     DRUM("kick",  B_SINE,    25,  0,   70,   60,  26,   48,  420,  80,   0, 2000, 20),
     DRUM("zap",   B_SYNC,    100, 0,   140,  50,  36,  140,  180,  70,   0, 4000,  0),
@@ -142,7 +136,6 @@ static const struct mod_param params[NP] = {
     DRUM("metal", B_METAL,   60,  15,  300,  0,   0,  540,  520,  70,  10, 8000, 20),
     DRUM("tom",   B_SINE,    45,  5,   110,  40,  7,  105,  360,  55,  10, 1500, 25),
     DRUM("hat",   B_METAL,   55,  30,  60,   0,   0,  850,  110,  65,  70, 6000, 10),
-    { "shape of", "", 0, ND - 1, 0, MOD_INT, MOD_P_NO_STATE },  /* (no "all": each drum's three are its own) */
 #define TONE(n, sc) \
     { n " tick",  "", 0, NCLICK - 1, 0, MOD_INT }, \
     { n " scan",  "", 0, NSCAN - 1, sc, MOD_INT }, \
@@ -425,24 +418,6 @@ static void set_param(void *mem, unsigned i, float v)
     if (i >= NP)
         return;
     s->p[i] = v;                            /* a bank not made yet: render makes it, a step a block */
-    /* One drum chosen for every pick page (the user, 2026-11-19): encoder 1 picks it, 2-4 edit it,
-     * whichever page. The others follow, told to the host (param_out: it keeps and shows them and
-     * doesn't call back). "all" leaves the shape page on its drum: that page has no "all". */
-    if ((i >= P_SW && i <= P_SN) || i == P_SX) {
-        static const uint8_t choosers[5] = { P_SW, P_SM, P_SB, P_SN, P_SX };
-        unsigned k;
-        for (k = 0; k < 5; k++) {
-            unsigned c = choosers[k];
-            float w = v;
-            if (c == i || (c == P_SX && v > ND - 1))
-                continue;
-            if (s->p[c] != w) {
-                s->p[c] = w;
-                if (s->host && s->host->param_out)
-                    s->host->param_out(s->host->host_ctx, c, w);
-            }
-        }
-    }
 }
 
 static void note_on(void *mem, unsigned note, unsigned velocity)
@@ -784,14 +759,12 @@ static void render(void *mem, float *left, float *right, unsigned n)
 static const char *label(unsigned i, float x)
 {
     int v = mod_round(x);
-    if (((i >= P_SW && i <= P_SN) || i == P_SX) && v >= 0 && v <= ND)
-        return drum_names[v];
     if (i >= P_DRUM0 && i < P_SX && (i - P_DRUM0) % DN == D_BANK && v >= 0 && v < NB)
         return bank_names[v];
     if (i >= P_DRUM0 && i < P_SX && (i - P_DRUM0) % DN == D_BAND)   /* the noise's colours at its ends */
         return x < BAND_BROWN ? "brown" : x < BAND_PINK ? "pink" : x >= BAND_WHITE ? "white" : 0;
-    if (i > P_SX && i < NP) {
-        unsigned d = (i - P_SX - 1) / 3, k = (i - P_SX - 1) % 3;
+    if (i >= P_SX && i < NP) {
+        unsigned d = (i - P_SX) / 3, k = (i - P_SX) % 3;
         if (d == K_CLAP)
             return 0;
         if (k == 0 && v >= 0 && v < NCLICK)
@@ -804,42 +777,46 @@ static const char *label(unsigned i, float x)
     return 0;
 }
 
-/* The pages: the kit first (the four most playable), then five pick pages, encoder 1 a drum (or
- * all of them together), 2-4 its knobs: the wave it sweeps, how it moves, its body, its noise, its
- * shape (each drum's own three: no "all"). Six pages, one over the budget: the user's choice
- * (2026-11-19), tools/budget.py names it. */
+/* The pages (the owner, 2026-12-06; docs/design/2026-12-06-module-pages-design.md): play, the kit's
+ * four most playable; then four tables (msdk/module.h, 2.4), a drum a row, four values across,
+ * walked by SELECT: wave (its bank, where the sweep starts and ends, and how long), pitch (tune,
+ * the sweep's curve and drop), amp (level, decay, the noise and its band) and shape (the click,
+ * then each drum's own three: a tone drum's tick, scan and FM, the clap's claps, spread and
+ * randomness, metal's and the hat's tick, ring and ratio). Until 2026-12-06 pick pages, a drum
+ * chosen on encoder 1 and three knobs. */
 #define X_              MOD_PAGE_NONE
-#define ALL_            MOD_PICK_ALL
-static const uint8_t page_map[6 * 4] = {
+#define T_WAVE          1
+#define T_PITCH         (1 + ND)
+#define T_AMP           (1 + 2 * ND)
+#define T_SHAPE         (1 + 3 * ND)
+#define N_PAGES         (1 + 4 * ND)
+#define WAVE_(d)        P_D(d, D_BANK), P_D(d, D_START), P_D(d, D_END), P_D(d, D_SWEEP)
+#define PITCH_(d)       P_D(d, D_TUNE), P_D(d, D_CURVE), P_D(d, D_DROP), X_
+#define AMP_(d)         P_D(d, D_LEVEL), P_D(d, D_DECAY), P_D(d, D_NOISE), P_D(d, D_BAND)
+#define SHAPE_(d)       P_D(d, D_CLICK), P_E(d, 0), P_E(d, 1), P_E(d, 2)
+#define ALL7(m)         m(0), m(1), m(2), m(3), m(4), m(5), m(6)
+static const uint8_t page_map[N_PAGES * 4] = {
     P_TONE, P_KDECAY, P_CRUNCH, P_VOLUME,
-    P_SW, P_D(0, D_BANK), P_D(0, D_START), P_D(0, D_END),
-    P_SM, P_D(0, D_SWEEP), P_D(0, D_CURVE), P_D(0, D_DROP),
-    P_SB, P_D(0, D_TUNE), P_D(0, D_DECAY), P_D(0, D_LEVEL),
-    P_SN, P_D(0, D_NOISE), P_D(0, D_BAND), P_D(0, D_CLICK),
-    P_SX, P_E(0, 0), P_E(0, 1), P_E(0, 2),
+    ALL7(WAVE_), ALL7(PITCH_), ALL7(AMP_), ALL7(SHAPE_),
 };
-static const char *const page_names[6] = { "kit", "wave", "motion", "body", "noise", "shape" };
-#define TRIO(d, a)      P_D(d, a), P_D(d, a + 1), P_D(d, a + 2)
-#define MAP(a)          { TRIO(0, a), TRIO(1, a), TRIO(2, a), TRIO(3, a), TRIO(4, a), TRIO(5, a), TRIO(6, a), \
-                          ALL_, ALL_, ALL_ }
-static const uint8_t wave_map[3 * (ND + 1)] = MAP(D_BANK);
-static const uint8_t motion_map[3 * (ND + 1)] = MAP(D_SWEEP);
-static const uint8_t body_map[3 * (ND + 1)] = MAP(D_TUNE);
-static const uint8_t noise_map[3 * (ND + 1)] = MAP(D_NOISE);
-#define ETRIO(d)        P_E(d, 0), P_E(d, 1), P_E(d, 2)
-static const uint8_t shape_map[3 * ND] = { ETRIO(0), ETRIO(1), ETRIO(2), ETRIO(3), ETRIO(4), ETRIO(5), ETRIO(6) };
-#undef ETRIO
-static const struct mod_pick picks[5] = {
-    { 1, P_SW, ND + 1, 1, wave_map, 0, 0 },
-    { 2, P_SM, ND + 1, 1, motion_map, 0, 0 },
-    { 3, P_SB, ND + 1, 1, body_map, 0, 0 },
-    { 4, P_SN, ND + 1, 1, noise_map, 0, 0 },
-    { 5, P_SX, ND, 1, shape_map, 0, 0 },
+#define DRUMS_          "kick", "zap", "snare", "clap", "metal", "tom", "hat"
+static const char *const page_names[N_PAGES] = { "play", DRUMS_, DRUMS_, DRUMS_, DRUMS_ };
+static const char *const wave_cols[4] = { "bank", "start", "end", "sweep" };
+static const char *const pitch_cols[4] = { "tune", "curve", "drop", 0 };
+static const char *const amp_cols[4] = { "level", "decay", "noise", "band" };
+static const struct mod_table tables[4] = {
+    { T_WAVE, ND, { 0, 0 }, "wave", wave_cols },
+    { T_PITCH, ND, { 0, 0 }, "pitch", pitch_cols },
+    { T_AMP, ND, { 0, 0 }, "amp", amp_cols },
+    { T_SHAPE, ND, { 0, 0 }, "shape", 0 },  /* (each drum's own: the lit row's names) */
 };
-#undef TRIO
-#undef MAP
+#undef WAVE_
+#undef PITCH_
+#undef AMP_
+#undef SHAPE_
+#undef ALL7
+#undef DRUMS_
 #undef X_
-#undef ALL_
 
 const struct mod_desc module_desc = {
     MOD_MAGIC, MOD_ABI, MOD_ENGINE, "wavedrum", "ELZ_1 platform", "MIT",
@@ -848,9 +825,11 @@ const struct mod_desc module_desc = {
     0, MOD_F_ONESHOT, 0, label, 0,
     "A drum kit of wavetable sweeps, noise and clicks, a drum a key as drums'. A prototype.",
     0, 0, 0,
-    6, page_map, page_names,
+    N_PAGES, page_map, page_names,
     0, 0, 0,
     0, 0,
     0, { 0, 0, 0, 0, 0 }, 0, 0, 0,
-    5, picks,
+    0, 0, 0, 0,                             /* picks; source, chop */
+    0, 0, 0,                                /* pictures */
+    4, tables,
 };
