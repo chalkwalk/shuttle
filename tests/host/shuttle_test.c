@@ -10083,7 +10083,7 @@ int main(int argc, char **argv)
         slots[S_ENGINE].file = find_file("wavetable", MOD_ENGINE);
         swap_slot(S_ENGINE);
         was = slots[S_ENGINE].file;
-        last = (slots[S_ENGINE].nvalues - 1) / 4;
+        last = slot_pages(&slots[S_ENGINE]) - 1;   /* (the module's pages, not its values by fours) */
         ui.focus = 0, slots[S_ENGINE].param_page = 0;
         hr_press(BTN_FILTER), hr_turn(ENC_TYPE, 1), hr_turn(ENC_TYPE, 1);
         CHECK(shown_stage() == 2 && slots[S_ENGINE].param_page == 2, "SELECT pages: shown %u, page %u", shown_stage(), slots[S_ENGINE].param_page);

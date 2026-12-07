@@ -289,6 +289,27 @@ int main(void)
         }
         test_font = 0;
     }
+    {                                       /* scan att: the scan envelope rises, then falls */
+        memset(&s, 0, sizeof s);
+        CHECK(module_desc.create(&s, &host), "scan att: create");
+        module_desc.note_on(&s, 60, 100);
+        CHECK(s.v[0].senv == 1.0f && !s.v[0].srise, "scan att: at the least, at once as before");
+        module_desc.note_off(&s, 60);
+        run(N);
+        set(P_SCAN_ATT, 500);
+        module_desc.note_on(&s, 62, 100);
+        for (k = 0; k < MOD_RATE / 4 / MOD_BLOCK; k++)  /* 250 ms */
+            run(MOD_BLOCK);
+        for (k = 0; k < NV && s.v[k].note != 62; k++)
+            ;
+        CHECK(k < NV && s.v[k].srise && fabsf(s.v[k].senv - 0.5f) < 0.03f, "scan att: halfway at 250 ms (voice %u, %.3f, rise %d, stage %d)", k, s.v[k].senv, s.v[k].srise, s.v[k].stage);
+        for (k = 0; k < MOD_RATE / 2 / MOD_BLOCK; k++)
+            run(MOD_BLOCK);
+        for (k = 0; k < NV && s.v[k].note != 62; k++)
+            ;
+        CHECK(!s.v[k].srise && s.v[k].senv < 0.2f && s.v[k].senv > 0.02f, "scan att: then falling, 250 ms into scan dec 600 (%.3f)", s.v[k].senv);
+        module_desc.note_off(&s, 62);
+    }
     printf("PASS: wavetable: A4 a clean sine, the scan brightens, a C7 saw's aliases %.0f dB down, the drawn banks sound, acoustic banks from a font, "
            "a bank change built over %u blocks without a gap, attack time, release to silence, shared banks made once\n", worst, i);
     return 0;

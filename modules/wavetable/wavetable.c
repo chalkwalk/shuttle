@@ -39,7 +39,7 @@
 #define TWO_PI          6.2831853f
 
 enum { P_BANK, P_POS, P_SCAN_ENV, P_SCAN_LFO, P_LFO_RATE, P_LFO_SYNC, P_CUTOFF, P_RES,
-       P_ATTACK, P_DECAY, P_SUSTAIN, P_RELEASE, P_SCAN_DEC, P_SUB, P_VOLUME, P_SPREAD, P_GLIDE, NP };
+       P_ATTACK, P_DECAY, P_SUSTAIN, P_RELEASE, P_SCAN_DEC, P_SUB, P_VOLUME, P_SPREAD, P_GLIDE, P_SCAN_ATT, NP };
 enum { B_BASIC, B_PWM, B_SYNC, B_FOLD, B_FORMANT, B_ORGAN, B_STEPS,
        B_PIANO, B_STRINGS, B_CHOIR, B_REED, B_BRASS, NB };
 #define NB_DRAWN        B_PIANO             /* the banks drawn here; after them, the font's */
@@ -69,7 +69,11 @@ static const struct mod_param params[NP] = {
     { "volume",   "%",  0, 100, 60,     MOD_LIN },
     { "spread",   "%",  0, 100, 50,     MOD_LIN },  /* the notes across the stereo field */
     { "glide",    "%",  0, 100, 0,      MOD_LIN },  /* a voice slides from its last note; at one */
-};                                                  /* voice (MIX voices 1) legato too */
+                                                    /* voice (MIX voices 1) legato too */
+    /* the scan envelope's rise, from where it is to 1, before scan dec (the owner, 2026-12-07: a
+     * sweep that comes in slowly; the least, at once, as before) */
+    { "scan att", "ms", 1, 5000, 1,     MOD_EXP },
+};
 /* spread: where each new note goes, by turns (left, right, nearer the middle, ...) */
 static const float pan_seq[8] = { -1.0f, 1.0f, -0.5f, 0.5f, -0.75f, 0.75f, -0.25f, 0.25f };
 
@@ -77,6 +81,7 @@ struct voice {
     unsigned note, gate, age;
     float phase, subph, inc, ginc, vel, pan; /* ginc: the step the glide has reached */
     float env, senv;                        /* amplitude, scan */
+    int srise;                              /* the scan envelope rising (scan att), then falling */
     int stage;                              /* 0 off, 1 attack, 2 decay/sustain, 3 release */
     float lp, bp;
     float bend, press, timbre, rel;         /* the note's own expression (MPE, poly aftertouch) */
@@ -113,7 +118,7 @@ static frame_t *bank_frames(struct shared *sh, unsigned b)
 struct state {
     const struct mod_host *host;
     float p[NP];
-    float a_rate, d_rate, r_rate, s_rate;
+    float a_rate, d_rate, r_rate, s_rate, s_inc;   /* s_inc: the scan's rise a frame */
     unsigned clock;
     float lfo, mod_wheel;
     float bend, press, timbre;              /* the channel's: pitch bend (a ratio), pressure, timbre */
@@ -487,6 +492,7 @@ static void set_param(void *mem, unsigned i, float x)
     s->d_rate = coef(s->p[P_DECAY] / 6.9f);
     s->r_rate = coef(s->p[P_RELEASE] / 6.9f);
     s->s_rate = coef(s->p[P_SCAN_DEC] / 6.9f);
+    s->s_inc = 1000.0f / (s->p[P_SCAN_ATT] * MOD_RATE);   /* straight up: 1 in the time given */
     if (i == P_BANK) {
         unsigned b = (unsigned)(x + 0.5f);
         if (b >= NB || (!s->sh && b >= NB_DRAWN))   /* alone: the drawn banks only */
@@ -589,8 +595,8 @@ static void note_on(void *mem, unsigned note, unsigned vel)
             if (s->v[i].age < v->age)
                 v = &s->v[i];
         }
-    if (!v->stage)
-        v->lp = v->bp = 0, v->phase = v->subph = 0;
+    if (!v->stage)                          /* (the scan from 0: a rise starts at the bottom) */
+        v->lp = v->bp = 0, v->phase = v->subph = 0, v->senv = 0;
     v->bend = 1, v->press = v->timbre = 0, v->rel = 1;
     v->note = note;
     v->gate = 1;
@@ -601,7 +607,10 @@ static void note_on(void *mem, unsigned note, unsigned vel)
         v->ginc = v->inc;                   /* from silence: no slide from the last note */
     v->vel = vel / 127.0f;
     v->stage = 1;
-    v->senv = 1;
+    if (s->s_inc * MOD_BLOCK >= 1.0f)       /* in a block or less: at once */
+        v->senv = 1, v->srise = 0;
+    else
+        v->srise = 1;                       /* from where it is: a sounding voice's again doesn't jump */
 }
 
 static void note_off(void *mem, unsigned note)
@@ -725,9 +734,14 @@ static void render(void *mem, float *left, float *right, unsigned n)
             right[i] += v2 * env * vel * gr;
         }
         v->phase = ph, v->subph = subph, v->env = env, v->lp = lp, v->bp = bp, v->stage = stage;
-        v->senv -= v->senv * s->s_rate * n;
-        if (v->senv < 0)
-            v->senv = 0;
+        if (v->srise) {
+            if ((v->senv += s->s_inc * n) >= 1.0f)
+                v->senv = 1.0f, v->srise = 0;
+        } else {
+            v->senv -= v->senv * s->s_rate * n;
+            if (v->senv < 0)
+                v->senv = 0;
+        }
     }
 }
 
@@ -789,27 +803,34 @@ static void voices(void *mem, unsigned n)
 }
 
 /* The panel's pages: the four that matter first (saved songs keep the params' order). */
+/* scan: what moves the position after the knob, the scan envelope's rise and fall and the LFO's
+ * amount and rate (2026-12-07: they had been apart, the rise new). Five pages (the UX budget):
+ * the LFO's sync went to source's spare knob. */
 static const uint8_t page_map[5 * 4] = {
     P_POS, P_SCAN_ENV, P_CUTOFF, P_RES,
-    P_BANK, P_SUB, MOD_PAGE_NONE, MOD_PAGE_NONE,
+    P_BANK, P_SUB, P_LFO_SYNC, MOD_PAGE_NONE,
     P_ATTACK, P_DECAY, P_SUSTAIN, P_RELEASE,
-    P_SCAN_LFO, P_LFO_RATE, P_LFO_SYNC, P_SCAN_DEC,
+    P_SCAN_ATT, P_SCAN_DEC, P_SCAN_LFO, P_LFO_RATE,
     P_VOLUME, P_SPREAD, P_GLIDE, MOD_PAGE_NONE,
 };
-static const char *const page_names[5] = { "play", "source", "env", "motion", "voice" };
+static const char *const page_names[5] = { "play", "source", "env", "scan", "voice" };
 
-/* The picture (2.3): the env page its envelope, a sounding note on it */
-static const uint8_t page_view[5] = { MOD_VIEW_NONE, MOD_VIEW_NONE, MOD_VIEW_ENV, MOD_VIEW_NONE, MOD_VIEW_NONE };
+/* The pictures (2.3): the env page the volume's envelope, the scan page the scan's (its rise and
+ * fall, nothing held), a sounding note on each */
+static const uint8_t page_view[5] = { MOD_VIEW_NONE, MOD_VIEW_NONE, MOD_VIEW_ENV, MOD_VIEW_ENV, MOD_VIEW_NONE };
 static int view(void *mem, unsigned page, struct mod_view *o)
 {
     struct state *s = mem;
     unsigned i;
     float sus = s->p[P_SUSTAIN] / 100.0f;
-    (void)page;
-    mod_view_adsr(o, s->p[P_ATTACK], s->p[P_DECAY], sus, s->p[P_RELEASE], -1);
+    if (page == 3)
+        mod_view_adsr(o, s->p[P_SCAN_ATT], s->p[P_SCAN_DEC], 0, 0, -1);
+    else
+        mod_view_adsr(o, s->p[P_ATTACK], s->p[P_DECAY], sus, s->p[P_RELEASE], -1);
     for (i = 0; i < NV; i++)
         if (s->v[i].stage) {
-            o->at = (int16_t)mod_view_adsr_at(o, s->v[i].stage, s->v[i].env, sus);
+            o->at = (int16_t)(page == 3 ? mod_view_adsr_at(o, s->v[i].srise ? 1 : 2, s->v[i].senv, 0)
+                                        : mod_view_adsr_at(o, s->v[i].stage, s->v[i].env, sus));
             break;
         }
     return mod_view_hash(o, sizeof *o, 1);
