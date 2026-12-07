@@ -47,8 +47,11 @@ inside = [x for x in names if "/" in x]
 check(all(x.startswith("SHUTTLE/") for x in inside), "everything else in SHUTTLE/: %s" % [x for x in inside if not x.startswith("SHUTTLE/")][:5])
 check("SHUTTLE/SHUTTLE.APP" in names and "SHUTTLE/GM.FNT" in names, "SHUTTLE.APP and GM.FNT")
 mods = [x for x in names if re.fullmatch(r"SHUTTLE/MODULES/[A-Z0-9_-]{1,15}\.MOD", x)]
-want = len([m for m in os.listdir(os.path.join(ROOT, "work", "modules")) if m.endswith(".MOD")])
-check(len(mods) == want and want >= 40, "the modules: %d of %d" % (len(mods), want))
+shelf = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "shelved.py")], capture_output=True,
+                       text=True).stdout.split()
+want = sorted("SHUTTLE/MODULES/" + m.upper() for m in os.listdir(os.path.join(ROOT, "work", "modules"))
+              if m.endswith(".MOD") and m[:-4] not in shelf)     # the shelved: not on the unit (CURATION.md)
+check(sorted(mods) == want and len(want) >= 30 and len(shelf) >= 5, "the modules: %d of %d (%d shelved)" % (len(mods), len(want), len(shelf)))
 demos = sorted(x for x in names if x.startswith("SHUTTLE/DATA/PATCH/"))
 check(demos == ["SHUTTLE/DATA/PATCH/" + d for d in sorted(os.listdir(os.path.join(ROOT, "songs", "demo"))) if d.endswith(".CFG")],
       "the demo songs: %s" % demos)
