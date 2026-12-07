@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 """W14 on the unit (docs/CUJ.md): make a beat. A new song; T1's VOICE `drums`, its SOURCE `lanes`,
 PLAY: a beat at once, heard on the interface's inputs 1-2 (the unit; never the mics on 3-4) with
-attacks through the bar; lanes' first page offers a lane and its steps, beats, offset. Stopped,
+attacks through the bar; lanes' first page is play (rate, gate, accent; the rhythm table next, since
+the module pages of 2026-12-06). Stopped,
 BACK takes the SOURCE swap back (`-`). Then the same with `wavedrum`. Ends stopped, quiet."""
 import os, subprocess, sys, time, wave
 import numpy as np
@@ -39,8 +40,8 @@ for kit in ("drums", "wavedrum"):
     u.focus(1); load("VOICE", kit); load("SOURCE", "lanes")
     check("%s: SOURCE lanes, VOICE %s" % (kit, kit), "lanes" in row(1) and kit in row(3), row(1) + " | " + row(3))
     cells = u.cells()
-    check("%s: lanes' first page, a lane and its rhythm" % kit,
-          any(k.startswith("rhythm of") for k in cells) and any("steps" in k for k in cells), sorted(cells))
+    check("%s: lanes' first page, play" % kit,
+          all(any(k.startswith(n) for k in cells) for n in ("rate", "gate", "accent")), sorted(cells))
     playing(True); time.sleep(1.0)
     rms, rate = listen(4, "lanes_beat-%s.wav" % kit)
     check("%s: a beat heard at once" % kit, rms > 0.003 and rate >= 2, "rms %.4f, %.1f attacks/s" % (rms, rate))
