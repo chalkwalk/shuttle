@@ -4,14 +4,19 @@
 Where things stand. The story of how they got here is in [JOURNAL.md](JOURNAL.md) and git; the
 autonomous periods' logs are in `.autonomy/` (untracked). Rewrite State and Next when you stop.
 
-## State (2026-12-05)
+## State (2026-12-06)
 
 Shuttle has had its own repository since 2026-11-28; before that it was the "rack" app of the elz_1
 project (JOURNAL.md). Hako, the platform, is the submodule `hako/` (pinned at e05d962). Work is on
-`main`, 61 commits ahead of origin: nothing since bec099b (2026-12-03) is pushed. The owner pushes.
+`main`, unpushed since bec099b (2026-12-03). The owner pushes.
 From 2026-12-05 the work goes on under the account mounty (earlier sessions ran as chalkwalk).
 
-- **Tests**, as of 17583a1 (the night of 2026-12-04): `make test` ALL PASS, 76 tests. The unit suite
+- **Module pages** (2026-12-06, built from the owner's notes, not yet on the unit): module ABI 2.4
+  tables (fm, fm2, wavedrum, lanes, weather: a row a page, walked by SELECT, drawn as one table, one
+  tab `env 2`; fm's envelope drawn over its table), and one page order a stage for every module.
+  [docs/design/2026-12-06-module-pages-design.md](docs/design/2026-12-06-module-pages-design.md)
+  lists every module's pages and the calls made. `make test` ALL PASS 76; the unit build compiles.
+- **Tests on the unit**, as of 17583a1 (the night of 2026-12-04): the unit suite
   (`make unit-test`, 29 scenarios) and perf_check pass, perf_check 3 of 3 twice. Run perf_check with
   plain python3, never under `hako test`: its child scripts need the port.
 - **The unit** runs Hako (loader 0.2.0) with Shuttle installed: 17583a1's SHUTTLE.APP, fd12366's
@@ -52,7 +57,10 @@ From 2026-12-05 the work goes on under the account mounty (earlier sessions ran 
   the old header in screen v2; the manual says nothing of it now.
 - latch_to_hold's no-latch states (perhaps hold bypassed per state); separate send costs.
 
-**For the owner to try at the unit**: bounce (one per state) and KEEP on release. The cost estimate
+**For the owner to try at the unit**: the new module pages (install main first: `make run`, then
+`make install`; then `make unit-test`, which hasn't run on them): fm's ops, matrix and env tables,
+wavedrum's four tables, the stage tapped again to jump past a table, and the page orders (the
+design note's calls). Then bounce (one per state) and KEEP on release. The cost estimate
 was too cautious at about 50 % (2026-11-30 playtest): revisit the governor and the over prompt
 (table, learned peaks, COST_BUDGET 750) with the compiler review below.
 
@@ -61,7 +69,7 @@ was too cautious at about 50 % (2026-11-30 playtest): revisit the governor and t
 - Moving a track (a drone on T2 to T4).
 - Tempo, key and a new song are a long way off; the set-flow work (2026-12-01) answered part of it.
 - The overlay: circles to cut out for the black keys.
-- wavedrum's table headers are hard to read (check on the new screen).
+- wavedrum's table headers are hard to read (now four tables of four: check them).
 - seq keys that play nothing, repro wanted (perhaps the REC-replace bug fixed in 8302496).
 - Hako's app list: a link to each app's site and a screenshot (Hako's).
 - tests/unit/scrolltest needs someone watching the unit (its README).
