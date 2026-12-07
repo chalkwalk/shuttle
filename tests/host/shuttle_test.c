@@ -1727,6 +1727,13 @@ static void bounce_test(void)
     track_use(focus_track = 0);
     hr_run(500);
     lim = 6 * bar_frames_now() / BLOCK_FRAMES + 100;     /* bars enough for any wait here */
+    /* a shared bus is fed whenever the sources send to it, equal levels too (2026-12-06), and
+     * left at 0 with no stem when they send nothing */
+    CHECK(bounce_arm(2, 2, -1) && bnc.treat[0] == BT_FED, "bounce: T2 alone (send 30), bus A %u", bnc.treat[0]);
+    bnc.st = BN_IDLE;
+    CHECK(bounce_arm(1, 2, -1) && bnc.treat[0] == BT_AVG && bnc.lvl[0] == 0, "bounce: T1 alone (send 0), bus A %u",
+          bnc.treat[0]);
+    bnc.st = BN_IDLE;
     CHECK(bounce_arm(3, 2, -1), "bounce: not armed (%s)", status);
     CHECK(bnc.dest == 4 && bnc.treat[0] == BT_FED && bnc.treat[1] == BT_BAKED,
           "bounce: to T%d, bus A %u, B %u", bnc.dest + 1, bnc.treat[0], bnc.treat[1]);

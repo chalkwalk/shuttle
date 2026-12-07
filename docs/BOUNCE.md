@@ -50,20 +50,22 @@ bounce of the source tracks S records, from the next bar:
 
 It taps **before punch FX and the master**, which stay live on the result, so it sounds the same.
 
-### The send buses: baked, fed or averaged
+### The send buses: baked, fed or none
 
 | Treatment | When | Stored | Exact |
 |---|---|---|---|
 | **Baked** | only S sent to the bus while recording | the bus's return mixed into the dry stem; the bus's return shut at the swap till its FX ring out | yes, but the FX can't be changed afterwards |
-| **Fed** | a track outside S also used the bus, and S's send levels differ | a mono feed stem: the sum of S's sends into it; the loop track adds it into the live bus | yes, with a mono input to the FX |
-| **Averaged** | S's send levels are all the same (often all 0) | nothing; the loop track's send is set to that level | yes |
+| **Fed** | a track outside S also used the bus, and S sent to it | a mono feed stem: the sum of S's sends into it; the loop track adds it into the live bus | yes, with a mono input to the FX |
+| **None** | a track outside S used the bus, and S sent nothing to it | nothing; the loop track's send is 0 | yes |
 
 A full bounce (every sounding track) is always all baked: **one stereo stem**.
 
 **Settled by listening** (a blind round, `tests/unit/bounce_round.py`, the user, 2026-11-13): baked, the swap not heard;
 fed, mostly not (once "the reverb decreases, subtle", set 2's delay; checked below); averaged, heard each time (the reverb or the delay changing level at the cut:
 "acceptable if it were cheaper"); a mono feed and a stereo one the same (the reverb). So the rule
-above stands: fed, mono, when the levels differ.
+above stood: fed, mono, when the levels differ. **2026-12-06, the owner:** fed for every shared bus S
+sends to, equal levels included (averaging was the one heard at the cut); averaging is left only
+for `bounce_force`'s comparisons.
 
 **Mono is exact for our effects** (measured 2026-11-13; `bounce_render` sets 4 and 5, a drone in
 place of set 2's melody, armed at 20 s): reverb and delay both take `(L + R) / 2` as their

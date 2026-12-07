@@ -8,10 +8,10 @@
  * frame of the bar tick, and the work after it (emptying slots) happens before the next
  * block.
  *
- * The send buses (docs/BOUNCE.md, "baked, fed or averaged"): a bus that only the sources used
+ * The send buses (docs/BOUNCE.md, "baked, fed or none"): a bus that only the sources used
  * is baked into the dry stem (its return), and its effect is started afresh at the swap; a bus
- * also used by others is fed (a stem of what the sources sent, played into the bus) or
- * averaged (the destination's send level, from the sources'). bounce_force picks one for the
+ * also used by others is fed (a stem of what the sources sent, played into the bus), or, when
+ * the sources send nothing to it, left at 0 (averaged, of zeros: no stem). bounce_force picks one for the
  * cut-over comparisons (tools/bounce_round). */
 
 #define LOOP_LEAD       256                 /* the splice: 5.3 ms of what came before the take */
@@ -471,8 +471,10 @@ static int bounce_arm(unsigned src, unsigned bars, int dest)
                 bnc.shared |= 1u << b;
         }
         bnc.lvl[b] = lo;
+        /* shared: fed whenever the sources send to it (the owner, 2026-12-06: averaging was heard
+         * at the cut); none sending, an averaged level of 0 is the same with no stem */
         bnc.treat[b] = !(bnc.shared >> b & 1) ? BT_BAKED : bounce_force >= 0 ? (uint8_t)bounce_force
-                       : hi - lo < 0.5f ? BT_AVG : BT_FED;
+                       : hi > 0 ? BT_FED : BT_AVG;
     }
     bnc.st = BN_ARMED;
     mark_take();                            /* BACK's copy: the song before the bounce */
