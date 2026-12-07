@@ -1755,6 +1755,8 @@ static void bounce_test(void)
     CHECK(at < 2 * before + 0.01f, "bounce: a jump at the swap (%.4f; %.4f while recording)", at, before);
     CHECK(!track_has(0) && !track_has(1) && track_has(2), "bounce: the sources not emptied, or T3 gone");
     CHECK(tracks[4].slots_[S_ENGINE].desc == &loop_desc, "bounce: T5 is not the loop");
+    CHECK(cost_slot(&tracks[4].slots_[S_ENGINE], track_lim(4)) <= 25, "bounce: the loop costed %u tenths",
+          cost_slot(&tracks[4].slots_[S_ENGINE], track_lim(4)));
     CHECK(strstr(status, "T5: mix ") && strstr(status, "RAM only"), "bounce: the song's first says not where it lives: %s", status);
     ls = tracks[4].slots_[S_ENGINE].mem;
     CHECK(ls->id >= 0, "bounce: the loop names no take");

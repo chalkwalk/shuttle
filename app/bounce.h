@@ -201,6 +201,10 @@ static const struct mod_desc loop_desc = {
     .licence = "MIT", .state_size = sizeof(struct loop_state), .nparams = 1, .params = loop_params,
     .create = loop_create, .set_param = loop_set, .note_on = loop_note, .note_off = loop_note_off,
     .render = loop_render, .label = loop_label, .status = 1,
+    /* its cost: one stem read a block (and a feed stem a send), whatever the notes. Not measured
+     * yet: aux's 1.7 % (COSTS.CFG) and a little for the feeds. Without it the table's unknown 5 % a
+     * voice made three loops cost more than the block (the owner, 2026-12-06, at 40 % real) */
+    .cost_m = { 25, 25, 25, 25, 25 },
 };
 
 static unsigned bar_frames_now(void)
