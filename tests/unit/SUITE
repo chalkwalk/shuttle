@@ -17,6 +17,7 @@ looper_aux.py
 looper_from.py
 sync_in.py
 stereo.py
+pan_synth.py
 set_face.py
 keys_lists.py
 lone_presses.py
