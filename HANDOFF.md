@@ -79,11 +79,10 @@ From 2026-12-05 the work goes on under the account mounty (earlier sessions ran 
   the old header in screen v2; the manual says nothing of it now.
 - latch_to_hold's no-latch states (perhaps hold bypassed per state); separate send costs.
 
-**From 2026-12-07**: the unit suite on what the unit now runs, with its headphone out on the
-interface's inputs 1-2: 26 of 29 pass. looper_aux, sync_in and stereo need the interface's outputs
-1-2 cabled to AUX IN as well (they heard nothing come back); run them when it is. pan_synth (new,
-in SUITE) checks left and right with a synth instead: it passes. lanes_beat's first-page check was
-the test's (now play: rate, gate, accent). wavetable's font banks sound fine to the owner
+**From 2026-12-07**: the unit suite on what the unit now runs passes, all 29 and pan_synth (new,
+in SUITE: left and right with a synth, needing no AUX IN cable), with the headphone out on the
+interface's inputs 1-2 and its outputs 1-2 on AUX IN. lanes_beat's first-page check was the
+test's (now play: rate, gate, accent). wavetable's font banks sound fine to the owner
 with both fonts; were they ever rough, find each snapshot's pitch before its DFT (vibrato and
 detuned layers move the levels). `make catalogue` remakes docs/CATALOGUE.md. The lasting
 key-group hint was skipped (the frames show the group).
